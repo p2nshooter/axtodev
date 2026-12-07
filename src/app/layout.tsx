@@ -4,7 +4,6 @@ import { Fraunces, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import './copa2026.css';
 import { SITE } from '@/lib/site';
-import { AD_ACCOUNTS } from '@/lib/adsense';
 import { SiteHeader, SiteFooter } from '@/components/Site';
 import { EcoBand } from '@/components/EcoBand';
 import { Copa2026 } from '@/components/Copa2026';
@@ -31,21 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable}`}>
       <head>
-        {/* Google AdSense — verification + loader on every page. */}
-        {/* One google-adsense-account meta tag per authorised account (src/lib/adsense.ts); and one code snippet per account below. */}
-        {AD_ACCOUNTS.map((account) => (
-          <meta key={account} name="google-adsense-account" content={account} />
-        ))}
-        {/* One AdSense code snippet per account, the primary first (owner, 27 Nov 2026: "check box nya bergeser ke cuplikan
-            adsense … bikinin cuplikanya manual"), so every account can verify the site by the code-snippet method. */}
-        {AD_ACCOUNTS.map((account) => (
-          <script
-            key={`ads-${account}`}
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${account}`}
-            crossOrigin="anonymous"
-          />
-        ))}
+        {/* AdSense dibersihkan (pemilik, 7 Des 2026) sampai ada kode baru — tanpa cuplikan, tag meta, maupun ads.txt. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
