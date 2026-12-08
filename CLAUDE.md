@@ -2,6 +2,17 @@
 
 These rules come from the owner and apply to every change in this repository.
 
+## The AXTO Coin business site is built here (owner, 8 Dec 2026)
+
+Owner, 8 Dec 2026: „Untuk pembuatan bisnis Coin Axto nanti di bangun di repo axtodev, transaksi di bangun di repo coinaxto
+private dan simpan berkas penting coinaxto-arsip private“.
+
+- This repository (public) is where the AXTO Coin business site, axto.dev, is built.
+- Transactions — coin contracts, the coin worker, payment and transfer code — live in the private `p2nshooter/coinaxto`.
+- Important files — notes, plans, records — live in the private `p2nshooter/coinaxto-arsip`.
+- No keys, no transaction internals and no business details here. axto.io (the NFT museum) is a separate business and
+  never comes here.
+
 ## Storage: R2 only — never D1
 
 Owner, 20 Oct 2026: „Catat ya baik di axto.io maupun di xaa.es, ulyah.com  xad.es 1fr.fr tilawa.de dan semua yg membutuhkan penyimpanan, wajib ke R2, jgn pernah ke D1".
