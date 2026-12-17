@@ -89,6 +89,9 @@ export function SiteHeader() {
             About
             <Constellation />
           </Link>
+          <Link href="/supply" className="mk-underline shrink-0 whitespace-nowrap font-semibold text-gold-300 transition">
+            📣 Supply 200M
+          </Link>
           <Link href="/wallet" className="mk-underline shrink-0 whitespace-nowrap font-semibold text-gold-300 transition">
             ◎ AXTO Wallet
           </Link>
