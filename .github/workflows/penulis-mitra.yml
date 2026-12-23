@@ -1,0 +1,86 @@
+name: Penulis Mitra (partner writer Worker for the article engine)
+
+# Owner, 23 Dec 2026: „worker ai repo axtodev pake aja buat bantu tugas artikel yg berkualitas bermanfaat“.
+# Deploys th's Penulis Mitra Worker (p2nshooter/th, ops/penulis-mitra) into the axto.dev Cloudflare account under its own
+# name. The axto.dev site (Worker "axto-dev") is not touched. Free Workers AI only: the Worker stops at 9,000 neurons/day.
+on:
+  push:
+    branches: [main]
+    paths: ['ops/penulis-mitra/**', '.github/workflows/penulis-mitra.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: penulis-mitra
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Worker's code, from th
+        uses: actions/checkout@v4
+        with:
+          repository: p2nshooter/th
+          ref: main
+          path: .th
+          sparse-checkout: ops/penulis-mitra
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test .th/ops/penulis-mitra/test/*.test.mjs
+      - name: Daily counter in Workers KV (created once)
+        id: kv
+        run: |
+          set -o pipefail
+          list=$(npx -y wrangler@4 kv namespace list 2>/dev/null)
+          id=$(node -e "const l=JSON.parse(process.argv[1]);const n=l.find(x=>x.title==='penulis-mitra-jatah');process.stdout.write(n?n.id:'')" "$list")
+          if [ -z "$id" ]; then
+            npx -y wrangler@4 kv namespace create penulis-mitra-jatah >/dev/null 2>&1
+            list=$(npx -y wrangler@4 kv namespace list 2>/dev/null)
+            id=$(node -e "const l=JSON.parse(process.argv[1]);const n=l.find(x=>x.title==='penulis-mitra-jatah');process.stdout.write(n?n.id:'')" "$list")
+          fi
+          [ -n "$id" ] || { echo "KV namespace could not be created"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "KV namespace ready"
+      - name: Deploy the Worker
+        # The address names the account's workers.dev subdomain: it is never printed in this public repository's logs.
+        run: |
+          set -o pipefail
+          cat > .th/ops/penulis-mitra/wrangler.toml <<TOML
+          name = "penulis-mitra"
+          main = "src/index.mjs"
+          compatibility_date = "2025-11-01"
+          workers_dev = true
+
+          [ai]
+          binding = "AI"
+
+          [[kv_namespaces]]
+          binding = "LEDGER"
+          id = "${{ steps.kv.outputs.id }}"
+          TOML
+          cd .th/ops/penulis-mitra
+          npx -y wrangler@4 deploy > /tmp/deploy.log 2>&1 || { sed -E 's/[a-z0-9-]+\.workers\.dev/***.workers.dev/g' /tmp/deploy.log; exit 1; }
+          sed -E 's/[a-z0-9-]+\.workers\.dev/***.workers.dev/g' /tmp/deploy.log
+      - name: Real-usage reading (this account's own, kept as Worker secrets; never printed)
+        working-directory: .th/ops/penulis-mitra
+        run: |
+          printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | npx -y wrangler@4 secret put CF_ACCOUNT_ID >/dev/null
+          printf '%s' "$CLOUDFLARE_EMAIL" | npx -y wrangler@4 secret put CF_EMAIL >/dev/null
+          printf '%s' "$CLOUDFLARE_API_KEY" | npx -y wrangler@4 secret put CF_API_KEY >/dev/null
+          echo "secrets set"
+      - name: Health (address kept out of the log)
+        run: |
+          url=$(grep -oE 'https://penulis-mitra\.[a-z0-9-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          [ -n "$url" ] && echo "::add-mask::$url"
+          [ -n "$url" ] && curl -s -o /dev/null -w "health %{http_code}\n" "$url/" || echo "address not found in the deploy output"
