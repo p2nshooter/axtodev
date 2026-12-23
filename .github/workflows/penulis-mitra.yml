@@ -70,14 +70,14 @@ jobs:
           id = "${{ steps.kv.outputs.id }}"
           TOML
           cd .th/ops/penulis-mitra
-          npx -y wrangler@4 deploy > /tmp/deploy.log 2>&1 || { sed -E 's/[a-z0-9-]+\.workers\.dev/***.workers.dev/g' /tmp/deploy.log; exit 1; }
+          npx -y wrangler@4 deploy --config wrangler.toml > /tmp/deploy.log 2>&1 || { sed -E 's/[a-z0-9-]+\.workers\.dev/***.workers.dev/g' /tmp/deploy.log; exit 1; }
           sed -E 's/[a-z0-9-]+\.workers\.dev/***.workers.dev/g' /tmp/deploy.log
       - name: Real-usage reading (this account's own, kept as Worker secrets; never printed)
         working-directory: .th/ops/penulis-mitra
         run: |
-          printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | npx -y wrangler@4 secret put CF_ACCOUNT_ID >/dev/null
-          printf '%s' "$CLOUDFLARE_EMAIL" | npx -y wrangler@4 secret put CF_EMAIL >/dev/null
-          printf '%s' "$CLOUDFLARE_API_KEY" | npx -y wrangler@4 secret put CF_API_KEY >/dev/null
+          printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | npx -y wrangler@4 secret put CF_ACCOUNT_ID --config wrangler.toml >/dev/null
+          printf '%s' "$CLOUDFLARE_EMAIL" | npx -y wrangler@4 secret put CF_EMAIL --config wrangler.toml >/dev/null
+          printf '%s' "$CLOUDFLARE_API_KEY" | npx -y wrangler@4 secret put CF_API_KEY --config wrangler.toml >/dev/null
           echo "secrets set"
       - name: Health (address kept out of the log)
         run: |
