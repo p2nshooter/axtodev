@@ -79,6 +79,17 @@ jobs:
           printf '%s' "$CLOUDFLARE_EMAIL" | npx -y wrangler@4 secret put CF_EMAIL --config wrangler.toml >/dev/null
           printf '%s' "$CLOUDFLARE_API_KEY" | npx -y wrangler@4 secret put CF_API_KEY --config wrangler.toml >/dev/null
           echo "secrets set"
+      - name: Fixed address mitra.axto.dev (so the article engine needs no secret from the owner)
+        # Owner, 23 Dec 2026: the engine must use this Worker with no step from her. A Workers custom domain on the
+        # axto.dev zone gives it a fixed public address; the axto.dev site itself (Worker axto-dev) is untouched.
+        run: |
+          set -e
+          H=(-H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}")
+          zone=$(curl -s "${H[@]}" "https://api.cloudflare.com/client/v4/zones?name=axto.dev" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||'')}catch(e){}")
+          [ -n "$zone" ] || { echo "zone axto.dev not visible"; exit 1; }
+          out=$(curl -s -X PUT "${H[@]}" -H "Content-Type: application/json" -d "{\"hostname\":\"mitra.axto.dev\",\"zone_id\":\"$zone\",\"service\":\"penulis-mitra\",\"environment\":\"production\"}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains")
+          node -e "const d=JSON.parse(process.argv[1]);console.log(d.success?'mitra.axto.dev attached':'attach failed: '+JSON.stringify(d.errors));process.exit(d.success?0:1)" "$out"
+          for i in 1 2 3 4 5 6 7 8 9 10; do c=$(curl -s -o /dev/null -w "%{http_code}" https://mitra.axto.dev/ || true); echo "mitra.axto.dev $c"; [ "$c" = 200 ] && break; sleep 15; done
       - name: Health (address kept out of the log)
         run: |
           url=$(grep -oE 'https://penulis-mitra\.[a-z0-9-]+\.workers\.dev' /tmp/deploy.log | head -1)
