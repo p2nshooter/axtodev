@@ -41,7 +41,6 @@ jobs:
       MODE: ${{ github.event_name == 'schedule' && 'harian' || inputs.mode || 'contoh' }}
       CONTOH_EPISODE: ${{ inputs.episode || '1 2' }}
       AXTO_DIR: ${{ github.workspace }}/.axto
-      KELUAR: ${{ runner.temp }}/nur-alquran
       YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
       YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
       YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
@@ -86,9 +85,13 @@ jobs:
             if [ -n "${!n}" ]; then echo "::notice title=secret::present: $n"; else echo "missing: $n"; fi
           done
       - name: Make the film
+        env:
+          KELUAR: ${{ runner.temp }}/nur-alquran
         run: python3 film-islami/jalan.py
       - name: Save the sample copies for the owner (branch film-islami-contoh)
         if: always() && env.MODE == 'contoh'
+        env:
+          KELUAR: ${{ runner.temp }}/nur-alquran
         run: |
           set -e
           [ -d "$KELUAR/contoh" ] || mkdir -p "$KELUAR/contoh"
