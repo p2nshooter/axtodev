@@ -1,0 +1,30 @@
+{
+ "mode": "contoh",
+ "secret_youtube_kurang": [],
+ "kanal": {
+  "judul": "AXTO CHANNEL",
+  "handle": "@axto_production",
+  "video_panjang": "allowed"
+ },
+ "catatan": [
+  "YouTube: kanal: AXTO CHANNEL @axto_production (video panjang: allowed)",
+  "Episode 1: Nur Al-Qur'an #1 — Al-Fatihah 1-7 | Halaman 1 · Tilawah & Terjemah 5 Bahasa — 338.2 detik",
+  "Episode 2: Nur Al-Qur'an #2 — Al-Baqarah 1-5 | Halaman 2 · Tilawah & Terjemah 5 Bahasa — 356.1 detik"
+ ],
+ "episode": [
+  {
+   "episode": 1,
+   "judul": "Nur Al-Qur'an #1 — Al-Fatihah 1-7 | Halaman 1 · Tilawah & Terjemah 5 Bahasa",
+   "durasi": 338.2,
+   "mb_1080p": 32.5,
+   "mb_contoh": 9.8
+  },
+  {
+   "episode": 2,
+   "judul": "Nur Al-Qur'an #2 — Al-Baqarah 1-5 | Halaman 2 · Tilawah & Terjemah 5 Bahasa",
+   "durasi": 356.1,
+   "mb_1080p": 35.5,
+   "mb_contoh": 10.6
+  }
+ ]
+}
