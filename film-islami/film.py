@@ -285,9 +285,9 @@ def sisi_info(img, hf, judul_ar, judul_lt, baris):
     panel(img, (x0, 150, x1, 930))
     d = ImageDraw.Draw(img)
     cx = (x0 + x1) / 2
-    tulis(d, (cx, 300), judul_ar, hf.f('quran', 84), EMAS_TERANG, rtl=True, anchor='mm')
-    tulis(d, (cx, 410), judul_lt, hf.f('latin_tebal', 46), GADING, anchor='mm')
-    garis_hias(d, cx, 470, 380)
+    tulis(d, (cx, 280), judul_ar, hf.f('quran', 84), EMAS_TERANG, rtl=True, anchor='mm')
+    tulis(d, (cx, 420), judul_lt, hf.f('latin_tebal', 46), GADING, anchor='mm')
+    garis_hias(d, cx, 478, 380)
     y = 530
     for teks, uk, warna in baris:
         for ln in bungkus(hf.f('latin', uk), teks, 460):
@@ -301,8 +301,8 @@ def kartu_judul(hf, ep, hal, potongan, bahan):
     img = lapisan()
     panel(img, (260, 110, 1660, 970), 34)
     d = ImageDraw.Draw(img)
-    tulis(d, (960, 265), naskah.SERI['ar'], hf.f('quran', 120), EMAS_TERANG, rtl=True, anchor='mm')
-    tulis(d, (960, 395), naskah.SERI['lt'], hf.f('latin_tebal', 64), GADING, anchor='mm')
+    tulis(d, (960, 240), naskah.SERI['ar'], hf.f('quran', 112), EMAS_TERANG, rtl=True, anchor='mm')
+    tulis(d, (960, 400), naskah.SERI['lt'], hf.f('latin_tebal', 62), GADING, anchor='mm')
     tulis(d, (960, 455), naskah.SERI['sub_id'], hf.f('latin', 30), EMAS, anchor='mm')
     garis_hias(d, 960, 515, 700)
     tulis(d, (960, 590), f'Episode {ep}', hf.f('latin_tebal', 52), EMAS_TERANG, anchor='mm')
@@ -371,7 +371,7 @@ def kartu_penutup(hf, hal, berikut):
     img = lapisan()
     panel(img, (310, 170, 1610, 910), 34)
     d = ImageDraw.Draw(img)
-    tulis(d, (960, 300), naskah.SERI['ar'], hf.f('quran', 100), EMAS_TERANG, rtl=True, anchor='mm')
+    tulis(d, (960, 285), naskah.SERI['ar'], hf.f('quran', 96), EMAS_TERANG, rtl=True, anchor='mm')
     garis_hias(d, 960, 400, 640)
     if berikut:
         s, a, b = berikut
@@ -393,9 +393,9 @@ def animasi(hf, latar, keluar, detik, mundur=False, teks=True):
     judul = lapisan()
     d = ImageDraw.Draw(judul)
     if teks:
-        tulis(d, (960, 470), naskah.SERI['ar'], hf.f('quran', 150), EMAS_TERANG, rtl=True, anchor='mm')
-        tulis(d, (960, 640), naskah.SERI['lt'], hf.f('latin_tebal', 78), GADING, anchor='mm')
-        tulis(d, (960, 715), naskah.SERI['sub_en'], hf.f('latin', 32), EMAS, anchor='mm')
+        tulis(d, (960, 430), naskah.SERI['ar'], hf.f('quran', 140), EMAS_TERANG, rtl=True, anchor='mm')
+        tulis(d, (960, 650), naskah.SERI['lt'], hf.f('latin_tebal', 78), GADING, anchor='mm')
+        tulis(d, (960, 725), naskah.SERI['sub_en'], hf.f('latin', 32), EMAS, anchor='mm')
     random.seed(7)
     debu = [(random.uniform(0, W), random.uniform(0, H), random.uniform(1, 3.2), random.uniform(8, 30)) for _ in range(90)]
     for i in range(n):
@@ -631,9 +631,9 @@ def buat_episode(axto, ep, keluar, crf=20, tanpa_suara=False):
             f, d = suara(tr, b['kode'], f"n-{b['kode']}-{s}-{a}")
             label = f"{bahan.surah[s]['lt']} {s}:{a} · {b['nama'] if not b['rtl'] else b['kode'].upper()} — {b['sumber'] if not b['rtl'] else 'Jalandhry'}"
             png = simpan(kartu_terjemah(hf, bahan.teks_ayat(k, hal), tr, b, label), os.path.join(kerja, f"tr-{b['kode']}-{s}-{a}.png"))
-            gambar.append((png, d + 0.9))
+            gambar.append((png, d + 0.5))
             audio.append((f, d))
-            audio.append((None, 0.9))
+            audio.append((None, 0.5))
         naskah_txt['terjemah'][b['kode']] = {'penghubung': jem, 'ayat': isi}
         rk.segmen(f"05-{i}-terjemah", gambar, gabung_audio(audio, os.path.join(kerja, f"a-tr-{b['kode']}.wav")))
 
