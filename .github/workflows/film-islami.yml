@@ -1,0 +1,106 @@
+name: Film Nur Al-Qur'an
+
+# Owner, 24 Dec 2026: „1 youtube lg bikinin film islami … ambil materinya dari NFT https://axto.io/muslim/ &
+# https://axto.io/instrumen-suci/ … Ini ada di repo axtodev, sudah ada youtube_client_id secret dan refresh“.
+# One episode = one page of the Madinah mushaf: opening animation, recitation by a human qari (everyayah.com), the
+# meaning in five languages with a narrator's bridge before each, closing that leads into the next page. No music.
+# The mushaf text, translations, backgrounds and font are read from the public axto repository at run time
+# (the NFT museum's own data); nothing of axto.io is copied into this repository.
+#
+# - Push to claude/film-islami: makes sample episodes, checks the YouTube channel (read only) and saves small 720p
+#   copies on the branch film-islami-contoh for the owner to watch. Nothing is uploaded.
+# - Schedule (only after merge to main): uploads the next episode, but only while film-islami/setelan.json says
+#   "unggah": true. It stays false until the owner approves the script and the sample.
+on:
+  push:
+    branches: [claude/film-islami]
+    paths: ['film-islami/**', '.github/workflows/film-islami.yml']
+  schedule:
+    - cron: "30 22 * * *"   # 05:30 WIB
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "contoh (sample, no upload) or harian (upload per setelan.json)"
+        default: "contoh"
+      episode:
+        description: "Sample episodes, e.g. '1 2'"
+        default: "1 2"
+
+permissions:
+  contents: write   # only to save the sample copies on the branch film-islami-contoh
+
+concurrency:
+  group: film-islami
+  cancel-in-progress: false
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      MODE: ${{ github.event_name == 'schedule' && 'harian' || inputs.mode || 'contoh' }}
+      CONTOH_EPISODE: ${{ inputs.episode || '1 2' }}
+      AXTO_DIR: ${{ github.workspace }}/.axto
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KAGGLE_API_TOKEN_2: ${{ secrets.KAGGLE_API_TOKEN_2 }}
+      KAGGLE_API_TOKEN_3: ${{ secrets.KAGGLE_API_TOKEN_3 }}
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mushaf data of the NFT museum (public repository p2nshooter/axto, read only)
+        uses: actions/checkout@v4
+        with:
+          repository: p2nshooter/axto
+          path: .axto
+          sparse-checkout: |
+            worker/public/quran
+            worker/public/quran30/latar
+            worker/public/quran30/tr/id
+            worker/public/quran30/tr/en
+            worker/public/quran30/tr/ur
+            worker/public/quran30/tr/tr
+            worker/public/quran30/tr/fr
+            worker/public/fonts
+      - name: Tools (ffmpeg, Noto fonts, raqm for Arabic shaping)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-extra libraqm0 libfribidi0 >/dev/null
+          python3 -m pip install -q --upgrade pillow edge-tts fonttools brotli
+          python3 -c "from PIL import features; assert features.check('raqm'), 'raqm missing'; print('raqm ok')"
+          ls /usr/share/fonts/truetype/noto | grep -E "NotoSerif-(Regular|Bold)|NotoNastaliqUrdu-Regular|NotoNaskhArabic-Regular" || true
+      - name: Which secrets are present (names only)
+        run: |
+          for n in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET YOUTUBE_REFRESH_TOKEN YT_CLIENT_ID YT_CLIENT_SECRET YT_REFRESH_TOKEN GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN KAGGLE_API_TOKEN KAGGLE_API_TOKEN_2 KAGGLE_API_TOKEN_3 KAGGLE_USERNAME KAGGLE_KEY; do
+            if [ -n "${!n}" ]; then echo "::notice title=secret::present: $n"; else echo "missing: $n"; fi
+          done
+      - name: Make the film
+        env:
+          KELUAR: ${{ runner.temp }}/nur-alquran
+        run: python3 film-islami/jalan.py
+      - name: Save the sample copies for the owner (branch film-islami-contoh)
+        if: always() && env.MODE == 'contoh'
+        env:
+          KELUAR: ${{ runner.temp }}/nur-alquran
+        run: |
+          set -e
+          [ -d "$KELUAR/contoh" ] || mkdir -p "$KELUAR/contoh"
+          cp "$KELUAR/laporan.json" "$KELUAR/contoh/" 2>/dev/null || true
+          cd "$KELUAR/contoh"
+          git init -q -b film-islami-contoh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '# Contoh film Nur Al-Quran\n\nSalinan 720p untuk ditinjau pemilik sebelum tayang. Dibuat dari commit %s.\n' "$GITHUB_SHA" > README.md
+          git add -A
+          git commit -q -m "Contoh film Nur Al-Qur'an dari ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" film-islami-contoh
+          ls -la
