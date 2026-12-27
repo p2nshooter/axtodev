@@ -121,6 +121,8 @@ const go = cookie => new Response(null, { status: 303, headers: { location: '/ad
 // Pintu mesin berita (mesin-berita/): token = HMAC dari kata sandi admin. Hapus selalu menyalin cadangan ke backup/.
 const ringkas = a => a?.t_en ? { t_en: a.t_en, e_en: a.e_en, u: a.u, ai: a.ai } : {};
 const refsHtml = (a, label, note) => a.refs?.length ? `<p class="mut">${label}: ${a.refs.map(r => /^https:\/\//.test(r.u) ? `<a href="${esc(r.u)}" rel="noopener">${esc(r.n)}</a>` : esc(r.n)).join(', ')}. ${note}</p>` : '';
+// Dekode cepat: batas CPU Workers gratis ketat.
+const unb64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 async function mesin(req, env) {
   const jawab = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
   if ((env.ADMIN_PASSWORD || '').length < 8 || req.headers.get('authorization') !== `Bearer ${await sign(env, 'mesin')}`) return jawab({ error: 'ditolak' }, 401);
@@ -141,7 +143,7 @@ async function mesin(req, env) {
   }
   if (b.act === 'publish') {
     for (const [name, data] of Object.entries(b.images || {}))
-      if (/^[\w-]+\.webp$/.test(name)) await env.DATA.put(`m/${name}`, Uint8Array.from(atob(data), c => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/webp' } });
+      if (/^[\w-]+\.webp$/.test(name)) await env.DATA.put(`m/${name}`, unb64(data), { httpMetadata: { contentType: 'image/webp' } });
     const a = b.article, cut = (v, n) => String(v || '').slice(0, n);
     const m = { t: cut(a.t, 150), c: cut(a.c, 40) || 'Nasional', e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'published' ? 'published' : 'review', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(a.t_en, 150), e_en: cut(a.e_en, 250), u: cut(a.refs?.[0]?.u, 300), ai: 1 };
     const base = slugify(m.t).slice(0, 74);
