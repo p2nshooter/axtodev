@@ -69,18 +69,35 @@ def kategori(c):
     return "Bahari"
 pilih = [(c, kategori(c)) for c in klaster[:N + 8]]
 print("klaster bahari:", len(klaster), "· dipilih:", len(pilih))
+UMUM = set("menurut kepala indonesia jawa timur barat tengah utara selatan pulau perairan kapal laut pemerintah kementerian minggu senin "
+           "selasa rabu kamis jumat sabtu desember januari tahun baru namun sementara selain dalam saat pihak menurutnya mereka kami kita akan sejumlah sebelumnya kemudian adapun bahkan meski karena untuk dengan pada atau yang ini itu the and for with from that this said says but also after its their they she his her while however according".split())
+def nama(t): return {w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", t or "")} - UMUM
+def sama(x, y): return len(x & y) >= 4 and len(x & y) / max(1, min(len(x), len(y))) >= 0.4
+nama_lama = [nama(x.get("e", "")) for x in sudah]
 briefs = []
 for c, kat in pilih:
     if any(len(c["k"] & kata(" ".join(r["judul"] for r in b["refs"]))) >= 3 for b in briefs): continue
+    n0 = nama(" ".join(i["desk"] for i in c["it"]))
+    if any(sama(n0, j) for j in nama_lama):
+        print("sudah pernah tayang (peristiwa sama):", c["it"][0]["judul"][:70]); continue
     refs, nama = [], set()
     for it in c["it"] + [x for x in semua if len(kata(x["judul"]) & c["k"]) >= 3 and len(kata(x["judul"]) & c["k"]) / len(kata(x["judul"]) | c["k"]) >= 0.18]:
         if it["n"] in nama or len(refs) == 4: continue
         teks = isi(it)
         if len(teks.split()) >= 40:
             refs.append({"n": it["n"], "u": it["u"], "judul": it["judul"], "teks": teks}); nama.add(it["n"])
-    if sum(len(r["teks"].split()) for r in refs) >= 300:
-        briefs.append({"kategori": kat if kat in CATS else "Nasional", "refs": refs})
+    if sum(len(r["teks"].split()) for r in refs) < 300: continue
+    n1 = nama(" ".join(" ".join(r["teks"].split()[:250]) for r in refs))
+    kembar = next((b for b in briefs if sama(n1, b["nama"])), None)
+    if kembar:  # peristiwa yang sama dari media lain: jadi sumber tambahan, bukan berita kedua
+        for r in refs:
+            if r["n"] not in {x["n"] for x in kembar["refs"]} and len(kembar["refs"]) < 4: kembar["refs"].append(r)
+        print("digabung (peristiwa sama):", refs[0]["judul"][:70]); continue
+    if any(sama(n1, j) for j in nama_lama):
+        print("sudah pernah tayang (peristiwa sama):", refs[0]["judul"][:70]); continue
+    briefs.append({"kategori": kat if kat in CATS else "Nasional", "refs": refs, "nama": n1})
     if len(briefs) == N + 3: break
+for b in briefs: b.pop("nama", None)
 json.dump(briefs, open("briefs.json", "w"), ensure_ascii=False)
 print(len(briefs), "topik:", [(b["kategori"], b["refs"][0]["judul"][:60], sum(len(r["teks"].split()) for r in b["refs"])) for b in briefs])
 if not briefs: raise SystemExit("tidak ada topik")
