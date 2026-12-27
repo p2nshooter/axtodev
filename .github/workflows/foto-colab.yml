@@ -1,0 +1,52 @@
+name: Artikel redaksi + foto Colab
+
+# Naskah ada di mesin-berita/naskah/. Ilustrasinya dilukis di GPU Colab lewat Colab CLI (tanpa browser), lalu diterbitkan.
+on:
+  workflow_dispatch:
+    inputs:
+      naskah: { description: "nama berkas di mesin-berita/naskah/ (tanpa .json)", required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foto-colab
+  cancel-in-progress: false
+
+jobs:
+  terbit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mesin-berita
+    env:
+      NASKAH: ${{ inputs.naskah }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q google-colab-cli==0.8.1
+      - name: Masuk Colab tanpa browser
+        env:
+          CID: ${{ secrets.COLAB_CLIENT_ID }}
+          CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
+          RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
+        run: python3 colab_masuk.py
+      - name: Lukis di GPU Colab
+        run: |
+          set -o pipefail
+          python3 susun.py "$NASKAH"
+          sensor() { sed -uE 's#https?://[^ ]+#<url>#g; s#[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+#<email>#g; s#[A-Za-z0-9_.-]{60,}#<disamarkan>#g'; }
+          colab new -s foto --gpu T4 </dev/null 2>&1 | sensor
+          colab exec -s foto -f /tmp/lukis.py --timeout 900 </dev/null 2>&1 | sensor
+          for f in $(cat /tmp/foto.txt); do colab download -s foto "/content/$f" "out/$f" </dev/null 2>&1 | sensor; done
+      - name: Matikan runtime Colab
+        if: always()
+        run: colab stop -s foto </dev/null >/dev/null 2>&1 || true
+      - name: Terbitkan ke situs
+        env:
+          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+        run: |
+          for f in $(cat /tmp/foto.txt); do test -s "out/$f"; done
+          python3 kirim.py terbit out
