@@ -34,16 +34,18 @@ jobs:
           RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
         run: python3 colab_masuk.py
       - name: Lukis di GPU Colab
+        env:
+          COLAB_CLI_PUBLIC_API: "1"
         run: |
           set -o pipefail
           python3 susun.py "$NASKAH"
           sensor() { sed -uE 's#https?://[^ ]+#<url>#g; s#[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+#<email>#g; s#[A-Za-z0-9_.-]{60,}#<disamarkan>#g'; }
-          colab new -s foto --gpu T4 </dev/null 2>&1 | sensor
+          python3 colab_runtime.py buka
           colab exec -s foto -f /tmp/lukis.py --timeout 900 </dev/null 2>&1 | sensor
           for f in $(cat /tmp/foto.txt); do colab download -s foto "/content/$f" "out/$f" </dev/null 2>&1 | sensor; done
       - name: Matikan runtime Colab
         if: always()
-        run: colab stop -s foto </dev/null >/dev/null 2>&1 || true
+        run: python3 colab_runtime.py tutup
       - name: Terbitkan ke situs
         env:
           PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
