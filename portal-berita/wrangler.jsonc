@@ -1,2 +1,2 @@
-{"name":"portal-berita-axtodev","main":"worker.js","compatibility_date":"2026-10-01","workers_dev":true,
-"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],"vars":{"SITE_NAME":"Portal Berita"}}
+{"name":"media-bahri","pages_build_output_dir":"dist","compatibility_date":"2026-10-01",
+"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],"vars":{"SITE_NAME":"Media Bahri"}}
