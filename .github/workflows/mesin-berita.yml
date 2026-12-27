@@ -1,0 +1,65 @@
+name: Mesin berita Media Bahari
+
+# Harian: Workers AI (jatah gratis) mencari topik, Kaggle menulis ID+EN (min. 1500 kata) dan melukis ilustrasi gaya anime.
+on:
+  schedule:
+    - cron: '30 21 * * *' # 04.30 WIB
+  workflow_dispatch:
+    inputs:
+      jumlah: { description: "jumlah berita", default: "3" }
+      hapus: { description: "hapus semua berita lama dulu? (ya/tidak)", default: "tidak" }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesin-berita
+  cancel-in-progress: false
+
+jobs:
+  berita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: mesin-berita
+    env:
+      JUMLAH: ${{ inputs.jumlah || '3' }}
+      PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q 'kaggle>=2.2'
+      - name: Hapus berita lama (cadangan disimpan di R2)
+        if: inputs.hapus == 'ya'
+        run: python3 kirim.py hapus
+      - name: Cari berita (Workers AI)
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+        run: python3 kirim.py sudah && python3 cari.py
+      - name: Pilih token Kaggle
+        id: k
+        env:
+          T0: ${{ secrets.KAGGLE_API_TOKEN }}
+          T1: ${{ secrets.KAGGLE_API_TOKEN_1 }}
+          T2: ${{ secrets.KAGGLE_API_TOKEN_2 }}
+        run: python3 kuota.py
+      - name: Tulis dan lukis di Kaggle
+        env:
+          KAGGLE_API_TOKEN: ${{ steps.k.outputs.token == '1' && secrets.KAGGLE_API_TOKEN_1 || steps.k.outputs.token == '2' && secrets.KAGGLE_API_TOKEN_2 || secrets.KAGGLE_API_TOKEN }}
+          MENIT: ${{ steps.k.outputs.menit }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          s = open("tulis.py").read()
+          for k, v in (("__MENIT__", os.environ["MENIT"]), ("__N__", os.environ["JUMLAH"]), ("__BRIEFS__", base64.b64encode(open("briefs.json", "rb").read()).decode())):
+              s = s.replace(k, v)
+          open("/tmp/tulis.py", "w").write(s)
+          PY
+          python3 dorong.py /tmp/tulis.py out --nama mesin-berita --tunggu-slot-menit 60 --batas-menit $((MENIT + 40))
+      - name: Terbitkan ke situs
+        if: ${{ !cancelled() && hashFiles('mesin-berita/out/berita.json') != '' }}
+        run: python3 kirim.py terbit out
