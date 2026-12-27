@@ -1,0 +1,21 @@
+name: Portal berita
+on:
+  push: {branches: [main], paths: ['portal-berita/**', '.github/workflows/portal-berita.yml']}
+  workflow_dispatch: {}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: portal-berita}}
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npx -y wrangler@4.152.0 r2 bucket create portal-berita-axtodev || true
+      - run: npx -y wrangler@4.152.0 deploy
+      - if: env.PW != ''
+        run: printf '%s' "$PW" | npx -y wrangler@4.152.0 secret put ADMIN_PASSWORD
