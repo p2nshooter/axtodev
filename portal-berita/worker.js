@@ -27,7 +27,7 @@ input,textarea,select{background:#fff;border-radius:8px}input:focus,textarea:foc
 .card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:24px;margin:20px 0;box-shadow:0 12px 32px #0c1c3d14}.login{max-width:400px;margin:56px auto;border-top:3px solid var(--g)}.pw{display:block;position:relative}.pw button{position:absolute;right:10px;top:15px;border:0;background:none;color:var(--r);cursor:pointer;font-weight:600}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.tabs a{padding:8px 16px;border-radius:99px;border:1px solid var(--l);background:#fff;font-weight:600}.tabs a.on{background:var(--n);color:#fff}
 .adm{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--l);border-radius:12px;padding:12px;margin:10px 0;transition:.2s}.adm:hover{border-color:var(--g);box-shadow:0 8px 20px #0c1c3d12}.adm img,.adm .ph{width:84px;flex:none;font-size:12px}.adm h3{font-size:17px}.badge{border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600;background:#fdf1d5;color:#7a5410}.badge.on{background:#dcf3e4;color:#17603a}.stats div{background:#fff;border-radius:12px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}`;
+.seg{display:flex;gap:4px;padding:4px;background:#0000000d;border-radius:12px;margin:12px 0 16px}.seg label{flex:1;text-align:center;padding:9px 0;border-radius:9px;font-weight:600;cursor:pointer;transition:.25s}.f .seg input{position:absolute;opacity:0;width:1px;margin:0}.seg label:has(:checked){background:var(--n);color:#fff;box-shadow:0 4px 12px #0003}.seg label:has(:focus-visible){outline:2px solid var(--g)}.card,.adm,.stats div{animation:in .45s ease both}.adm:nth-of-type(even){animation-delay:.08s}@keyframes in{from{opacity:0;transform:translateY(10px)}}.btn:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}`;
 const img = a => a.i ? `<img src="${esc(a.i)}" alt="" loading="lazy">` : `<div class="ph">${esc(a.c)}</div>`;
 const tag = a => `<a class="k" href="/${slugify(a.c)}">${esc(a.c)}</a>${a.demo ? ' <span class="demo">Contoh</span>' : ''}`;
 const card = (a, cls = '', sum) => `<article class="${cls}"><a href="/berita/${a.slug}">${img(a)}</a><div>${tag(a)}<h3><a href="/berita/${a.slug}">${esc(a.t)}</a></h3>${sum ? `<p class="mut">${esc(a.e)}</p>` : ''}<time>${fmt(a.d)}</time></div></article>`;
@@ -109,13 +109,28 @@ async function admin(req, env, u) {
   if ((env.ADMIN_PASSWORD || '').length < 8) return show('<p>Admin belum aktif.</p>', 503);
   const form = req.method === 'POST' ? await req.formData() : null;
   const f = k => String(form.get(k) || '').trim();
-  if (form && u.pathname === '/admin/login' && await sign(env, f('password')) === await sign(env, env.ADMIN_PASSWORD)) {
-    const exp = String(Date.now() + 432e5);
-    return go(`${exp}.${await sign(env, exp)}`);
+  const U = await env.DATA.get('users.json'), users = U ? await U.json() : {};
+  const own = k => Object.hasOwn(users, k) && users[k];
+  const hash = (k, pw) => sign(env, `pw|${k}|${pw}`);
+  const to = l => new Response(null, { status: 303, headers: { location: l } });
+  if (form && u.pathname === '/admin/login') {
+    const k = slugify(f('name')), x = own(k);
+    const h = !k ? f('role') === 'admin' && await sign(env, f('password')) === await sign(env, env.ADMIN_PASSWORD) && 'master'
+      : x && !x.off && x.r === f('role') && x.h === await hash(k, f('password')) && x.h;
+    if (h) { const until = Date.now() + 432e5; return go(`${k}.${until}.${await sign(env, `${k}|${until}|${h}`)}`); }
   }
-  const [, exp, sig] = /(?:^|; )s=(\d+)\.([^;]+)/.exec(req.headers.get('cookie') || '') || [];
-  if (!(exp > Date.now() && sig === await sign(env, exp)))
-    return show(`<form class="f card login" method="post" action="/admin/login"><h1>Masuk redaksi</h1><p class="mut">Khusus pengelola ${esc(env.SITE_NAME)}</p>${form ? '<p class="k">Kata sandi salah. Periksa lalu coba lagi.</p>' : ''}<label>Kata sandi<span class="pw"><input type="password" name="password" required autofocus><button type="button" id="eye">Lihat</button></span></label><button class="btn" style="width:100%">Masuk</button></form>`, 401);
+  const [, id, exp, sig] = /(?:^|; )s=([a-z0-9-]*)\.(\d+)\.([^;]+)/.exec(req.headers.get('cookie') || '') || [];
+  const me = id ? own(id) : { n: 'Redaksi', r: 'admin', h: 'master', master: true };
+  if (!(exp > Date.now() && me && !me.off && sig === await sign(env, `${id}|${exp}|${me.h}`)))
+    return show(`<form class="f card login" method="post" action="/admin/login"><h1>Ruang redaksi</h1><p class="mut">Pilih peran Anda untuk melanjutkan.</p>${form ? '<p class="k">Data masuk tidak sesuai atau akun sedang diblokir.</p>' : ''}<div class="seg">${[['owner', 'Owner'], ['admin', 'Admin'], ['writer', 'Penulis']].map(([k, l]) => `<label><input type="radio" name="role" value="${k}"${k === (form?.get('role') || 'admin') ? ' checked' : ''}>${l}</label>`).join('')}</div><label>Nama akun<input name="name" autocomplete="username" placeholder="Kosongkan untuk admin utama"></label><label>Kata sandi<span class="pw"><input type="password" name="password" required><button type="button" id="eye">Lihat</button></span></label><button class="btn" style="width:100%">Masuk</button></form>`, 401);
+  const boss = me.r !== 'writer', canUsers = me.r === 'owner' || (me.master && !Object.values(users).some(x => x.r === 'owner'));
+  if (!await env.DATA.head('seeded')) {
+    if (!(await index(env)).length) await Promise.all(DEMO.map(({ slug, t, c, e, i }, n) => {
+      const m = { t, c, e, i, s: 'published', by: 'Redaksi', demo: true, d: new Date(Date.now() - n * 6e4).toISOString() };
+      return env.DATA.put(key(slug), JSON.stringify({ ...m, body: 'Ini berita contoh. Sunting atau hapus melalui portal redaksi.' }), { customMetadata: { m: JSON.stringify(m) } });
+    }));
+    await env.DATA.put('seeded', '1');
+  }
   if (form && u.pathname === '/admin/logout') return go('');
   if (form && u.pathname === '/admin/delete') {
     const o = await env.DATA.get(key(f('slug'))), a = o && await o.json();
@@ -135,15 +150,45 @@ async function admin(req, env, u) {
       photo = `/media/${name}`;
     }
     const old = f('slug'), slug = slugify(old || f('title'));
-    const m = { t: f('title').slice(0, 150), c: f('category').slice(0, 40) || 'Nasional', e: f('excerpt').slice(0, 250), i: /^(https:\/\/|\/media\/)/.test(photo) ? photo.slice(0, 500) : '', s: f('status') === 'published' ? 'published' : 'draft', d: f('date') || new Date().toISOString() };
+    const m = { t: f('title').slice(0, 150), c: f('category').slice(0, 40) || 'Nasional', e: f('excerpt').slice(0, 250), i: /^(https:\/\/|\/media\/)/.test(photo) ? photo.slice(0, 500) : '', s: ['draft', 'review', 'published'].includes(f('status')) ? f('status') : 'draft', by: f('by').slice(0, 60) || me.n, d: f('date') || new Date().toISOString() };
+    if (!boss && m.s === 'published') m.s = 'review';
     const ok = slug && await env.DATA.put(key(slug), JSON.stringify({ ...m, body: f('body') }), { customMetadata: { m: JSON.stringify(m) }, onlyIf: old ? { etagMatches: f('etag') } : new Headers({ 'if-none-match': '*' }) });
-    return ok ? go() : show('<p>Belum tersimpan: judul sudah dipakai atau berita baru diubah. Kembali lalu coba lagi.</p>', 409);
+    return ok ? to(`/admin?v=${slug}`) : show('<p>Belum tersimpan: judul sudah dipakai atau berita baru diubah. Kembali lalu coba lagi.</p>', 409);
   }
   const tab = u.searchParams.get('t'), pg = u.searchParams.get('p');
-  const tabs = on => `<div class="tabs">${[['', 'Berita'], ['look', 'Tampilan'], ['pages', 'Halaman'], ['settings', 'Pengaturan']].map(([k, l]) => `<a class="${k === on ? 'on' : ''}" href="/admin${k && `?t=${k}`}">${l}</a>`).join('')}</div>`;
+  if (!boss && (tab || pg || u.pathname === '/admin/page' || u.pathname === '/admin/settings')) return go();
+  const TABS = !boss ? [['', 'Berita']] : [['', 'Berita'], ['look', 'Tampilan'], ['pages', 'Halaman'], ['settings', 'Pengaturan'], ...(canUsers ? [['users', 'Akun']] : [])];
+  const ST = { draft: 'Draf', review: 'Menunggu review', published: 'Tayang' };
+  const tabs = on => `<div class="tabs">${TABS.map(([k, l]) => `<a class="${k === on ? 'on' : ''}" href="/admin${k && `?t=${k}`}">${l}</a>`).join('')}</div>`;
   const back = t => new Response(null, { status: 303, headers: { location: `/admin?t=${t}` } });
   const conflict = () => show('<p>Belum tersimpan karena data baru diubah. Kembali lalu coba lagi.</p>', 409);
-  if (form && u.pathname === '/admin/page' && Object.hasOwn(STATIC, f('slug')))
+  const saveUsers = () => env.DATA.put('users.json', JSON.stringify(users), { onlyIf: match(U?.etag) });
+  if (form && u.pathname === '/admin/user' && canUsers) {
+    const n = f('name').slice(0, 60), k = slugify(n), r = me.r !== 'owner' ? 'owner' : f('role') === 'admin' ? 'admin' : 'writer';
+    if (!k || own(k) || f('password').length < 8) return show('<p>Nama sudah dipakai atau kata sandi kurang dari 8 karakter.</p>', 400);
+    users[k] = { n, r, h: await hash(k, f('password')) };
+    return await saveUsers() ? to(r === 'owner' ? '/admin' : '/admin?t=users') : conflict();
+  }
+  if (form && u.pathname === '/admin/ban' && me.r === 'owner') {
+    const x = own(f('id'));
+    if (x && x.r !== 'owner') { x.off = !x.off; if (!await saveUsers()) return conflict(); }
+    return back('users');
+  }
+  if (form && u.pathname === '/admin/publish' && boss) {
+    const o = await env.DATA.get(key(f('slug')));
+    if (!o) return go();
+    const { body, ...m } = await o.json(); m.s = 'published';
+    return await env.DATA.put(key(f('slug')), JSON.stringify({ ...m, body }), { customMetadata: { m: JSON.stringify(m) }, onlyIf: { etagMatches: f('etag') } }) ? go() : conflict();
+  }
+  if (tab === 'users' && canUsers) return show(`${tabs('users')}<form class="f card" method="post" action="/admin/user"><h1>${me.r === 'owner' ? 'Tambah akun' : 'Buat akun Owner'}</h1><label>Nama<input name="name" required></label><label>Kata sandi, minimal 8 karakter<input type="password" name="password" minlength="8" required></label>${me.r === 'owner' ? '<label>Peran<select name="role"><option value="writer">Penulis</option><option value="admin">Admin</option></select></label>' : ''}<button class="btn">Buat akun</button></form>${me.r === 'owner' ? Object.entries(users).filter(([, x]) => x.r !== 'owner').map(([k, x]) => `<form class="adm" method="post" action="/admin/ban"><input type="hidden" name="id" value="${k}"><div style="flex:1"><h3>${esc(x.n)}</h3><span class="mut">${x.r === 'admin' ? 'Admin' : 'Penulis'}, ${x.off ? 'diblokir' : 'aktif'}</span></div><button class="btn alt">${x.off ? 'Aktifkan' : 'Blokir'}</button></form>`).join('') : ''}`);
+  const v = u.searchParams.get('v');
+  if (v) {
+    const o = await env.DATA.get(key(v));
+    if (!o) return go();
+    const a = await o.json(), s = slugify(v);
+    return show(`<p>Pratinjau <span class="badge">${ST[a.s]}</span></p><article class="card"><p class="k">${esc(a.c)}</p><h1>${esc(a.t)}</h1><p>${esc(a.e)}</p><p class="mut">${esc(a.by || 'Redaksi')}, ${fmt(a.d)}</p>${img(a)}<div class="body">${render(a.body)}</div></article>${boss && a.s !== 'published' ? `<form method="post" action="/admin/publish"><input type="hidden" name="slug" value="${s}"><input type="hidden" name="etag" value="${o.etag}"><button class="btn">Terbitkan</button></form>` : ''}<p><a class="btn alt" href="/admin?e=${s}">Sunting atau hapus</a> <a href="/admin">Kembali ke daftar</a></p>`);
+  }
+  if (form && u.pathname === '/admin/page'  && Object.hasOwn(STATIC, f('slug')))
     return await env.DATA.put(`p/${f('slug')}.json`, JSON.stringify({ t: f('title').slice(0, 150), body: f('body') }), { onlyIf: match(f('etag')) }) ? back('pages') : conflict();
   if (form && u.pathname === '/admin/settings') {
     const { etag, ...next } = env.cfg, isLook = form.has('layout');
@@ -175,10 +220,10 @@ async function admin(req, env, u) {
   const e = u.searchParams.get('e');
   if (!e) {
     const all = await index(env), live = all.filter(a => a.s === 'published').length;
-    return show(`${tabs('')}<div class="stats"><div><b>${all.length}</b>Total</div><div><b>${live}</b>Tayang</div><div><b>${all.length - live}</b>Draf</div></div><p><a class="btn" href="/admin?e=new-article">Tulis berita</a></p><input id="q" type="search" placeholder="Cari judul atau kanal" aria-label="Cari berita" style="width:100%">${all.map(a => `<a class="adm" href="/admin?e=${a.slug}">${img(a)}<div><h3>${esc(a.t)}</h3><span class="badge${a.s === 'published' ? ' on' : ''}">${a.s === 'published' ? 'Tayang' : 'Draf'}</span> <span class="mut">${esc(a.c)}, ${fmt(a.d)}</span></div></a>`).join('') || '<p>Belum ada berita. Mulai dari tombol Tulis berita.</p>'}<form method="post" action="/admin/logout"><p><button class="btn alt">Keluar</button></p></form>`);
+    return show(`${tabs('')}<p class="mut">Masuk sebagai <b>${esc(me.n)}</b></p><div class="stats"><div><b>${all.length}</b>Total</div><div><b>${live}</b>Tayang</div><div><b>${all.length - live}</b>Belum tayang</div></div><p><a class="btn" href="/admin?e=new-article">Tulis berita</a></p><input id="q" type="search" placeholder="Cari judul atau kanal" aria-label="Cari berita" style="width:100%">${all.map(a => `<a class="adm" href="/admin?v=${a.slug}">${img(a)}<div><h3>${esc(a.t)}</h3><span class="badge${a.s === 'published' ? ' on' : ''}">${ST[a.s]}</span> <span class="mut">${esc(a.c)}, ${fmt(a.d)}</span></div></a>`).join('') || '<p>Belum ada berita. Mulai dari tombol Tulis berita.</p>'}<form method="post" action="/admin/logout"><p><button class="btn alt">Keluar</button></p></form>`);
   }
   const o = e === 'new-article' ? null : await env.DATA.get(key(e)), a = o ? await o.json() : {}, slug = o ? slugify(e) : '';
-  return show(`<h1>${o ? 'Sunting' : 'Tulis'} berita</h1><form class="f card" method="post" action="/admin/save" enctype="multipart/form-data"><input type="hidden" name="slug" value="${slug}"><input type="hidden" name="etag" value="${o?.etag || ''}"><input type="hidden" name="date" value="${esc(a.d)}"><label>Judul<input name="title" value="${esc(a.t)}" required></label><label>Kanal<input name="category" list="c" value="${esc(a.c)}"></label><datalist id="c">${env.cfg.cats.map(c => `<option>${esc(c)}</option>`).join('')}</datalist><label>Ringkasan<input name="excerpt" value="${esc(a.e)}"></label><label>Unggah foto<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><img id="pv" alt="Pratinjau foto" ${a.i ? `src="${esc(a.i)}"` : 'hidden'}><label>atau alamat foto<input name="image" value="${esc(a.i)}"></label><label>Isi berita<textarea name="body" rows="14" required>${esc(a.body)}</textarea></label><p class="mut">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan.</p><label>Status<select name="status"><option value="draft">Draf</option><option value="published"${a.s === 'published' ? ' selected' : ''}>Tayang</option></select></label><button class="btn">Simpan berita</button></form>${o ? `<form method="post" action="/admin/delete"><input type="hidden" name="slug" value="${slug}"><p><label><input type="checkbox" required> Yakin hapus</label> <button class="btn">Hapus</button></p></form>` : ''}<p><a href="/admin">Kembali ke daftar</a></p>`);
+  return show(`<h1>${o ? 'Sunting' : 'Tulis'} berita</h1><form class="f card" method="post" action="/admin/save" enctype="multipart/form-data"><input type="hidden" name="slug" value="${slug}"><input type="hidden" name="etag" value="${o?.etag || ''}"><input type="hidden" name="date" value="${esc(a.d)}"><label>Judul<input name="title" value="${esc(a.t)}" required></label><label>Nama penulis<input name="by" value="${esc(a.by || (o ? 'Redaksi' : me.n))}" maxlength="60" required></label><label>Kanal<input name="category" list="c" value="${esc(a.c)}"></label><datalist id="c">${env.cfg.cats.map(c => `<option>${esc(c)}</option>`).join('')}</datalist><label>Ringkasan<input name="excerpt" value="${esc(a.e)}"></label><label>Unggah foto<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><img id="pv" alt="Pratinjau foto" ${a.i ? `src="${esc(a.i)}"` : 'hidden'}><label>atau alamat foto<input name="image" value="${esc(a.i)}"></label><label>Isi berita<textarea name="body" rows="14" required>${esc(a.body)}</textarea></label><p class="mut">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan.</p><label>Status<select name="status">${Object.entries(ST).filter(([k]) => boss || k !== 'published').map(([k, l]) => `<option value="${k}"${k === (!boss && a.s === 'published' ? 'review' : a.s) ? ' selected' : ''}>${l}</option>`).join('')}</select></label><button class="btn">Simpan dan pratinjau</button></form>${o ? `<form method="post" action="/admin/delete"><input type="hidden" name="slug" value="${slug}"><p><label><input type="checkbox" required> Yakin hapus</label> <button class="btn">Hapus</button></p></form>` : ''}<p><a href="/admin">Kembali ke daftar</a></p>`);
 }
 
 const render = t => t.split(/\n\s*\n/).map(x => x.trim()).map(x => x.startsWith('## ') ? `<h2>${esc(x.slice(3))}</h2>` : x.startsWith('> ') ? `<blockquote>${esc(x.slice(2))}</blockquote>` : `<p>${esc(x)}</p>`).join('');
@@ -197,15 +242,16 @@ export default {
     const pub = (await index(env)).filter(a => a.s === 'published');
     if (p === '/robots.txt') return new Response(`User-agent: *\nDisallow: /admin\nSitemap: ${u.origin}/sitemap.xml\n`);
     if (p === '/sitemap.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pub.map(a => `<url><loc>${u.origin}/berita/${a.slug}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
-    const demo = !pub.length, all = demo ? DEMO : pub;
-    const show = (title, body, o = {}) => page(env, { title, body, noindex: demo, ticker: all, url: u.origin + p, ...o });
+    const demo = !pub.length && !(await env.DATA.head('seeded')), all = demo ? DEMO : pub, fake = all.every(a => a.demo);
+    const show = (title, body, o = {}) => page(env, { title, body, noindex: fake, ticker: all, url: u.origin + p, ...o });
     const list = items => items.map(a => card(a, 'row wide', true)).join('') || '<p>Belum ada berita di sini.</p>';
     if (p === '/') {
+      if (!all.length) return show('Beranda', '<p class="note">Belum ada berita.</p>');
       const [lead, ...rest] = all;
       const blocks = [...new Set(all.map(a => a.c))].slice(0, 6).map(c => { const [first, ...more] = all.filter(a => a.c === c); return `<section><h2 class="h">${esc(c)}</h2>${card(first)}${more.slice(0, 3).map(a => `<h3 class="item"><a href="/berita/${a.slug}">${esc(a.t)}</a></h3>`).join('')}</section>`; }).join('');
       const top = env.cfg.layout === 'majalah' ? `<section class="big">${card(lead, '', true)}</section><div class="grid">${rest.slice(0, 6).map(a => card(a, '', true)).join('')}</div>`
         : env.cfg.layout === 'ringkas' ? '' : `<section class="hero">${card(lead, 'lead', true)}<div>${rest.slice(0, 4).map(a => card(a, 'row')).join('')}</div></section><div class="grid">${blocks}</div>`;
-      return show('Beranda', `${env.cfg.banner ? `<img class="banner" src="${esc(env.cfg.banner)}" alt="${esc(env.SITE_NAME)}">` : ''}${demo ? '<p class="note">Tampilan contoh. Berita asli muncul setelah diterbitkan.</p>' : ''}${top}<h2 class="h">Berita terbaru</h2>${list(all.slice(0, 12))}`);
+      return show('Beranda', `${env.cfg.banner ? `<img class="banner" src="${esc(env.cfg.banner)}" alt="${esc(env.SITE_NAME)}">` : ''}${fake ? '<p class="note">Tampilan contoh. Berita asli muncul setelah diterbitkan.</p>' : ''}${top}<h2 class="h">Berita terbaru</h2>${list(all.slice(0, 12))}`);
     }
     if (p === '/search') {
       const q = (u.searchParams.get('q') || '').toLowerCase();
@@ -217,8 +263,9 @@ export default {
       if (a) a = { ...a, body: 'Ini halaman contoh untuk memperlihatkan tata letak artikel.\n\n## Subjudul di dalam berita\n\nParagraf isi memakai huruf serif dengan jarak baris lega supaya nyaman dibaca.\n\n> Kutipan narasumber tampil menonjol seperti ini.' };
       else { const o = await env.DATA.get(key(slug)); a = o && { ...await o.json(), slug: slugify(slug) }; }
       if (a && (a.demo || a.s === 'published')) {
+        a.src = PHOTOS.find(x => x[0] === a.i)?.[1];
         const link = encodeURIComponent(u.origin + p), related = all.filter(x => x.c === a.c && x.slug !== a.slug).slice(0, 3);
-        return show(a.t, `<article class="art"><p class="mut"><a href="/">Beranda</a> / ${tag(a)}</p><h1>${esc(a.t)}</h1><p>${esc(a.e)}</p><p class="mut">Redaksi, ${fmt(a.d)}, ${Math.ceil(a.body.split(/\s+/).length / 200)} menit baca</p>${img(a)}${a.src ? `<p class="mut"><a href="${a.src}">Foto ilustrasi: Wikimedia Commons</a></p>` : ''}<div class="body">${render(a.body)}</div><p class="k">Bagikan: <a href="https://wa.me/?text=${link}">WhatsApp</a>, <a href="https://www.facebook.com/sharer/sharer.php?u=${link}">Facebook</a>, <a href="https://x.com/intent/post?url=${link}">X</a></p></article>${related.length ? `<h2 class="h">Berita terkait</h2><div class="grid">${related.map(x => card(x)).join('')}</div>` : ''}`, { desc: a.e, image: a.i?.startsWith('/') ? u.origin + a.i : a.i });
+        return show(a.t, `<article class="art"><p class="mut"><a href="/">Beranda</a> / ${tag(a)}</p><h1>${esc(a.t)}</h1><p>${esc(a.e)}</p><p class="mut">${esc(a.by || 'Redaksi')}, ${fmt(a.d)}, ${Math.ceil(a.body.split(/\s+/).length / 200)} menit baca</p>${img(a)}${a.src ? `<p class="mut"><a href="${a.src}">Foto ilustrasi: Wikimedia Commons</a></p>` : ''}<div class="body">${render(a.body)}</div><p class="k">Bagikan: <a href="https://wa.me/?text=${link}">WhatsApp</a>, <a href="https://www.facebook.com/sharer/sharer.php?u=${link}">Facebook</a>, <a href="https://x.com/intent/post?url=${link}">X</a></p></article>${related.length ? `<h2 class="h">Berita terkait</h2><div class="grid">${related.map(x => card(x)).join('')}</div>` : ''}`, { desc: a.e, image: a.i?.startsWith('/') ? u.origin + a.i : a.i });
       }
     }
     const k = p.slice(1);
