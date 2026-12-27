@@ -108,7 +108,7 @@ const TXT = [['name', 'Nama media'], ['owner', 'Nama pemilik'], ['ownLabel', 'Ju
 const getCfg = async env => { const o = await env.DATA.get('cfg.json'); return { cats: CATS, name: env.SITE_NAME, owner: env.OWNER_NAME || '', ownLabel: 'Pemilik Media', tick: 'Terkini', find: 'Cari berita', tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', layout: 'koran', c1: '#a8000d', c2: '#e60a18', ...(o && await o.json()), etag: o?.etag || '' }; };
 const getPage = async (env, k) => { const o = await env.DATA.get(`p/${k}.json`); return o ? { ...await o.json(), etag: o.etag } : { t: STATIC[k][0], body: STATIC[k][1], etag: '' }; };
 const match = etag => etag ? { etagMatches: etag } : new Headers({ 'if-none-match': '*' });
-const JS = `addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=b.form,p=f.elements.password,a=f.elements['name_'+f.elements.role.value],k=b.dataset.k;if(!a.value){f.querySelector('.hint').textContent='Pilih akun dulu.';return a.focus()}p.value=k==='b'?p.value.slice(0,-1):k==='x'?'':(p.value+k).slice(0,5);f.querySelectorAll('.dots i').forEach((d,i)=>d.className=i<p.value.length?'on':'');if(p.value.length===5)f.requestSubmit()});addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}});addEventListener('input',e=>{const f=e.target.form;if(!f||!f.c1)return;if(e.target.name==='preset'){const v=e.target.value.split(',');f.c1.value=v[0];f.c2.value=v[1]}document.getElementById('sw').style.background='linear-gradient(135deg,'+f.c1.value+','+f.c2.value+')'})`;
+const JS = `addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=b.form,p=f.elements.password,a=f.elements['name_'+f.elements.role.value],k=b.dataset.k;if(!a.value){f.querySelector('.hint').textContent='Pilih akun dulu.';return a.focus()}p.value=k==='b'?p.value.slice(0,-1):k==='x'?'':(p.value+k).slice(0,5);f.querySelectorAll('.dots i').forEach((d,i)=>d.className=i<p.value.length?'on':'');if(p.value.length===5&&!(Date.now()-f.sent<3000)){f.sent=Date.now();f.requestSubmit()}});addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}});addEventListener('input',e=>{const f=e.target.form;if(!f||!f.c1)return;if(e.target.name==='preset'){const v=e.target.value.split(',');f.c1.value=v[0];f.c2.value=v[1]}document.getElementById('sw').style.background='linear-gradient(135deg,'+f.c1.value+','+f.c2.value+')'})`;
 async function sign(env, v) {
   const e = new TextEncoder();
   const k = await crypto.subtle.importKey('raw', e.encode(env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -147,7 +147,8 @@ async function admin(req, env, u) {
   const me = id ? own(id) : { n: 'Redaksi', r: 'admin', h: 'master', master: true };
   if (!(exp > Date.now() && me && !me.off && sig === await sign(env, `${id}|${exp}|${me.h}`))) {
     const pw = u.searchParams.has('pw') || (form && !form.has('role'));
-    const err = form ? `<p class="k">${pw ? 'Kata sandi salah.' : 'PIN salah, atau akun terkunci atau diblokir.'}</p>` : '';
+    const lock = form && own(f('name_' + f('role')))?.lock;
+    const err = form ? `<p class="k">${pw ? 'Kata sandi salah.' : lock > Date.now() ? `Akun terkunci sampai ${new Date(lock).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })}.` : 'PIN salah, atau akun diblokir.'}</p>` : '';
     const keys = [...'0123456789'].sort(() => Math.random() - .5);
     keys.splice(9, 0, 'b'); keys.push('x');
     const R = [['owner', 'Owner'], ['admin', 'Admin'], ['writer', 'Penulis']], role = form?.get('role') || 'owner';
@@ -204,13 +205,14 @@ async function admin(req, env, u) {
   if (form && u.pathname === '/admin/user' && canUsers) {
     const n = f('name').slice(0, 60), k = slugify(n), r = f('role');
     if (!k || own(k) || !/^\d{5}$/.test(f('pin')) || !roles.some(x => x[0] === r)) return show('<p>Nama sudah dipakai atau PIN bukan 5 angka.</p>', 400);
-    users[k] = { n, r, h: await hash(k, f('pin')) };
+    users[k] = { n, r, p: f('pin'), h: await hash(k, f('pin')) };
     return await saveUsers() ? back('users') : conflict();
   }
   if (form && u.pathname === '/admin/account' && canUsers) {
     const k = f('id'), x = own(k), act = f('act');
-    if (x && (me.master || x.r !== 'owner' || (act === 'pin' && k === id))) {
-      if (act === 'pin' && /^\d{5}$/.test(f('pin'))) Object.assign(x, { h: await hash(k, f('pin')), fail: 0, lock: 0 });
+    if (x && (me.master || x.r !== 'owner' || ((act === 'pin' || act === 'rand') && k === id))) {
+      const p = act === 'rand' ? newPin() : f('pin');
+      if ((act === 'pin' || act === 'rand') && /^\d{5}$/.test(p)) Object.assign(x, { p, h: await hash(k, p), fail: 0, lock: 0 });
       if (act === 'ban') x.off = !x.off;
       if (act === 'del' && f('sure')) delete users[k];
       if (!await saveUsers()) return conflict();
@@ -223,7 +225,7 @@ async function admin(req, env, u) {
     const { body, ...m } = await o.json(); m.s = 'published';
     return await env.DATA.put(key(f('slug')), JSON.stringify({ ...m, body }), { customMetadata: { m: JSON.stringify(m) }, onlyIf: { etagMatches: f('etag') } }) ? go() : conflict();
   }
-  if (tab === 'users' && canUsers) return show(`${tabs('users')}<form class="f card" method="post" action="/admin/user"><h1>Tambah akun</h1><label>Nama<input name="name" required></label><label>Peran<select name="role">${roles.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><label>PIN 5 angka (acak, boleh diganti)<input name="pin" value="${newPin()}" ${five} required></label><button class="btn">Buat akun</button></form>${Object.entries(users).map(([k, x]) => `<form class="f card" method="post" action="/admin/account"><h3>${esc(x.n)} <span class="badge${x.off ? '' : ' on'}">${{ owner: 'Owner', admin: 'Admin', writer: 'Penulis' }[x.r]}${x.off ? ', diblokir' : ''}</span></h3><input type="hidden" name="id" value="${k}"><label>PIN baru<input name="pin" value="${newPin()}" ${five}></label><button class="btn" name="act" value="pin">Ganti PIN</button>${me.master || x.r !== 'owner' ? ` <button class="btn alt" name="act" value="ban">${x.off ? 'Aktifkan' : 'Blokir'}</button> <button class="btn alt" name="act" value="del">Hapus</button><label class="opt"><input type="checkbox" name="sure"> Yakin hapus</label>` : ''}</form>`).join('')}`);
+  if (tab === 'users' && canUsers) return show(`${tabs('users')}<form class="f card" method="post" action="/admin/user"><h1>Tambah akun</h1><label>Nama<input name="name" required></label><label>Peran<select name="role">${roles.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><label>PIN 5 angka (acak, boleh diganti)<input name="pin" value="${newPin()}" ${five} required></label><button class="btn">Buat akun</button></form>${Object.entries(users).map(([k, x]) => `<form class="f card" method="post" action="/admin/account"><h3>${esc(x.n)} <span class="badge${x.off ? '' : ' on'}">${{ owner: 'Owner', admin: 'Admin', writer: 'Penulis' }[x.r]}${x.off ? ', diblokir' : ''}</span></h3><input type="hidden" name="id" value="${k}"><label>${x.p ? 'PIN yang berlaku' : 'PIN belum tercatat. Isi lalu simpan, atau tekan Acak PIN.'}<input name="pin" value="${x.p || ''}" ${five}></label>${x.lock > Date.now() ? '<p class="k">Terkunci karena salah PIN. Simpan atau acak PIN untuk membukanya.</p>' : ''}<button class="btn" name="act" value="pin">Simpan PIN</button> <button class="btn alt" name="act" value="rand">Acak PIN</button>${me.master || x.r !== 'owner' ? ` <button class="btn alt" name="act" value="ban">${x.off ? 'Aktifkan' : 'Blokir'}</button> <button class="btn alt" name="act" value="del">Hapus</button><label class="opt"><input type="checkbox" name="sure"> Yakin hapus</label>` : ''}</form>`).join('')}`);
   const v = u.searchParams.get('v');
   if (v) {
     const o = await env.DATA.get(key(v));
