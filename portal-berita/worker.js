@@ -32,11 +32,11 @@ const img = a => a.i ? `<img src="${esc(a.i)}" alt="" loading="lazy">` : `<div c
 const tag = a => `<a class="k" href="/${slugify(a.c)}">${esc(a.c)}</a>${a.demo ? ' <span class="demo">Contoh</span>' : ''}`;
 const card = (a, cls = '', sum) => `<article class="${cls}"><a href="/berita/${a.slug}">${img(a)}</a><div>${tag(a)}<h3><a href="/berita/${a.slug}">${esc(a.t)}</a></h3>${sum ? `<p class="mut">${esc(a.e)}</p>` : ''}<time>${fmt(a.d)}</time></div></article>`;
 
-function page(env, { title, body, status = 200, desc = 'Berita terkini dan tepercaya', image, url, noindex, admin, ticker = [] }) {
+function page(env, { title, body, status = 200, desc = 'Berita terkini dan tepercaya', image, url, noindex, admin, who, ticker = [] }) {
   const n = esc(env.cfg.name), links = keys => keys.map(k => `<a href="/${k}">${STATIC[k][0]}</a>`).join('');
   const at = url ? new URL(url).pathname : '', on = h => at === h ? ' class="on"' : '';
   const head = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${env.cfg.c1}"><title>${esc(title)} - ${n}</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ''}${url ? `<link rel="canonical" href="${esc(url)}">` : ''}${noindex || admin ? '<meta name="robots" content="noindex">' : ''}<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Playfair+Display:wght@800&family=Plus+Jakarta+Sans:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap" rel="stylesheet"><style>${CSS}${THEME}${look(env.cfg)}${UI}${FX}</style><script src="/app.js" defer></script></head><body class="${env.cfg.anim === false ? '' : 'fx'}">`;
-  const html = admin ? `${head}<header class="mast w bar"><a class="logo" href="/admin">Redaksi</a><a href="/">Lihat situs</a></header><main class="w" style="max-width:820px">${body}</main>`
+  const html = admin ? `${head}<header class="mast w bar"><a class="logo" href="/admin">Redaksi</a><span class="hr"><a href="/">Lihat situs</a>${who ? '<form method="post" action="/admin/logout"><button class="out">Keluar</button></form>' : ''}</span></header><main class="w" style="max-width:820px">${body}</main>`
     : `${head}<div class="top"><div class="w bar"><span class="date">${CAL}${fmt(0, { dateStyle: 'full' })}</span><span class="tl">${links(['tentang', 'redaksi'])}<a href="/admin">Masuk</a></span></div></div><header class="mast w bar site">${MAP}${GLOBE}<a class="brand" href="/">${MB}<span><span class="logo">${n}</span><small>${esc(env.cfg.tagline)}</small></span></a><form class="find" action="/search"><input name="q" type="search" placeholder="${esc(env.cfg.find)}" aria-label="Cari berita"><button aria-label="Cari">${LENS}</button></form></header><nav><div class="w"><a class="home" href="/" aria-label="Beranda">${HOME}</a><a href="/"${on('/')}>Beranda</a>${env.cfg.cats.map(c => `<a href="/${slugify(c)}"${on('/' + slugify(c))}>${esc(c)}</a>`).join('')}</div></nav>${ticker.length ? `<div class="tick">${env.cfg.tick ? `<b>${esc(env.cfg.tick)}</b>` : ''}<div>${ticker.slice(0, 6).map(a => `<a href="/berita/${a.slug}">${esc(a.t)}</a>`).join('')}</div></div>` : ''}${env.cfg.owner ? `<section class="own"><small>${esc(env.cfg.ownLabel)}</small><b>${esc(env.cfg.owner)}</b></section>` : ''}<main class="w">${body}</main><footer><div class="w grid"><div><h2>${n}</h2>${esc(env.cfg.tagline)}</div><div>${links(['tentang', 'redaksi', 'kontak'])}</div><div>${links(['pedoman-media-siber', 'disclaimer', 'privasi'])}</div></div><div class="w" style="padding-bottom:20px">© ${new Date().getFullYear()} ${n}</div></footer>`;
   return new Response(html, { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: blob:; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
@@ -94,6 +94,10 @@ nav{border-bottom:3px solid;border-image:linear-gradient(90deg,var(--c1),var(--c
 .site.mast .logo{font:800 clamp(27px,7.8vw,56px)/1.15 'Cinzel',serif;letter-spacing:.01em;${ink === '#fff' ? 'background:linear-gradient(100deg,#fff 0,#fff 30%,#ffd36a 45%,#fff3c4 55%,#fff 70%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 2px #0008)' : 'color:var(--ink)'}}
 .site .brand small:empty{display:none}.fx .site.mast .logo{animation:shine 4s linear infinite}@keyframes shine{to{background-position:-200% 0}}.fx .brand small{animation:in .9s .2s ease both}.fx section.own{animation:in .8s ease both}.fx nav a{animation:in .5s ease both}.fx nav a:nth-child(even){animation-delay:.12s}.fx .tick b{animation:glow 2s ease-in-out infinite}@keyframes glow{50%{filter:brightness(1.45)}}.find{transition:box-shadow .3s}.find:focus-within{box-shadow:0 0 0 3px #ffd36a}
 .pin{text-align:center}.dots{display:flex;justify-content:center;gap:14px;margin:14px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--c1);transition:.2s}.dots i.on{background:var(--c1);transform:scale(1.25)}.keys{display:grid;grid-template-columns:repeat(3,72px);justify-content:center;gap:14px;margin:12px 0}.keys button{height:72px;border-radius:50%;border:1px solid var(--l);background:#fff;color:var(--n);font:700 28px 'Source Serif 4',serif;cursor:pointer;box-shadow:0 6px 14px #0002;transition:.15s}.keys button:active{transform:scale(.9);background:var(--c1);color:#fff}
+.card.pin{margin-top:16px;background:radial-gradient(130% 70% at 50% 0,var(--c1),color-mix(in srgb,var(--c1) 22%,#0d0306));color:#fff;border:1px solid #d9ae4e}.pin h1,.pin h3{color:#fff8e6}.pin label,.pin .k{color:#fbe3a2}.pin .mut{color:#f3dada}.pin select{color:#1b1f27}
+.pin .seg{background:#ffffff1f}.pin .seg label{color:#fff}.pin .seg label:has(:checked){background:#e8c368;color:#2a0508}.pin .acc{display:none}.pin:has(input[value=owner]:checked) .acc-owner,.pin:has(input[value=admin]:checked) .acc-admin,.pin:has(input[value=writer]:checked) .acc-writer{display:block}
+.pin .keys{grid-template-columns:repeat(3,76px);gap:16px}.pin .keys button{height:76px;background:radial-gradient(circle at 35% 28%,var(--c1),color-mix(in srgb,var(--c1) 40%,#000));color:#fbe3a2;border:1px solid #e8c36877;font-size:32px}.pin .keys button:active{background:#e8c368;color:#2a0508}.pin .dots i{border-color:#e8c368}.pin .dots i.on{background:#e8c368}
+.mast .hr{display:flex;gap:12px;align-items:center}.hr form{margin:0}.out{border:0;border-radius:99px;padding:8px 18px;background:#fff;color:var(--r);font:700 14px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
 section.own{flex-direction:column;align-items:center;row-gap:2px;padding:18px 16px 20px;position:relative;overflow:hidden;background:radial-gradient(130% 170% at 50% 0,var(--c1),color-mix(in srgb,var(--c1) 25%,#12040a) 72%);border-block:2px solid #d9ae4e}
 section.own small{display:flex;align-items:center;gap:10px;font:italic 400 14px 'Source Serif 4',serif;color:#fbe9bd}section.own small:empty{display:none}
 section.own small::before,section.own small::after{content:"";width:44px;height:1px;background:linear-gradient(90deg,#0000,#d9ae4e)}section.own small::after{transform:scaleX(-1)}
@@ -104,7 +108,7 @@ const TXT = [['name', 'Nama media'], ['owner', 'Nama pemilik'], ['ownLabel', 'Ju
 const getCfg = async env => { const o = await env.DATA.get('cfg.json'); return { cats: CATS, name: env.SITE_NAME, owner: env.OWNER_NAME || '', ownLabel: 'Pemilik Media', tick: 'Terkini', find: 'Cari berita', tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', layout: 'koran', c1: '#a8000d', c2: '#e60a18', ...(o && await o.json()), etag: o?.etag || '' }; };
 const getPage = async (env, k) => { const o = await env.DATA.get(`p/${k}.json`); return o ? { ...await o.json(), etag: o.etag } : { t: STATIC[k][0], body: STATIC[k][1], etag: '' }; };
 const match = etag => etag ? { etagMatches: etag } : new Headers({ 'if-none-match': '*' });
-const JS = `addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=b.form,p=f.elements.password,a=f.elements.name,k=b.dataset.k;if(!a.value)return a.focus();p.value=k==='b'?p.value.slice(0,-1):k==='x'?'':(p.value+k).slice(0,5);f.querySelectorAll('.dots i').forEach((d,i)=>d.className=i<p.value.length?'on':'');if(p.value.length===5)f.requestSubmit()});addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}});addEventListener('input',e=>{const f=e.target.form;if(!f||!f.c1)return;if(e.target.name==='preset'){const v=e.target.value.split(',');f.c1.value=v[0];f.c2.value=v[1]}document.getElementById('sw').style.background='linear-gradient(135deg,'+f.c1.value+','+f.c2.value+')'})`;
+const JS = `addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const f=b.form,p=f.elements.password,a=f.elements['name_'+f.elements.role.value],k=b.dataset.k;if(!a.value){f.querySelector('.hint').textContent='Pilih akun dulu.';return a.focus()}p.value=k==='b'?p.value.slice(0,-1):k==='x'?'':(p.value+k).slice(0,5);f.querySelectorAll('.dots i').forEach((d,i)=>d.className=i<p.value.length?'on':'');if(p.value.length===5)f.requestSubmit()});addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}});addEventListener('input',e=>{const f=e.target.form;if(!f||!f.c1)return;if(e.target.name==='preset'){const v=e.target.value.split(',');f.c1.value=v[0];f.c2.value=v[1]}document.getElementById('sw').style.background='linear-gradient(135deg,'+f.c1.value+','+f.c2.value+')'})`;
 async function sign(env, v) {
   const e = new TextEncoder();
   const k = await crypto.subtle.importKey('raw', e.encode(env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -114,7 +118,8 @@ const go = cookie => new Response(null, { status: 303, headers: { location: '/ad
 
 async function admin(req, env, u) {
   env = { ...env, cfg: await getCfg(env) };
-  const show = (body, status) => page(env, { title: 'Redaksi', body, status, admin: true });
+  let who;
+  const show = (body, status) => page(env, { title: 'Redaksi', body, status, admin: true, who });
   if ((env.ADMIN_PASSWORD || '').length < 8) return show('<p>Admin belum aktif.</p>', 503);
   const form = req.method === 'POST' ? await req.formData() : null;
   const f = k => String(form.get(k) || '').trim();
@@ -124,7 +129,7 @@ async function admin(req, env, u) {
   const to = l => new Response(null, { status: 303, headers: { location: l } });
   const saveUsers = () => env.DATA.put('users.json', JSON.stringify(users), { onlyIf: match(U?.etag) }).catch(() => null);
   if (form && u.pathname === '/admin/login') {
-    const k = f('name'), x = own(k);
+    const k = form.has('role') ? f('name_' + f('role')) : '', x = own(k);
     let h = !k && await sign(env, f('password')) === await sign(env, env.ADMIN_PASSWORD) && 'master';
     if (x && !x.off && !(x.lock > Date.now())) {
       const good = x.h === await hash(k, f('password'));
@@ -132,19 +137,28 @@ async function admin(req, env, u) {
       if (x.fail >= 5) { x.lock = Date.now() + 9e5; x.fail = 0; }
       if (await saveUsers() && good) h = x.h;
     }
-    if (h) { const until = Date.now() + 432e5; return go(`${k}.${until}.${await sign(env, `${k}|${until}|${h}`)}`); }
+    if (h) {
+      const until = Date.now() + 432e5, res = go(`${k}.${until}.${await sign(env, `${k}|${until}|${h}`)}`);
+      if (!Object.keys(users).length) res.headers.set('location', '/admin?t=users');
+      return res;
+    }
   }
   const [, id, exp, sig] = /(?:^|; )s=([a-z0-9-]*)\.(\d+)\.([^;]+)/.exec(req.headers.get('cookie') || '') || [];
   const me = id ? own(id) : { n: 'Redaksi', r: 'admin', h: 'master', master: true };
   if (!(exp > Date.now() && me && !me.off && sig === await sign(env, `${id}|${exp}|${me.h}`))) {
-    const pw = u.searchParams.has('pw') || !Object.keys(users).length || (form && !form.has('name'));
+    const pw = u.searchParams.has('pw') || (form && !form.has('role'));
     const err = form ? `<p class="k">${pw ? 'Kata sandi salah.' : 'PIN salah, atau akun terkunci atau diblokir.'}</p>` : '';
     const keys = [...'0123456789'].sort(() => Math.random() - .5);
     keys.splice(9, 0, 'b'); keys.push('x');
-    const opts = [['owner', 'Owner'], ['admin', 'Admin'], ['writer', 'Penulis']].map(([r, l]) => `<optgroup label="${l}">${Object.entries(users).filter(([, x]) => x.r === r && !x.off).map(([k, x]) => `<option value="${k}">${esc(x.n)}</option>`).join('')}</optgroup>`).join('');
-    return show(pw ? `<form class="f card login" method="post" action="/admin/login"><h1>Admin utama</h1>${err}<label>Kata sandi<span class="pw"><input type="password" name="password" required><button type="button" id="eye">Lihat</button></span></label><button class="btn" style="width:100%">Masuk</button><p><a class="mut" href="/admin">Masuk dengan PIN</a></p></form>`
-      : `<form class="f card login pin" method="post" action="/admin/login"><h1>Ruang redaksi</h1>${err}<label>Akun<select name="name" required><option value="">— pilih akun —</option>${opts}</select></label><h3>Ketuk PIN</h3><p class="mut">Pilih akun dulu, lalu ketuk 5 angka.</p><div class="dots">${'<i></i>'.repeat(5)}</div><input type="hidden" name="password"><div class="keys">${keys.map(k => `<button type="button" data-k="${k}">${k === 'b' ? '⌫' : k === 'x' ? '✕' : k}</button>`).join('')}</div><p class="mut">Letak angka selalu diacak. Lima kali salah, akun dikunci 15 menit.</p><a class="mut" href="/admin?pw=1">Masuk sebagai admin utama</a></form>`, 401);
+    const R = [['owner', 'Owner'], ['admin', 'Admin'], ['writer', 'Penulis']], role = form?.get('role') || 'owner';
+    const accounts = R.map(([r, l]) => {
+      const list = Object.entries(users).filter(([, x]) => x.r === r && !x.off);
+      return `<label class="acc acc-${r}">Akun ${l}<select name="name_${r}">${list.length === 1 ? '' : `<option value="">${list.length ? '— pilih akun —' : 'Belum ada akun'}</option>`}${list.map(([k, x]) => `<option value="${k}">${esc(x.n)}</option>`).join('')}</select></label>`;
+    }).join('');
+    return show(pw ? `<form class="f card login" method="post" action="/admin/login"><h1>Admin utama</h1>${err}<label>Kata sandi<span class="pw"><input type="password" name="password" required><button type="button" id="eye">Lihat</button></span></label><button class="btn" style="width:100%">Masuk</button><p><a class="mut" href="/admin">Kembali ke papan PIN</a></p></form>`
+      : `<form class="f card login pin" method="post" action="/admin/login"><h1>Ruang redaksi</h1>${err}${Object.keys(users).length ? '' : '<p class="k">Belum ada akun PIN. Masuk sebagai admin utama untuk membuat Owner.</p>'}<div class="seg">${R.map(([r, l]) => `<label><input type="radio" name="role" value="${r}"${r === role ? ' checked' : ''}>${l}</label>`).join('')}</div>${accounts}<h3>Ketuk PIN</h3><p class="mut hint">5 angka, letaknya selalu diacak.</p><div class="dots">${'<i></i>'.repeat(5)}</div><input type="hidden" name="password"><div class="keys">${keys.map(k => `<button type="button" data-k="${k}">${k === 'b' ? '⌫' : k === 'x' ? '✕' : k}</button>`).join('')}</div><p class="mut">Lima kali salah, akun dikunci 15 menit.</p><a class="mut" href="/admin?pw=1">Masuk sebagai admin utama</a></form>`, 401);
   }
+  who = me.n;
   const boss = me.r !== 'writer', canUsers = me.r === 'owner' || me.master;
   if (!await env.DATA.head('seeded')) {
     if (!(await index(env)).length) await Promise.all(DEMO.map(({ slug, t, c, e, i }, n) => {
