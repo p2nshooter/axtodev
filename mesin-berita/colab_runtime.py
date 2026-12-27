@@ -3,11 +3,12 @@
 
 `colab new` memakai API lama yang juga menuntut cakupan userinfo.email; refresh token di secrets tidak punya.
 Sesi yang dibuat di sini ditulis ke sessions.json milik Colab CLI, jadi `colab exec` dan `colab download` tetap dipakai."""
-import json, os, re, sys, time, urllib.error, urllib.request, uuid
+import datetime as dt, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 
 API = "https://colaboratory.googleapis.com/v1beta/"
 CFG = os.path.expanduser("~/.config/colab-cli")
-CATAT = "/tmp/runtime.txt"
+SESI = os.environ.get("SESI") or "foto"
+CATAT = f"/tmp/runtime-{SESI}.txt"
 
 
 def bersih(s):  # log repo ini publik
@@ -16,8 +17,26 @@ def bersih(s):  # log repo ini publik
     return re.sub(r"\d{6,}|[\w-]{40,}", "<disamarkan>", s)
 
 
+def token():
+    """Access token dari token.json; diperbarui lewat refresh token bila hampir habis (run panjang > 1 jam)."""
+    p = CFG + "/token.json"
+    t = json.load(open(p))
+    if dt.datetime.strptime(t["expiry"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) - dt.datetime.now(dt.timezone.utc) > dt.timedelta(minutes=5):
+        return t["token"]
+    data = urllib.parse.urlencode({"client_id": t["client_id"], "client_secret": t["client_secret"], "refresh_token": t["refresh_token"],
+                                   "grant_type": "refresh_token"}).encode()
+    with urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data), timeout=60) as r:
+        b = json.load(r)
+    print(f"::add-mask::{b['access_token']}")
+    t["token"] = b["access_token"]
+    t["expiry"] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=int(b.get("expires_in", 3600)) - 60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        json.dump(t, f)
+    return t["token"]
+
+
 def api(method, path, body=None):
-    at = json.load(open(CFG + "/token.json"))["token"]
+    at = token()
     req = urllib.request.Request(API + path, None if body is None else json.dumps(body).encode(),
                                  {"authorization": "Bearer " + at, "content-type": "application/json"}, method=method)
     try:
@@ -50,11 +69,11 @@ def buka():
     c = rt["connectionInfo"]
     print(f"::add-mask::{c['token']}")
     print(f"::add-mask::{c['url']}")
-    sesi = {"name": "foto", "token": c["token"], "url": c["url"], "endpoint": rt["name"].split("/", 1)[1],
+    sesi = {"name": SESI, "token": c["token"], "url": c["url"], "endpoint": rt["name"].split("/", 1)[1],
             "token_expires_at": re.sub(r"\.\d+", "", c["expireTime"]), "variant": "GPU",
             "accelerator": key.get("accelerator", "NONE"), "machine_shape": "STANDARD"}
     with open(os.open(CFG + "/sessions.json", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        json.dump({"foto": sesi}, f)
+        json.dump({SESI: sesi}, f)
     print("runtime siap:", sesi["accelerator"])
 
 

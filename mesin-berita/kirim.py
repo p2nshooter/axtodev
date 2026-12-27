@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bicara ke portal lewat /api/mesin: hapus | sudah | terbit <folder>. Token = HMAC dari kata sandi admin."""
-import base64, hashlib, hmac, json, os, sys, urllib.request
+import base64, hashlib, hmac, json, os, re, sys, urllib.request
 
 SITUS = os.environ.get("SITUS") or "https://media-bahari.pages.dev"
 TOKEN = base64.b64encode(hmac.new(os.environ["PW"].encode(), b"mesin", hashlib.sha256).digest()).decode()
@@ -22,15 +22,28 @@ elif perintah == "sudah":
     json.dump(api({"act": "list"}), open("sudah.json", "w"))
 elif perintah == "terbit":
     d = sys.argv[2]
+    # Tolak judul ganda sebelum terbit: judul yang mirip (>= 3 kata kunci sama dan Jaccard >= 0,5) atau sumber utama yang sama.
+    STOP = set("yang dengan untuk dari pada akan dalam oleh juga tidak bisa para atau agar saat setelah hingga sebagai jadi usai soal".split())
+    kata = lambda t: {w for w in re.findall(r"[a-z]{4,}", t.lower()) if w not in STOP}
+    ada = api({"act": "list"})
+    judul_ada, url_ada = [kata(x.get("t", "")) for x in ada], {x.get("u") for x in ada}
+    hasil = []
     for a in json.load(open(f"{d}/berita.json")):
+        k = kata(a["t"])
+        if a["refs"] and a["refs"][0]["u"] in url_ada or any(len(k & j) >= 3 and len(k & j) / len(k | j) >= 0.5 for j in judul_ada):
+            print("ditolak, judul/sumber sudah ada:", a["t"][:80]); continue
+        judul_ada.append(k); url_ada.add(a["refs"][0]["u"] if a["refs"] else "")
         foto = [f for f in a.pop("foto", []) if os.path.exists(f"{d}/{f}")]
         a.pop("gambar", None); a.pop("id", None)
         if foto: a["i"] = "/media/" + foto[0]
         if len(foto) > 1:
             for k, cap in (("body", "Ilustrasi AI bergaya animasi"), ("body_en", "AI illustration, anime style")):
                 p = a[k].split("\n\n"); p.insert(len(p) // 2, f"![{cap}](/media/{foto[1]})"); a[k] = "\n\n".join(p)
-        kata = (len(a["body"].split()), len(a["body_en"].split()))
+        jml = (len(a["body"].split()), len(a["body_en"].split()))
         # Kurang dari 1500 kata atau tanpa gambar: ditahan untuk ditinjau redaksi.
-        a["s"] = "published" if min(kata) >= 1500 and foto else "review"
+        a["s"] = "published" if min(jml) >= 1500 and foto else "review"
         r = api({"act": "publish", "article": a, "images": {f: base64.b64encode(open(f"{d}/{f}", "rb").read()).decode() for f in foto}})
-        print(a["s"], "kata ID/EN", kata, r.get("slug"))
+        print(a["s"], "kata ID/EN", jml, r.get("slug"))
+        hasil.append({"t": a["t"], "c": a["c"], "s": a["s"], "slug": r.get("slug"), "kata": jml, "refs": a["refs"], "i": a.get("i", ""),
+                      "e": a["e"], "body": a["body"]})
+    json.dump(hasil, open(f"{d}/terbit.json", "w"), ensure_ascii=False)

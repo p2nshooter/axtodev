@@ -1,16 +1,19 @@
 name: Mesin berita Media Bahari
 
-# Harian: Workers AI (jatah gratis) mencari topik, Kaggle menulis ID+EN (min. 1500 kata) dan melukis ilustrasi gaya anime.
+# Owner, 27 Des 2026: engine artikel untuk media-bahari tanpa Kaggle dan tanpa Workers AI; pakai Google Colab lewat CLI tanpa browser,
+# dipadukan dengan token HF dan AWS, dan hasilnya bisa dilihat di Colab.
+# Alur: RSS berita bahari asli -> tolak yang sudah tayang -> GPU Colab (Ollama menulis ID+EN dari sumber, SDXL-Lightning melukis)
+# -> tolak judul ganda -> terbit ke situs -> catatan .ipynb di cabang colab-hasil (dibuka di Colab).
 on:
   schedule:
     - cron: '30 21 * * *' # 04.30 WIB
+    - cron: '30 9 * * *'  # 16.30 WIB
   workflow_dispatch:
     inputs:
-      jumlah: { description: "jumlah berita", default: "3" }
-      hapus: { description: "hapus semua berita lama dulu? (ya/tidak)", default: "tidak" }
+      jumlah: { description: "jumlah berita per run", default: "3" }
 
 permissions:
-  contents: read
+  contents: write # hanya untuk menyimpan catatan notebook ke cabang colab-hasil
 
 concurrency:
   group: mesin-berita
@@ -19,47 +22,61 @@ concurrency:
 jobs:
   berita:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: mesin-berita
     env:
       JUMLAH: ${{ inputs.jumlah || '3' }}
+      MENIT: "70"
+      SESI: berita
+      COLAB_CLI_PUBLIC_API: "1"
       PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q 'kaggle>=2.2'
-      - name: Hapus berita lama (cadangan disimpan di R2)
-        if: inputs.hapus == 'ya'
-        run: python3 kirim.py hapus
-      - name: Cari berita (Workers AI)
+      - run: pip install -q google-colab-cli==0.8.1
+      - name: Cek token HF dan kunci AWS (panggilan gratis saja)
+        continue-on-error: true
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: python3 cek_kunci.py
+      - name: Cari berita bahari (RSS, tanpa AI)
         run: python3 kirim.py sudah && python3 cari.py
-      - name: Pilih token Kaggle
-        id: k
+      - name: Masuk Colab tanpa browser
         env:
-          T0: ${{ secrets.KAGGLE_API_TOKEN }}
-          T1: ${{ secrets.KAGGLE_API_TOKEN_1 }}
-          T2: ${{ secrets.KAGGLE_API_TOKEN_2 }}
-        run: python3 kuota.py
-      - name: Tulis dan lukis di Kaggle
+          CID: ${{ secrets.COLAB_CLIENT_ID }}
+          CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
+          RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
+        run: python3 colab_masuk.py
+      - name: Buka runtime GPU Colab
+        run: python3 colab_runtime.py buka
+      - name: Tulis dan lukis di Colab
         env:
-          KAGGLE_API_TOKEN: ${{ steps.k.outputs.token == '1' && secrets.KAGGLE_API_TOKEN_1 || steps.k.outputs.token == '2' && secrets.KAGGLE_API_TOKEN_2 || secrets.KAGGLE_API_TOKEN }}
-          MENIT: ${{ steps.k.outputs.menit }}
-        run: |
-          python3 - <<'PY'
-          import base64, os
-          s = open("tulis.py").read()
-          for k, v in (("__MENIT__", os.environ["MENIT"]), ("__N__", os.environ["JUMLAH"]), ("__BRIEFS__", base64.b64encode(open("briefs.json", "rb").read()).decode())):
-              s = s.replace(k, v)
-          open("/tmp/tulis.py", "w").write(s)
-          PY
-          python3 dorong.py /tmp/tulis.py out --nama mesin-berita --tunggu-slot-menit 60 --batas-menit $((MENIT + 40))
-      - name: Terbitkan ke situs
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python3 colab_berita.py
+      - name: Matikan runtime Colab
+        if: always()
+        run: python3 colab_runtime.py tutup || true
+      - name: Terbitkan ke situs (judul ganda ditolak)
         if: ${{ !cancelled() && hashFiles('mesin-berita/out/berita.json') != '' }}
         run: python3 kirim.py terbit out
+      - name: Catatan hasil untuk Google Colab
+        if: ${{ !cancelled() && hashFiles('mesin-berita/out/berita.json') != '' }}
+        run: |
+          set -e
+          nama="$(TZ=Asia/Jakarta date +%Y-%m-%d-%H%M)"
+          python3 catatan_colab.py out "/tmp/$nama.ipynb"
+          cd "$RUNNER_TEMP"
+          git init -q catatan && cd catatan
+          git config user.name "mesin-berita" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin colab-hasil; then git checkout -q -b colab-hasil FETCH_HEAD; else git checkout -q --orphan colab-hasil; fi
+          mkdir -p media-bahari/arsip
+          cp "/tmp/$nama.ipynb" "media-bahari/arsip/$nama.ipynb"
+          cp "/tmp/$nama.ipynb" media-bahari/terbaru.ipynb
+          git add media-bahari && git commit -q -m "Media Bahari: catatan run $nama" && git push -q origin colab-hasil
+          echo "Buka di Colab: https://colab.research.google.com/github/${{ github.repository }}/blob/colab-hasil/media-bahari/terbaru.ipynb" >> "$GITHUB_STEP_SUMMARY"

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Pencari berita: RSS -> buang yang sudah tayang -> Workers AI (jatah gratis, sekali panggil) memilih topik -> ambil isi sumber."""
+"""Pencari berita bahari: RSS -> hanya topik kelautan/maritim -> buang yang sudah tayang (judul mirip / tautan sama) -> ambil isi sumber.
+Tanpa Workers AI dan tanpa Kaggle: pemilihan topik memakai skor sederhana; model di Colab memeriksa ulang relevansinya."""
 import datetime as dt, email.utils, html, json, os, re, urllib.request
 from xml.etree import ElementTree as ET
 
 N = int(os.environ.get("JUMLAH") or 3)
 FEEDS = [("Antara", "https://www.antaranews.com/rss/terkini.xml"), ("Antara", "https://www.antaranews.com/rss/ekonomi.xml"),
-         ("Antara", "https://www.antaranews.com/rss/politik.xml"), ("CNN Indonesia", "https://www.cnnindonesia.com/nasional/rss"),
-         ("Tempo", "https://rss.tempo.co/nasional"), ("BBC Indonesia", "https://feeds.bbci.co.uk/indonesia/rss.xml"),
-         ("gCaptain", "https://gcaptain.com/feed/"), ("Splash247", "https://splash247.com/feed/")]
+         ("Antara", "https://www.antaranews.com/rss/nusantara.xml"), ("CNN Indonesia", "https://www.cnnindonesia.com/nasional/rss"),
+         ("CNN Indonesia", "https://www.cnnindonesia.com/ekonomi/rss"), ("Tempo", "https://rss.tempo.co/nasional"),
+         ("Tempo", "https://rss.tempo.co/bisnis"), ("BBC Indonesia", "https://feeds.bbci.co.uk/indonesia/rss.xml"),
+         ("gCaptain", "https://gcaptain.com/feed/"), ("Splash247", "https://splash247.com/feed/"),
+         ("The Maritime Executive", "https://maritime-executive.com/articles.rss"),
+         ("Hellenic Shipping News", "https://www.hellenicshippingnews.com/feed/")]
 CATS = ["Nasional", "Bahari", "Daerah", "Layanan Publik", "Politik", "Ekonomi", "Internasional"]
-LAUT = re.compile(r"\b(laut|kapal|pelabuhan|nelayan|maritim|perikanan|bahari|pesisir|pelayaran|ship\w*|port|vessel|maritime)\b", re.I)
-TOLAK = re.compile(r"bunuh diri|perkosa|pencabulan|cabul|asusila|mutilasi|pelecehan|suicide|\brape\b|zodiak|horoskop|promo|diskon", re.I)
+LAUT = re.compile(r"\b(laut\w*|kelautan|kapal|pelabuhan|nelayan|maritim|perikanan|bahari|pesisir|pelayaran|penyeberangan|dermaga|selat|samudra|samudera|gelombang|perairan|pulau|bakamla|kkp|tni al|asdp|pelni|pelindo|syahbandar|ikan|tambak|terumbu|mangrove|garam|tsunami|abk|ship\w*|port|ports|vessel\w*|maritime|seafarer\w*|tanker\w*|container\w*|freight|navy|naval|coast guard|fisher\w*|offshore|strait|cargo|ferry)\b", re.I)
+TOLAK = re.compile(r"sponsored|webinar|podcast|bunuh diri|perkosa|pencabulan|cabul|asusila|mutilasi|pelecehan|suicide|\brape\b|zodiak|horoskop|promo|diskon", re.I)
 STOP = set("yang dengan untuk dari pada akan dalam oleh juga tidak bisa para atau agar saat setelah hingga sebagai kata ujar jadi usai soal with from that this have will after over into says said".split())
 
 def get(url, data=None, headers=None, t=20):
@@ -44,16 +48,6 @@ def isi(it):
     t = " ".join(dict.fromkeys(ps)).split()
     return " ".join(t[:800]) if len(t) > 60 else it["desk"]
 
-def ai(daftar):
-    acc, em, kunci = (os.environ[k] for k in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_EMAIL", "CLOUDFLARE_API_KEY"))
-    prompt = (f"Anda redaktur portal berita maritim dan layanan publik Media Bahari. Pilih {N + 3} topik paling penting dan saling berbeda. "
-              "Utamakan kelautan/maritim, layanan publik, ekonomi, nasional, daerah. Hindari gosip, tuduhan kriminal terhadap orang bernama, SARA, kekerasan. "
-              f'Jawab HANYA JSON: [{{"no":1,"kategori":"Bahari"}}] dengan kategori salah satu dari {CATS}.\n\n{daftar}')
-    body = json.dumps({"messages": [{"role": "user", "content": prompt}], "max_tokens": 400, "temperature": 0.2}).encode()
-    r = json.loads(get(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast", body,
-                       {"X-Auth-Email": em, "X-Auth-Key": kunci, "content-type": "application/json"}, 90))["result"]["response"]
-    return json.loads(re.search(r"\[.*\]", r if isinstance(r, str) else json.dumps(r), re.S).group(0))
-
 sudah = json.load(open("sudah.json")) if os.path.exists("sudah.json") else []
 lama_u, lama_k = {x.get("u") for x in sudah}, [kata(x.get("t", "")) for x in sudah]
 klaster, semua = [], []
@@ -64,15 +58,17 @@ for it in item():
         if mirip(k, c["k"]): c["it"].append(it); break
     else: klaster.append({"k": k, "it": [it]})
 klaster = [c for c in klaster if not any(i["u"] in lama_u for i in c["it"]) and not any(mirip(c["k"], k) for k in lama_k)]
-skor = lambda c: 3 * len({i["n"] for i in c["it"]}) + len(c["it"]) + 4 * bool(LAUT.search(c["it"][0]["judul"]))
+klaster = [c for c in klaster if any(LAUT.search(i["judul"] + " " + i["desk"][:200]) for i in c["it"])]
+skor = lambda c: 3 * len({i["n"] for i in c["it"]}) + len(c["it"]) + 4 * bool(LAUT.search(c["it"][0]["judul"])) + 3 * any(i["n"] in {"Antara", "CNN Indonesia", "Tempo", "BBC Indonesia"} for i in c["it"])
 klaster = sorted(klaster, key=skor, reverse=True)[:40]
-try:
-    jawab = ai("\n".join(f"{n}. {c['it'][0]['judul']} ({len(c['it'])} sumber)" for n, c in enumerate(klaster, 1)))
-    pilih = [(klaster[int(p["no"]) - 1], p.get("kategori")) for p in jawab if 0 < int(p["no"]) <= len(klaster)]
-    print("topik dipilih Workers AI:", len(pilih))
-except Exception as e:
-    print("Workers AI tidak dipakai:", type(e).__name__); pilih = []
-pilih = pilih or [(c, "Bahari" if LAUT.search(c["it"][0]["judul"]) else "Nasional") for c in klaster[:N + 6]]
+ID = {"Antara", "CNN Indonesia", "Tempo", "BBC Indonesia"}
+def kategori(c):
+    j = " ".join(i["judul"] for i in c["it"])
+    if re.search(r"penyeberangan|mudik|tiket|layanan|pelni|asdp|antrean", j, re.I): return "Layanan Publik"
+    if not any(i["n"] in ID for i in c["it"]): return "Internasional"
+    return "Bahari"
+pilih = [(c, kategori(c)) for c in klaster[:N + 8]]
+print("klaster bahari:", len(klaster), "· dipilih:", len(pilih))
 briefs = []
 for c, kat in pilih:
     if any(len(c["k"] & kata(" ".join(r["judul"] for r in b["refs"]))) >= 3 for b in briefs): continue
@@ -84,7 +80,7 @@ for c, kat in pilih:
             refs.append({"n": it["n"], "u": it["u"], "judul": it["judul"], "teks": teks}); nama.add(it["n"])
     if sum(len(r["teks"].split()) for r in refs) >= 300:
         briefs.append({"kategori": kat if kat in CATS else "Nasional", "refs": refs})
-    if len(briefs) == N + 1: break
+    if len(briefs) == N + 3: break
 json.dump(briefs, open("briefs.json", "w"), ensure_ascii=False)
 print(len(briefs), "topik:", [(b["kategori"], b["refs"][0]["judul"][:60], sum(len(r["teks"].split()) for r in b["refs"])) for b in briefs])
 if not briefs: raise SystemExit("tidak ada topik")
