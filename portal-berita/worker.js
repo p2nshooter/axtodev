@@ -34,7 +34,7 @@ const card = (a, cls = '', sum) => `<article class="${cls}"><a href="/berita/${a
 
 function page(env, { title, body, status = 200, desc = 'Berita terkini dan tepercaya', image, url, noindex, admin, ticker = [] }) {
   const n = esc(env.SITE_NAME), links = keys => keys.map(k => `<a href="/${k}">${STATIC[k][0]}</a>`).join('');
-  const head = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} - ${n}</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ''}${url ? `<link rel="canonical" href="${esc(url)}">` : ''}${noindex || admin ? '<meta name="robots" content="noindex">' : ''}<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet"><style>${CSS}${THEME}</style><script src="/app.js" defer></script></head><body>`;
+  const head = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${env.cfg.c1}"><title>${esc(title)} - ${n}</title><meta name="description" content="${esc(desc)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ''}${url ? `<link rel="canonical" href="${esc(url)}">` : ''}${noindex || admin ? '<meta name="robots" content="noindex">' : ''}<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet"><style>${CSS}${THEME}${look(env.cfg)}</style><script src="/app.js" defer></script></head><body>`;
   const html = admin ? `${head}<header class="mast w bar"><a class="logo" href="/admin">Redaksi</a><a href="/">Lihat situs</a></header><main class="w" style="max-width:820px">${body}</main>`
     : `${head}<div class="top"><div class="w bar"><span>${fmt(0, { dateStyle: 'full' })}</span><span>${links(['tentang', 'redaksi'])}<a href="/admin">Masuk</a></span></div></div><header class="mast w bar"><a class="logo" href="/">${n}</a><form action="/search"><input name="q" type="search" placeholder="Cari berita" aria-label="Cari berita"></form></header><nav><div class="w"><a href="/">Beranda</a>${env.cfg.cats.map(c => `<a href="/${slugify(c)}">${esc(c)}</a>`).join('')}</div></nav>${ticker.length ? `<div class="tick"><b>Terkini</b><div>${ticker.slice(0, 6).map(a => `<a href="/berita/${a.slug}">${esc(a.t)}</a>`).join('')}</div></div>` : ''}${env.OWNER_NAME ? `<section class="own"><small>Pemilik Media</small><b>${esc(env.OWNER_NAME)}</b></section>` : ''}<main class="w">${body}</main><footer><div class="w grid"><div><h2>${n}</h2>${esc(env.cfg.tagline)}</div><div>${links(['tentang', 'redaksi', 'kontak'])}</div><div>${links(['pedoman-media-siber', 'disclaimer', 'privasi'])}</div></div><div class="w" style="padding-bottom:20px">© ${new Date().getFullYear()} ${n}</div></footer>`;
   return new Response(html, { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: blob:; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
@@ -49,10 +49,23 @@ async function index(env) {
   } while (cursor);
   return out.sort((a, b) => String(b.d).localeCompare(String(a.d)));
 }
-const getCfg = async env => { const o = await env.DATA.get('cfg.json'); return { cats: CATS, tagline: 'Berita nasional, daerah, dan dunia.', ...(o && await o.json()), etag: o?.etag || '' }; };
+const PRESETS = [['Merah Putih', '#b00d1e', '#ff5a6a'], ['Delima', '#6d0a2c', '#e8466a'], ['Senja', '#8e1b3a', '#ff8a5b'], ['Samudra', '#0b2a5b', '#1f8fd1'], ['Zamrud', '#0a5443', '#27a879'], ['Ungu Raja', '#3b1470', '#9159e8'], ['Emas Malam', '#17120a', '#9a7624']];
+const LAYOUTS = { koran: 'Koran: berita utama dan daftar samping', majalah: 'Majalah: foto besar dan kartu', ringkas: 'Ringkas: daftar berita terbaru' };
+const look = ({ c1, c2 }) => {
+  const lum = h => (parseInt(h.slice(1, 3), 16) * .299 + parseInt(h.slice(3, 5), 16) * .587 + parseInt(h.slice(5), 16) * .114) / 255;
+  const ink = lum(c1) > .6 ? '#1d1416' : '#fff', end = ink === '#fff' && lum(c2) > .6 ? `color-mix(in srgb,${c1} 65%,${c2})` : c2;
+  return `:root{--c1:${c1};--c2:${c2};--ink:${ink};--n:color-mix(in srgb,${c1} 50%,#14070a);--r:color-mix(in srgb,${c1} 90%,#000);--g:${c2};--l:#eee6e6}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--c2) 9%,#fff),#fff 520px) #fff}
+.mast.w,.btn,.tick b,.tabs a.on,footer{background:linear-gradient(170deg,#fff0 55%,#ffffff2b),linear-gradient(120deg,var(--n),var(--c1) 50%,${end});color:var(--ink)}
+.mast a,footer a{color:var(--ink)}.logo::after{background:linear-gradient(90deg,#fff 60%,#fff0)}.top{background:var(--n);color:#fff}.btn:hover{background:var(--n);color:#fff}.btn.alt{background:#fff;color:var(--r)}
+nav{border-bottom:3px solid;border-image:linear-gradient(90deg,var(--c1),var(--c2),#fff) 1}.own{background:linear-gradient(90deg,color-mix(in srgb,var(--c1) 14%,#fff),#fff,color-mix(in srgb,var(--c1) 14%,#fff))}.own b,.h{color:var(--n)}footer{border-top:0}
+.big article{position:relative;margin:24px 0}.big article>div{position:absolute;inset:auto 0 0;padding:64px 20px 16px;border-radius:0 0 8px 8px;background:linear-gradient(#0000,#000d);color:#fff}.big a,.big p,.big time{color:#fff}.big img,.big .ph{aspect-ratio:4/5}.big h3{font-size:clamp(25px,5vw,44px)}@media(min-width:700px){.big img,.big .ph{aspect-ratio:21/9}}
+.opt{display:block;border:1px solid var(--l);border-radius:10px;padding:12px;margin:8px 0}.f .opt input,.f .pick input{display:inline;width:auto;margin:0 8px 0 0}.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:8px 0 16px}.pick label{color:#fff;font-weight:600;border-radius:12px;padding:20px 12px;text-shadow:0 1px 3px #0008}.two{display:flex;gap:12px}.two label{flex:1}.f input[type=color]{height:52px;padding:4px}#sw{height:90px;border-radius:12px;display:grid;place-items:center;color:#fff;font:700 24px Newsreader,serif;text-shadow:0 1px 4px #000a;margin-bottom:16px}`;
+};
+const getCfg = async env => { const o = await env.DATA.get('cfg.json'); return { cats: CATS, tagline: 'Berita nasional, daerah, dan dunia.', layout: 'koran', c1: '#b00d1e', c2: '#ff5a6a', ...(o && await o.json()), etag: o?.etag || '' }; };
 const getPage = async (env, k) => { const o = await env.DATA.get(`p/${k}.json`); return o ? { ...await o.json(), etag: o.etag } : { t: STATIC[k][0], body: STATIC[k][1], etag: '' }; };
 const match = etag => etag ? { etagMatches: etag } : new Headers({ 'if-none-match': '*' });
-const JS = `addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}})`;
+const JS = `addEventListener('click',e=>{const b=e.target;if(b.id!=='eye')return;const i=b.previousElementSibling;i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Lihat':'Tutup'});addEventListener('input',e=>{if(e.target.id==='q')for(const x of document.querySelectorAll('.adm'))x.hidden=!x.textContent.toLowerCase().includes(e.target.value.toLowerCase())});addEventListener('change',e=>{const f=e.target.name==='photo'&&e.target.files[0];if(f){const p=document.getElementById('pv');p.src=URL.createObjectURL(f);p.hidden=false}});addEventListener('input',e=>{const f=e.target.form;if(!f||!f.c1)return;if(e.target.name==='preset'){const v=e.target.value.split(',');f.c1.value=v[0];f.c2.value=v[1]}document.getElementById('sw').style.background='linear-gradient(135deg,'+f.c1.value+','+f.c2.value+')'})`;
 async function sign(env, v) {
   const e = new TextEncoder();
   const k = await crypto.subtle.importKey('raw', e.encode(env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -97,17 +110,26 @@ async function admin(req, env, u) {
     return ok ? go() : show('<p>Belum tersimpan: judul sudah dipakai atau berita baru diubah. Kembali lalu coba lagi.</p>', 409);
   }
   const tab = u.searchParams.get('t'), pg = u.searchParams.get('p');
-  const tabs = on => `<div class="tabs">${[['', 'Berita'], ['pages', 'Halaman'], ['settings', 'Pengaturan']].map(([k, l]) => `<a class="${k === on ? 'on' : ''}" href="/admin${k && `?t=${k}`}">${l}</a>`).join('')}</div>`;
+  const tabs = on => `<div class="tabs">${[['', 'Berita'], ['look', 'Tampilan'], ['pages', 'Halaman'], ['settings', 'Pengaturan']].map(([k, l]) => `<a class="${k === on ? 'on' : ''}" href="/admin${k && `?t=${k}`}">${l}</a>`).join('')}</div>`;
   const back = t => new Response(null, { status: 303, headers: { location: `/admin?t=${t}` } });
   const conflict = () => show('<p>Belum tersimpan karena data baru diubah. Kembali lalu coba lagi.</p>', 409);
   if (form && u.pathname === '/admin/page' && Object.hasOwn(STATIC, f('slug')))
     return await env.DATA.put(`p/${f('slug')}.json`, JSON.stringify({ t: f('title').slice(0, 150), body: f('body') }), { onlyIf: match(f('etag')) }) ? back('pages') : conflict();
   if (form && u.pathname === '/admin/settings') {
-    const cats = [...new Set(f('cats').split('\n').map(x => x.trim().slice(0, 40)).filter(slugify))].slice(0, 12);
-    return await env.DATA.put('cfg.json', JSON.stringify({ cats: cats.length ? cats : CATS, tagline: f('tagline').slice(0, 200) }), { onlyIf: match(f('etag')) }) ? back('settings') : conflict();
+    const { etag, ...next } = env.cfg, isLook = form.has('layout');
+    if (isLook) {
+      if (Object.hasOwn(LAYOUTS, f('layout'))) next.layout = f('layout');
+      for (const k of ['c1', 'c2']) if (/^#[0-9a-f]{6}$/i.test(f(k))) next[k] = f(k);
+    } else {
+      const cats = [...new Set(f('cats').split('\n').map(x => x.trim().slice(0, 40)).filter(slugify))].slice(0, 12);
+      next.cats = cats.length ? cats : CATS;
+      next.tagline = f('tagline').slice(0, 200);
+    }
+    return await env.DATA.put('cfg.json', JSON.stringify(next), { onlyIf: match(f('etag')) }) ? back(isLook ? 'look' : 'settings') : conflict();
   }
   if (pg && Object.hasOwn(STATIC, pg)) { const s = await getPage(env, pg); return show(`${tabs('pages')}<form class="f card" method="post" action="/admin/page"><h1>Sunting halaman</h1><input type="hidden" name="slug" value="${pg}"><input type="hidden" name="etag" value="${esc(s.etag)}"><label>Judul<input name="title" value="${esc(s.t)}" required></label><label>Isi<textarea name="body" rows="14" required>${esc(s.body)}</textarea></label><button class="btn">Simpan halaman</button> <a class="btn alt" href="/${pg}">Lihat halaman</a></form>`); }
   if (tab === 'pages') return show(tabs('pages') + Object.keys(STATIC).map(k => `<a class="adm" href="/admin?p=${k}"><h3>${STATIC[k][0]}</h3></a>`).join(''));
+  if (tab === 'look') return show(`${tabs('look')}<form class="f card" method="post" action="/admin/settings"><h1>Tampilan situs</h1><input type="hidden" name="etag" value="${esc(env.cfg.etag)}"><h3>Template beranda</h3>${Object.entries(LAYOUTS).map(([k, v]) => `<label class="opt"><input type="radio" name="layout" value="${k}"${k === env.cfg.layout ? ' checked' : ''}>${v}</label>`).join('')}<h3>Gradasi siap pakai</h3><div class="pick">${PRESETS.map(([n, a, b]) => `<label style="background:linear-gradient(135deg,${a},${b})"><input type="radio" name="preset" value="${a},${b}">${n}</label>`).join('')}</div><h3>Atau pilih sendiri</h3><div class="two"><label>Warna awal<input type="color" name="c1" value="${env.cfg.c1}"></label><label>Warna akhir<input type="color" name="c2" value="${env.cfg.c2}"></label></div><div id="sw" style="background:linear-gradient(135deg,${env.cfg.c1},${env.cfg.c2})">Pratinjau</div><button class="btn">Terapkan ke situs</button> <a class="btn alt" href="/">Lihat situs</a></form>`);
   if (tab === 'settings') return show(`${tabs('settings')}<form class="f card" method="post" action="/admin/settings"><h1>Pengaturan</h1><input type="hidden" name="etag" value="${esc(env.cfg.etag)}"><label>Slogan di footer<input name="tagline" value="${esc(env.cfg.tagline)}"></label><label>Menu kanal, satu per baris<textarea name="cats" rows="8">${esc(env.cfg.cats.join('\n'))}</textarea></label><button class="btn">Simpan pengaturan</button></form>`);
   const e = u.searchParams.get('e');
   if (!e) {
@@ -140,7 +162,9 @@ export default {
     if (p === '/') {
       const [lead, ...rest] = all;
       const blocks = [...new Set(all.map(a => a.c))].slice(0, 6).map(c => { const [first, ...more] = all.filter(a => a.c === c); return `<section><h2 class="h">${esc(c)}</h2>${card(first)}${more.slice(0, 3).map(a => `<h3 class="item"><a href="/berita/${a.slug}">${esc(a.t)}</a></h3>`).join('')}</section>`; }).join('');
-      return show('Beranda', `${demo ? '<p class="mut">Ini tampilan contoh. Berita asli menggantikannya setelah diterbitkan dari menu Masuk.</p>' : ''}<section class="hero">${card(lead, 'lead', true)}<div>${rest.slice(0, 4).map(a => card(a, 'row')).join('')}</div></section><div class="grid">${blocks}</div><h2 class="h">Berita terbaru</h2>${list(all.slice(0, 12))}`);
+      const top = env.cfg.layout === 'majalah' ? `<section class="big">${card(lead, '', true)}</section><div class="grid">${rest.slice(0, 6).map(a => card(a, '', true)).join('')}</div>`
+        : env.cfg.layout === 'ringkas' ? '' : `<section class="hero">${card(lead, 'lead', true)}<div>${rest.slice(0, 4).map(a => card(a, 'row')).join('')}</div></section><div class="grid">${blocks}</div>`;
+      return show('Beranda', `${demo ? '<p class="mut">Ini tampilan contoh. Berita asli menggantikannya setelah diterbitkan dari menu Masuk.</p>' : ''}${top}<h2 class="h">Berita terbaru</h2>${list(all.slice(0, 12))}`);
     }
     if (p === '/search') {
       const q = (u.searchParams.get('q') || '').toLowerCase();
