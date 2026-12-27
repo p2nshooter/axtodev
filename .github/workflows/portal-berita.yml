@@ -17,15 +17,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: mkdir -p dist && cp worker.js dist/_worker.js
-      - run: npx -y wrangler@4.152.0 pages project create media-bahri --production-branch main || true
+      - run: npx -y wrangler@4.152.0 pages project create media-bahari --production-branch main || true
       - run: |
-          printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahri
-          printf '%s' "$OWNER" | npx -y wrangler@4.152.0 pages secret put OWNER_NAME --project-name media-bahri
+          printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahari
+          printf '%s' "$OWNER" | npx -y wrangler@4.152.0 pages secret put OWNER_NAME --project-name media-bahari
       - run: npx -y wrangler@4.152.0 pages deploy --branch main
       - name: Old link redirects to the new one
         run: |
-          host=$(curl -sf -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/media-bahri" | jq -r .result.subdomain)
+          host=$(curl -sf -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/media-bahari" | jq -r .result.subdomain)
           echo "SITE https://$host"
           mkdir /tmp/r && cd /tmp/r
           echo "export default{fetch(q){const u=new URL(q.url);return Response.redirect('https://$host'+u.pathname+u.search,301)}}" > w.js
+          mkdir dist && cp w.js dist/_worker.js
+          npx -y wrangler@4.152.0 pages deploy dist --project-name media-bahri --branch main
           npx -y wrangler@4.152.0 deploy w.js --name portal-berita-axtodev --compatibility-date 2026-10-01
