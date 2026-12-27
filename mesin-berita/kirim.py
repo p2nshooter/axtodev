@@ -22,7 +22,7 @@ elif perintah == "tarik":
     for slug in sys.argv[2:]:
         print("ditarik ke draf:", slug, api({"act": "tarik", "slug": slug}))
 elif perintah == "sudah":
-    json.dump(api({"act": "list"}), open("sudah.json", "w"))
+    json.dump([x for x in api({"act": "list"}) if not x.get("tarik")], open("sudah.json", "w"))
 elif perintah == "terbit":
     d = sys.argv[2]
     # Tolak judul ganda sebelum terbit: judul yang mirip (>= 3 kata kunci sama dan Jaccard >= 0,5) atau sumber utama yang sama.
@@ -33,7 +33,7 @@ elif perintah == "terbit":
                "selasa rabu kamis jumat sabtu desember januari tahun baru namun sementara selain dalam saat pihak menurutnya mereka kami kita akan sejumlah sebelumnya kemudian adapun bahkan meski karena untuk dengan pada atau yang ini itu the and for with from that this said says but also after its their they she his her while however according".split())
     nama = lambda t: {w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", t or "")} - UMUM
     sama = lambda x, y: len(x & y) >= 4 and len(x & y) / max(1, min(len(x), len(y))) >= 0.4
-    ada = api({"act": "list"})
+    ada = [x for x in api({"act": "list"}) if not x.get("tarik")]  # berita yang ditarik mesin boleh ditulis ulang
     judul_ada, url_ada = [kata(x.get("t", "")) for x in ada], {x.get("u") for x in ada}
     nama_ada = [nama(x.get("e", "")) for x in ada]  # ringkasan berupa kalimat; judul Title Case tidak dipakai
     hasil = []

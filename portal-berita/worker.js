@@ -127,13 +127,13 @@ async function mesin(req, env) {
   const jawab = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
   if ((env.ADMIN_PASSWORD || '').length < 8 || req.headers.get('authorization') !== `Bearer ${await sign(env, 'mesin')}`) return jawab({ error: 'ditolak' }, 401);
   const b = await req.json();
-  if (b.act === 'list') return jawab((await index(env)).map(({ t, e, u, slug, s, ai }) => ({ t, e, u, slug, s, ai })));
+  if (b.act === 'list') return jawab((await index(env)).map(({ t, e, u, slug, s, ai, tarik }) => ({ t, e, u, slug, s, ai, tarik })));
   if (b.act === 'tarik') { // berita mesin (ai) kembali ke draf, tidak dihapus
     const o = await env.DATA.get(key(String(b.slug || '')));
     if (!o) return jawab({ error: 'tidak ada' }, 404);
     const { body, body_en, refs, ...m } = await o.json();
     if (!m.ai) return jawab({ error: 'bukan berita mesin' }, 403);
-    m.s = 'draft';
+    m.s = 'draft'; m.tarik = 1; // ditandai: mesin boleh menulis ulang peristiwanya dengan benar
     return jawab({ ok: !!await env.DATA.put(key(String(b.slug)), JSON.stringify({ ...m, body, body_en, refs }), { customMetadata: { m: JSON.stringify(m) }, onlyIf: { etagMatches: o.etag } }) });
   }
   if (b.act === 'purge') {

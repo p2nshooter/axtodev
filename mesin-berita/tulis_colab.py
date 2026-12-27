@@ -66,20 +66,29 @@ def norm(t):
     return " ".join(re.findall(r"\w+", t.lower()))
 
 
-def saring(teks, sumber_n, boleh, gram):
-    """Buang kalimat ber-angka atau berkutipan yang tak ada di sumber, atau yang menyalin 14 kata sumber berurutan."""
+def saring(teks, sumber_n, boleh, gram, ingat, media_asing, judul_judul):
+    """Buang kalimat yang: ber-angka atau berkutipan yang tak ada di sumber; menyalin 14 kata sumber berurutan; menyebut media yang
+    bukan sumber; mengulang kalimat atau kutipan yang sudah ada di artikel (ingat: daftar kalimat yang sudah dipakai)."""
     hasil = []
     for par in re.split(r"\n\s*\n", teks):
         par = re.sub(r"[*#_`]+", "", par).strip()
+        if norm(par) in judul_judul:  # subjudul atau judul yang diulang sebagai paragraf
+            continue
         ok = []
-        for k in re.split(r'(?<=[.!?])\s+(?=[A-Z“"0-9])', par):
-            if not k or angka(k) - boleh:
+        for k in re.split(r'(?<=[.!?)])\s+(?=[A-Z“"0-9(])', par):
+            if not k or angka(k) - boleh or any(m.lower() in k.lower() for m in media_asing):
                 continue
-            if any(norm(q) not in sumber_n for q in re.findall(r'[“"]([^“”"]{15,})[”"]', k)):
+            kutip = [norm(q) for q in re.findall(r'[“"]([^“”"]{15,})[”"]', k)]
+            if any(q not in sumber_n or q in ingat["kutip"] for q in kutip):
                 continue
             w = norm(re.sub(r'[“"][^“”"]*[”"]', "", k)).split()
             if any(" ".join(w[i:i + 14]) in gram for i in range(len(w) - 13)):
                 continue
+            ks = set(w)
+            if len(ks) >= 5 and any(len(ks & x) / len(ks | x) >= 0.55 for x in ingat["kalimat"]):
+                continue
+            ingat["kalimat"].append(ks)
+            ingat["kutip"].update(kutip)
             ok.append(k)
         if ok:
             hasil.append(" ".join(ok))
@@ -88,8 +97,10 @@ def saring(teks, sumber_n, boleh, gram):
 
 SIS = ("Anda jurnalis senior Media Bahari, portal berita kelautan dan maritim Indonesia. Tulis berita bahasa Indonesia baku, netral, "
        "dan jernih. Fakta, angka, nama, jabatan, tanggal, dan kutipan HANYA dari SUMBER; dilarang mengarang. Tulis ulang dengan kalimat "
-       "sendiri, jangan menyalin. Sebut atribusi (menurut Antara, dikutip gCaptain). Latar dan penjelasan umum tentang dunia kelautan "
-       "boleh, tanpa angka baru dan tanpa menuduh siapa pun.")
+       "sendiri, jangan menyalin. Atribusi hanya boleh menyebut media yang tertulis dalam tanda [..] di SUMBER, tidak ada media lain. "
+       "Latar dan penjelasan umum tentang dunia kelautan boleh, tanpa angka baru dan tanpa menuduh siapa pun.")
+MEDIA = ["Antara", "CNN", "Tempo", "BBC", "gCaptain", "Splash", "Maritime Executive", "Hellenic", "Kompas", "Detik", "Reuters",
+         "IDN Times", "Bloomberg", "Associated Press", "Lloyd", "TradeWinds", "Kumparan", "Liputan6", "Republika", "Okezone", "Tribun"]
 ING = ("You are a professional news translator. Translate the Indonesian into natural journalistic English. Keep every name, number "
        "and quote. Translate completely, do not summarise. Output only the translation.")
 TAMBAHAN = ["Latar Belakang", "Dampak bagi Nelayan dan Warga Pesisir", "Peran Berbagai Pihak", "Yang Perlu Dicermati", "Rangkuman"]
@@ -116,14 +127,21 @@ def tulis(b):
     w = s_n.split()
     gram = {" ".join(w[j:j + 14]) for j in range(len(w) - 13)}
     boleh = angka(sumber) | {str(dt.date.today().year + d) for d in (-1, 0, 1)}
+    media_asing = [x for x in MEDIA if not any(x.lower() in r["n"].lower() for r in b["refs"])]
+    ingat = {"kalimat": [], "kutip": set()}
+    subs = [str(x) for x in m["subjudul"]][:8] + TAMBAHAN
+    judul_judul = {norm(x) for x in subs + [m["judul"]]}
     bagian = []
-    for sub in [str(x) for x in m["subjudul"]][:8] + TAMBAHAN:
+    for sub in subs:
         if sum(len(t.split()) for _, t in bagian) >= 1700:
             break
-        ekor = " ".join(bagian[-1][1].split()[-80:]) if bagian else "(ini pembuka: rangkum apa, siapa, di mana, kapan, mengapa, bagaimana)"
-        t = saring(chat(SIS, f"SUMBER:\n{sumber}\n\nJudul: {m['judul']}\nBagian yang sudah ada: {[s for s, _ in bagian]}\n"
-                             f"Akhir bagian sebelumnya: {ekor}\n\nTulis HANYA isi bagian '{sub}', 260-320 kata, paragraf biasa tanpa "
-                             "subjudul. Jangan mengulang bagian lain.", 900), s_n, boleh, gram)
+        sudah = " ".join(" ".join(t for _, t in bagian).split()[-1400:]) or "(belum ada; ini pembuka: apa, siapa, di mana, kapan, mengapa, bagaimana)"
+        t = saring(chat(SIS, f"SUMBER:\n{sumber}\n\nJudul: {m['judul']}\n\nARTIKEL SEJAUH INI:\n{sudah}\n\n"
+                             f"Tulis HANYA isi bagian '{sub}', 260-320 kata, paragraf biasa tanpa subjudul dan tanpa mengulang judul. "
+                             "DILARANG mengulang fakta, kalimat, atau kutipan yang sudah ada di ARTIKEL SEJAUH INI. Bila fakta baru dari "
+                             "SUMBER sudah habis, isi dengan penjelasan latar umum yang relevan (aturan dan praktik keselamatan pelayaran, "
+                             "cara kerja lembaga terkait, peran pelabuhan, dampak bagi nelayan dan warga pesisir) tanpa angka baru.", 900),
+                   s_n, boleh, gram, ingat, media_asing, judul_judul)
         if len(t.split()) > 60:
             bagian.append((sub, t))
     en = json.loads(chat(ING, "Translate the values and reply as JSON with the same keys:\n" + json.dumps(
