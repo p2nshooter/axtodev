@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       jumlah: { description: "jumlah berita per run", default: "3" }
+      tarik: { description: "opsional: slug berita mesin yang dikembalikan ke draf (dipisah spasi); bila diisi, mesin tidak menulis", default: "" }
 
 permissions:
   contents: write # hanya untuk menyimpan catatan notebook ke cabang colab-hasil
@@ -36,8 +37,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q google-colab-cli==0.8.1
+      - name: Tarik berita ke draf
+        if: inputs.tarik
+        env:
+          SLUG: ${{ inputs.tarik }}
+        run: python3 kirim.py tarik $SLUG
+      - if: ${{ !inputs.tarik }}
+        run: pip install -q google-colab-cli==0.8.1
       - name: Cek token HF dan kunci AWS (panggilan gratis saja)
+        if: ${{ !inputs.tarik }}
         continue-on-error: true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -45,27 +53,31 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: python3 cek_kunci.py
       - name: Cari berita bahari (RSS, tanpa AI)
+        if: ${{ !inputs.tarik }}
         run: python3 kirim.py sudah && python3 cari.py
       - name: Masuk Colab tanpa browser
+        if: ${{ !inputs.tarik }}
         env:
           CID: ${{ secrets.COLAB_CLIENT_ID }}
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
           RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
         run: python3 colab_masuk.py
       - name: Buka runtime GPU Colab
+        if: ${{ !inputs.tarik }}
         run: python3 colab_runtime.py buka
       - name: Tulis dan lukis di Colab
+        if: ${{ !inputs.tarik }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python3 colab_berita.py
       - name: Matikan runtime Colab
-        if: always()
+        if: ${{ always() && !inputs.tarik }}
         run: python3 colab_runtime.py tutup || true
       - name: Terbitkan ke situs (judul ganda ditolak)
-        if: ${{ !cancelled() && hashFiles('mesin-berita/out/berita.json') != '' }}
+        if: ${{ !cancelled() && !inputs.tarik && hashFiles('mesin-berita/out/berita.json') != '' }}
         run: python3 kirim.py terbit out
       - name: Catatan hasil untuk Google Colab
-        if: ${{ !cancelled() && hashFiles('mesin-berita/out/berita.json') != '' }}
+        if: ${{ !cancelled() && !inputs.tarik && hashFiles('mesin-berita/out/berita.json') != '' }}
         run: |
           set -e
           nama="$(TZ=Asia/Jakarta date +%Y-%m-%d-%H%M)"
