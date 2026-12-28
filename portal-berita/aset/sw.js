@@ -1,7 +1,7 @@
 /* Pekerja layanan Media Bahari: situs tetap terbuka tanpa sinyal, dan isinya selalu yang terbaru saat ada sinyal. */
 const V = 'mb-__VERSI__', INTI = __INTI__;
 const batas = async (n, m) => { const c = await caches.open(n), k = await c.keys(); if (k.length > m) await Promise.all(k.slice(0, k.length - m).map((x) => c.delete(x))); };
-self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(['/offline', ...INTI])).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(['/offline', '/en/offline', '/zh/offline', '/es/offline', '/ar/offline', '/hi/offline', ...INTI])).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => ![V, 'mb-isi', 'mb-foto'].includes(x)).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 const dulu = async (r, n, m) => { const ada = await caches.match(r); if (ada) return ada; const s = await fetch(r); if (s.ok) { const c = await caches.open(n); await c.put(r, s.clone()); batas(n, m); } return s; };
 self.addEventListener('fetch', (e) => {
@@ -11,5 +11,5 @@ self.addEventListener('fetch', (e) => {
   if (u.pathname.startsWith('/aset/')) return e.respondWith(dulu(r, V, 40));
   if (u.pathname.startsWith('/media/')) return e.respondWith(dulu(r, 'mb-foto', 160));
   if (r.mode !== 'navigate') return;
-  e.respondWith(fetch(r).then((s) => { if (s.ok && !/no-store/.test(s.headers.get('cache-control') || '')) { const c = s.clone(); caches.open('mb-isi').then((k) => k.put(r, c)).then(() => batas('mb-isi', 60)); } return s; }).catch(async () => await caches.match(r) || await caches.match('/offline')));
+  e.respondWith(fetch(r).then((s) => { if (s.ok && !/no-store/.test(s.headers.get('cache-control') || '')) { const c = s.clone(); caches.open('mb-isi').then((k) => k.put(r, c)).then(() => batas('mb-isi', 60)); } return s; }).catch(async () => await caches.match(r) || await caches.match(`${(/^\/(?:en|es|ar|zh|hi)(?=\/|$)/.exec(u.pathname) || [''])[0]}/offline`) || await caches.match('/offline')));
 });

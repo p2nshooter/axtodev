@@ -27,8 +27,8 @@ const aset = {
   rcss: taruh('redaksi.css', ringkas(isikan(String(baca('redaksi.css')), huruf))),
   js: taruh('situs.js', isikan(String(baca('situs.js')), { __DARAT__: bola.darat, __INDO__: bola.indo })),
   rjs: taruh('redaksi.js', baca('redaksi.js')),
-  // dijalankan sebelum halaman digambar supaya mode malam tidak berkedip putih
-  gelap: "try{localStorage.dark&&document.documentElement.classList.add('dark')}catch(e){}",
+  // dijalankan sebelum halaman digambar: mode malam tidak berkedip putih, dan bahasa pilihan pembaca berlaku di semua halaman sampai ia sendiri menggantinya
+  gelap: "(function(d,s){d.classList.add('js');try{s=localStorage;s.dark&&d.classList.add('dark');var b=s.bahasa,j;if(b&&b!==d.lang&&(' '+d.getAttribute('data-ada')+' ').indexOf(' '+b+' ')>=0){j=location.pathname.replace(/^\\/(en|zh|es|ar|hi)(?=\\/|$)/,'')||'/';location.replace((b==='id'?j:'/'+b+(j==='/'?'':j))+location.search+location.hash)}}catch(e){}})(document.documentElement)",
 };
 for (const f of readdirSync(join(A, 'tetap'))) cpSync(join(A, 'tetap', f), join(D, f === 'favicon.ico' ? f : `aset/${f}`));
 

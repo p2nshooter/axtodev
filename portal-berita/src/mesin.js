@@ -4,17 +4,19 @@
  *   tarik     berita mesin kembali ke draf                        purge     hapus berita, selalu dengan cadangan di backup/
  *   indeks    daftar objek a/ v/ m/ c/ per lembar                 baca      isi satu objek
  *   lengkapi  ganti kanal, topik, atau komentar satu berita       bersih    rapikan indeks depan dan catatan lama sesudah rawat
- *   kabari    IndexNow untuk berita yang baru tayang
+ *   kabari    IndexNow untuk berita yang baru tayang               bahasa    simpan satu terjemahan (es, ar, zh, hi)
+ *   terbit    satu berita lengkap enam bahasa; kurang satu bahasa pun, tidak terbit (pemilik, 28 Des 2026)
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
 import { cut, slugify, topik, json } from './alat.js';
-import { depan, daftar, tayang, simpan, satu, pisah, key, lupakan, CATS } from './data.js';
+import { KODE } from './bahasa.js';
+import { depan, daftar, tayang, simpan, simpanBahasa, satu, pisah, key, lupakan, CATS, LAIN } from './data.js';
 import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
-const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|populer\.json|video\/[\w-]+\.json|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
-const TIPE = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
+const TIPE = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', apk: 'application/vnd.android.package-archive' };
 
 export async function mesin(req, env, ctx, u, asal) {
   if (!siap(env) || req.headers.get('authorization') !== `Bearer ${await tanda(env, 'mesin')}`) return json({ error: 'ditolak' }, 401);
@@ -26,8 +28,8 @@ export async function mesin(req, env, ctx, u, asal) {
   if (req.method !== 'POST' || u.pathname !== '/api/mesin') return json({ error: 'tidak ada' }, 404);
   const b = await req.json();
   if (b.act === 'list') {
-    const d = await depan(env, 0), m = new Map(d.a.map((a) => [a.slug, a])), bln = new Date(Date.now() + 252e5).toISOString().slice(0, 7);
-    for (const a of await daftar(env, `bulan/${bln}`, tayang)) if (!m.has(a.slug)) m.set(a.slug, a);
+    const d = await depan(env, 0), m = new Map(d.a.map((a) => [a.slug, a]));
+    for (const a of await daftar(env, 'cari', () => true)) if (!m.has(a.slug)) m.set(a.slug, a);
     return json([...m.values()].map(({ t, e, u: s, slug, s: st, ai, tarik, c, d: tg }) => ({ t, e, u: s, slug, s: st, ai, tarik, c, d: tg })));
   }
   if (b.act === 'tarik') { // berita mesin (ai) kembali ke draf, tidak dihapus
@@ -47,9 +49,24 @@ export async function mesin(req, env, ctx, u, asal) {
     await env.DATA.delete('idx/depan.json'); lupakan('idx/depan.json');
     return json({ dihapus });
   }
+  if (b.act === 'terbit') {
+    const a = b.article || {}, B = b.bahasa || {}, tg = (a.tg || []).map((x) => cut(x, 60)).filter(Boolean).slice(0, 4), nama = (x) => (x?.tn || []).map((y) => cut(y, 60)).filter(Boolean);
+    const lengkap = (x, k) => cut(x?.t, 160).length > (k === 'zh' ? 5 : 11) && cut(x?.e, 260).length > (k === 'zh' ? 9 : 24) && String(x?.body || '').length > (k === 'zh' ? 700 : 2000) && nama(x).length === tg.length;
+    const kurang = [...(lengkap({ ...a, tn: tg }, '') ? [] : ['id']), ...KODE.filter((k) => !lengkap(B[k], k))]; if (kurang.length) return json({ error: 'belum lengkap', kurang }, 400);
+    for (const [n, data] of Object.entries(b.images || {})) if (/^[\w-]+\.(?:webp|jpg)$/.test(n)) await env.DATA.put(`m/${n}`, unb64(data), { httpMetadata: { contentType: TIPE[n.split('.').pop()] } });
+    const m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'review' ? 'review' : 'published', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(B.en.t, 150), e_en: cut(B.en.e, 250), tg, tn_en: nama(B.en), bh: [...LAIN], u: cut(a.refs?.[0]?.u, 300), ai: 1, ...(a.pn > 0 ? { pn: Math.round(a.pn) } : {}) }, dasar = slugify(m.t).slice(0, 74);
+    for (let n = 1; n < 6; n += 1) {
+      const slug = n === 1 ? dasar : `${dasar}-${n}`; if (await env.DATA.head(key(slug))) continue;
+      // terjemahan dulu, induknya terakhir: begitu beritanya terlihat, keenam bahasanya sudah ada
+      let ok = true; for (const g of LAIN) ok = ok && await simpanBahasa(env, g, slug, { t: cut(B[g].t, 160), e: cut(B[g].e, 260), tn: nama(B[g]) }, cut(B[g].body, 6e4));
+      if (ok && await simpan(env, slug, m, { body: a.body, body_en: B.en.body, refs: a.refs }, new Headers({ 'if-none-match': '*' }))) { ctx.waitUntil(kunciIndeks(env).then((k) => kabari(env, asal, k, { ...m, slug }))); return json({ slug }); }
+      if (!ok) return json({ error: 'terjemahan tidak tersimpan' }, 503);
+    }
+    return json({ error: 'judul sudah dipakai' }, 409);
+  }
   if (b.act === 'publish') {
     for (const [nama, data] of Object.entries(b.images || {})) if (/^[\w-]+\.(?:webp|jpg)$/.test(nama)) await env.DATA.put(`m/${nama}`, unb64(data), { httpMetadata: { contentType: TIPE[nama.split('.').pop()] } });
-    const a = b.article, m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'published' ? 'published' : 'review', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(a.t_en, 150), e_en: cut(a.e_en, 250), u: cut(a.refs?.[0]?.u, 300), ai: 1 };
+    const a = b.article, m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'published' ? 'published' : 'review', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(a.t_en, 150), e_en: cut(a.e_en, 250), u: cut(a.refs?.[0]?.u, 300), ai: 1, ...(a.pn > 0 ? { pn: Math.round(a.pn) } : {}) };
     m.tg = topik(m, String(a.body || ''));
     const dasar = slugify(m.t).slice(0, 74);
     for (let n = 1; n < 6; n += 1) {
@@ -58,18 +75,26 @@ export async function mesin(req, env, ctx, u, asal) {
     }
     return json({ error: 'judul sudah dipakai' }, 409);
   }
-  if (b.act === 'indeks' && /^(?:a|v|m|c)\/$/.test(b.prefix)) {
+  if (b.act === 'indeks' && /^(?:a|v|m|c|b\/(?:es|ar|zh|hi))\/$/.test(b.prefix)) {
     const r = await env.DATA.list({ prefix: b.prefix, cursor: b.cursor || undefined, limit: b.prefix === 'm/' ? 1000 : 500, include: ['customMetadata'] });
     return json({ k: r.objects.map((o) => [o.key.slice(b.prefix.length), o.customMetadata?.m ?? o.customMetadata?.n ?? o.size]), cursor: r.truncated ? r.cursor : null });
   }
-  if (b.act === 'baca' && /^(?:a\/[\w-]+\.json|c\/[\w./-]+|idx\/[\w/-]+\.json|info\/[\w-]+\.json|video\/[\w-]+\.json|populer\.json|cfg\.json)$/.test(b.k)) { const o = await env.DATA.get(b.k); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json(null, 404); }
+  if (b.act === 'baca' && /^(?:a\/[\w-]+\.json|p\/(?:(?:es|ar|zh|hi)\/)?[\w-]+\.json|b\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.json|c\/[\w./-]+|idx\/[\w/-]+\.json|info\/[\w-]+\.json|video\/[\w-]+\.json|populer\.json|cfg\.json)$/.test(b.k)) { const o = await env.DATA.get(b.k); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json(null, 404); }
   if (b.act === 'lengkapi') {
     const a = await satu(env, String(b.slug || '')); if (!a) return json({ error: 'tidak ada' }, 404);
     const [m, isi] = pisah(a);
     if (Array.isArray(b.tg)) m.tg = b.tg.map((x) => cut(x, 60)).filter(Boolean).slice(0, 4); else if (!Array.isArray(m.tg)) m.tg = topik(m, String(a.body || ''));
     if (b.c) m.c = cut(b.c, 40);
+    if (Array.isArray(b.bh)) m.bh = [...new Set([...(m.bh || []), ...b.bh])].filter((k) => LAIN.includes(k));
+    if (Array.isArray(b.tn_en) && b.tn_en.length === m.tg?.length) m.tn_en = b.tn_en.map((x) => cut(x, 60));
+    if (Number.isFinite(b.pn)) m.pn = Math.round(b.pn);
+    if (b.t_en && b.body_en && !a.body_en) { m.t_en = cut(b.t_en, 150); m.e_en = cut(b.e_en, 250); isi.body_en = cut(b.body_en, 6e4); }
     if (Array.isArray(b.kom)) isi.kom = b.kom.slice(0, 200).map((x) => ({ name: cut(x.name, 60), text: cut(x.text, 1000), d: cut(x.d, 30) }));
     return json({ ok: !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }), tg: m.tg });
+  }
+  if (b.act === 'bahasa' && LAIN.includes(b.bs)) {
+    const s = slugify(b.slug), m = { t: cut(b.t, 160), e: cut(b.e, 260), ...(Array.isArray(b.tn) && b.tn.length ? { tn: b.tn.slice(0, 4).map((x) => cut(x, 60)) } : {}) }, isi = cut(b.body, 6e4); if (!s || m.t.length < 4 || isi.length < 300) return json({ error: 'isi kurang' }, 400);
+    return json({ ok: await simpanBahasa(env, b.bs, s, m, isi) });
   }
   if (b.act === 'kabari') { // berita yang baru tayang (termasuk yang terjadwal) ke IndexNow
     const l = (await depan(env)).a.filter((x) => tayang(x) && (b.slug || []).includes(x.slug)); if (!l.length) return json({ ok: true, n: 0 });

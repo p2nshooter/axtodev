@@ -4,8 +4,9 @@
  * Pekerjaan berat dikerjakan di sini supaya halaman situs cukup membaca satu sampai tiga berkas kecil.
  *
  *   gambar    varian kecil (-k.webp 400 px) dan JPEG untuk media sosial (-og.jpg; Instagram hanya menerima JPEG)
- *   indeks    daftar lengkap per menu, topik, dan bulan; terpopuler; statistik; hanya yang berubah yang ditulis
+ *   indeks    daftar lengkap per bahasa: menu, hari, topik, pencarian; terpopuler; statistik; hanya yang berubah yang ditulis
  *   laut      ramalan cuaca pelabuhan dan daftar gempa dari data terbuka BMKG
+ *   kurs      kurs acuan Bank Sentral Eropa, dihitung ke rupiah
  *   rapi      topik berita yang belum punya, menu yang berganti nama, IndexNow, catatan lama
  *
  * Token = HMAC-SHA256('mesin') dari kata sandi admin (PW). Repository publik: yang dicetak hanya jumlah.
@@ -72,25 +73,40 @@ await langkah('indeks', async () => {
   if (!semua.length) throw new Error('daftar berita kosong, indeks lama dibiarkan');
   const cap = await baca('idx/cap.json') || {}, baru = {}; let tulis = 0;
   const simpan = async (k, isi) => { const t = JSON.stringify(isi), s = sidik(t); baru[k] = s; if (cap[k] !== s) { await taruh(k, t); tulis += 1; } };
-  const live = semua.filter(tayang), grup = (l, f) => { const m = new Map(); for (const a of l) for (const k of f(a)) (m.get(k) || m.set(k, []).get(k)).push(a); return m; };
-  const kerja = [];
-  for (const [c, l] of grup(live, (a) => [a.c])) kerja.push([`idx/kanal/${slugify(c)}.json`, { a: l.slice(0, 600) }]);
-  const bulan = grup(semua, (a) => [tgl(a.d, 'iso').slice(0, 7)]);
-  for (const [b, l] of bulan) kerja.push([`idx/bulan/${b}.json`, { a: l }]);
+  const live = semua.filter(tayang), grup = (l, f) => { const m = new Map(); for (const a of l) for (const k of f(a)) (m.get(k) || m.set(k, []).get(k)).push(a); return m; }, kerja = [], hari = (a) => tgl(a.d, 'iso');
+  // judul dan ringkasan setiap bahasa: Inggris ada di berita induknya, bahasa lain di b/<bahasa>/
+  const LAIN = ['zh', 'es', 'ar', 'hi'], judul = {}; let terjemahan = 0;
+  for (const g of LAIN) { judul[g] = new Map((await objek(`b/${g}/`)).map(([k, m]) => { const x = JSON.parse(typeof m === 'string' ? m : '{}'); return [k.replace(/\.json$/, ''), x.tn?.length ? [x.t, x.e, x.tn] : [x.t, x.e]]; }).filter(([, x]) => x[0])); terjemahan += judul[g].size; }
+  const dalam = (a, bs) => { const j = !bs ? [a.t, a.e] : bs === 'en' ? [a.t_en, a.e_en, a.tn_en] : judul[bs].get(a.slug); if (!j?.[0]) return null; const x = { slug: a.slug, t: j[0], e: j[1] || '' }; for (const k of ['c', 'd', 'i', 'by', 's', 'tg', 'up', 'h', 'pn', 'ai', 'bh']) if (a[k]) x[k] = a[k]; if (j[2]?.length) x.tn = j[2]; if (!bs && a.t_en) x.t_en = 1; return x; };
+  for (const bs of ['', 'en', ...LAIN]) {
+    const lg = bs || 'id', l = live.map((a) => dalam(a, bs)).filter(Boolean); if (!l.length) continue;
+    for (const [c, x] of grup(l, (a) => [a.c])) kerja.push([`idx/${lg}/kanal/${slugify(c)}.json`, { a: x.slice(0, 360) }]);
+    for (const [h, x] of grup(l, (a) => [hari(a)])) kerja.push([`idx/${lg}/hari/${h}.json`, { a: x }]);
+    kerja.push([`idx/${lg}/cari.json`, { a: l.slice(0, 1200).map(({ by, bh, pn, h, ai, ...x }) => ({ ...x, e: x.e.slice(0, 140) })) }]);
+  }
+  // ruang redaksi memerlukan semua status; peta situs memerlukan daftar hari
+  const perHari = grup(semua, (a) => [hari(a)]);
+  for (const [h, l] of perHari) kerja.push([`idx/semua/${h}.json`, { a: l.map(({ e_en, ...x }) => x) }]);
+  kerja.push(['idx/arsip.json', { h: [...perHari].map(([h, l]) => [h, l.filter(tayang)]).filter(([, l]) => l.length).map(([h, l]) => ({ h, n: l.length, d: l.map((a) => a.up || a.d).sort().at(-1) })).sort((x, y) => y.h.localeCompare(x.h)) }]);
   // topik: berkas sendiri hanya bila ada beritanya yang sudah keluar dari 240 berita terdepan
   const depan = new Set(semua.slice(0, 240).map((a) => a.slug)), topik = new Map();
   for (const a of live) for (const t of topikDari(a)) { const s = slugify(t); if (s) (topik.get(s) || topik.set(s, { t, l: [] }).get(s)).l.push(a); }
-  for (const [s, { l }] of topik) if (l.some((a) => !depan.has(a.slug))) kerja.push([`idx/topik/${s}.json`, { a: l.slice(0, 300) }]);
-  kerja.push(['idx/topik.json', { a: [...topik.values()].map(({ t, l }) => ({ t, n: l.length, d: l[0].d })).sort((x, y) => y.n - x.n || terbaru(x, y)).slice(0, 1500) }]);
-  kerja.push(['idx/arsip.json', { b: [...bulan].map(([b, l]) => ({ b, n: l.filter(tayang).length })).sort((x, y) => y.b.localeCompare(x.b)) }]);
+  const ramai = [...topik].filter(([, x]) => x.l.length > 2).sort((x, y) => y[1].l.length - x[1].l.length).slice(0, 500);
+  for (const [s, { l }] of ramai) if (l.some((a) => !depan.has(a.slug))) for (const bs of ['', 'en']) kerja.push([`idx/${bs || 'id'}/topik/${s}.json`, { a: l.slice(0, 180).map((a) => dalam(a, bs)).filter(Boolean) }]);
+  kerja.push(['idx/topik.json', { a: [...topik.values()].map(({ t, l }) => ({ t, n: l.length, d: l[0].d })).sort((x, y) => y.n - x.n || terbaru(x, y)).slice(0, 600) }]);
   await antre(kerja, 6, ([k, isi]) => simpan(k, isi));
+  // judul terjemahan untuk berita terdepan: dilengkapi hanya bila ada yang belum tercatat
+  for (const g of LAIN) {
+    const p = await baca(`idx/bhs/${g}.json`), a = p?.a || {}, l = live.slice(0, 340).filter((x) => judul[g].has(x.slug)); if (!l.length || l.every((x) => JSON.stringify(a[x.slug]) === JSON.stringify(judul[g].get(x.slug)))) continue;
+    await taruh(`idx/bhs/${g}.json`, JSON.stringify({ at: MULAI, a: Object.fromEntries([...Object.entries(a).filter(([k]) => !judul[g].has(k)), ...l.reverse().map((x) => [x.slug, judul[g].get(x.slug)])].slice(-340)) })); tulis += 1;
+  }
   // indeks depan: cocokkan dengan isi sebenarnya, tulis ulang hanya bila menyimpang
   const d = await baca('idx/depan.json'), benar = semua.slice(0, 240), ringkas = (l) => sidik(JSON.stringify(l.map((a) => [a.slug, a.s, a.t, a.c, a.d])));
   let depanBaru = '';
   if (!d || (d.at < MULAI - 6e4 && ringkas(d.a.slice(0, 200)) !== ringkas(benar.slice(0, 200)))) { await taruh('idx/depan.json', JSON.stringify({ at: Date.now(), a: benar, u: {}, x: {} })); depanBaru = ', indeks depan disusun ulang'; }
   await taruh('idx/cap.json', JSON.stringify(baru));
   await api({ act: 'bersih', at: MULAI });
-  return `${kerja.length} daftar, ${tulis} berubah, ${topik.size} topik${depanBaru}`;
+  return `${kerja.length} daftar, ${tulis} berubah, ${topik.size} topik, ${terjemahan} terjemahan${depanBaru}`;
 });
 
 /* ── terpopuler dan statistik ── */
@@ -135,6 +151,14 @@ await langkah('laut', async () => {
   const pel = daftar.map((x) => hasil.get(x[2])).filter(Boolean); if (!pel.length && !unik.length) throw new Error('BMKG tidak menjawab');
   await taruh('info/laut.json', JSON.stringify({ at: MULAI, pel, gempa: unik.length ? unik : lama?.gempa || [] }));
   return `${pel.length} pelabuhan${gagalCuaca ? ` (${gagalCuaca} memakai ramalan sebelumnya)` : ''}, ${unik.length} gempa`;
+});
+
+/* ── kurs acuan untuk Info Harian ── */
+await langkah('kurs', async () => {
+  const x = await (await ambil('https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml', { headers: { 'user-agent': AGEN }, batas: 20_000 }, 3)).text(), d = /time='(\d{4}-\d\d-\d\d)'/.exec(x)?.[1], e = Object.fromEntries([...x.matchAll(/currency='([A-Z]{3})' rate='([\d.]+)'/g)].map((m) => [m[1], +m[2]]));
+  if (!d || !(e.IDR > 1000) || !(e.USD > 0.3)) throw new Error('isi kurs tidak dikenal');
+  const bulat = (n) => Math.round(n * 100) / 100, usd = e.IDR / e.USD, a = [['USD', bulat(usd)], ['EUR', bulat(e.IDR)], ...['SGD', 'MYR', 'JPY', 'CNY', 'AUD', 'GBP'].filter((k) => e[k]).map((k) => [k, bulat(e.IDR / e[k])]), ['SAR', bulat(usd / 3.75)]];
+  await taruh('info/kurs.json', JSON.stringify({ d, a })); return `${a.length} mata uang, tanggal ${d}`;
 });
 
 /* ── IndexNow: berita terjadwal yang baru saja tayang ── */
