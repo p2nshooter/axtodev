@@ -1,10 +1,16 @@
 name: Portal berita
+# mediabahari.id di Cloudflare Pages (proyek media-bahari). pasang.mjs memasang domain, DNS, dan aturan cache; begitu domainnya
+# menjawab, alamat lama media-bahari.pages.dev dialihkan selamanya ke mediabahari.id.
 on:
   push: {branches: [main], paths: ['portal-berita/**', '.github/workflows/portal-berita.yml']}
   workflow_dispatch: {}
+concurrency:
+  group: portal-berita
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: {run: {working-directory: portal-berita}}
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -21,4 +27,18 @@ jobs:
       - run: |
           printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahari
           printf '%s' "$OWNER" | npx -y wrangler@4.152.0 pages secret put OWNER_NAME --project-name media-bahari
+      - name: Domain, DNS, dan cache
+        id: domain
+        continue-on-error: true
+        run: node pasang.mjs
+      - name: Alihkan alamat lama ke mediabahari.id
+        if: steps.domain.outputs.aktif == 'ya'
+        run: sed -i 's/"ALIHKAN":"0"/"ALIHKAN":"1"/' wrangler.jsonc && grep -o '"ALIHKAN":"1"' wrangler.jsonc
       - run: npx -y wrangler@4.152.0 pages deploy --branch main
+      - name: Periksa situsnya
+        if: steps.domain.outputs.aktif == 'ya'
+        run: |
+          sleep 15
+          for p in / /feed.json /feed.xml /sitemap.xml /news-sitemap.xml /robots.txt; do curl -s -o /dev/null -w "%{http_code} mediabahari.id$p\n" "https://mediabahari.id$p"; done
+          curl -s -o /dev/null -w "%{http_code} alamat lama -> %{redirect_url}\n" https://media-bahari.pages.dev/nasional
+          curl -s -o /dev/null -w "%{http_code} www -> %{redirect_url}\n" https://www.mediabahari.id/

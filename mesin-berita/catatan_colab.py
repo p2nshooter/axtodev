@@ -5,7 +5,7 @@ Isinya: ringkasan angka, setiap berita (judul, status, tautan situs, ilustrasi, 
 import datetime as dt, json, os, re, sys
 
 d, keluar = sys.argv[1], sys.argv[2]
-SITUS = os.environ.get("SITUS") or "https://media-bahari.pages.dev"
+SITUS = os.environ.get("SITUS") or "https://mediabahari.id"
 baca = lambda f, x: json.load(open(f"{d}/{f}")) if os.path.exists(f"{d}/{f}") else x
 tulis, terbit = baca("berita.json", []), baca("terbit.json", [])
 log = open(f"{d}/colab-log.txt", errors="replace").read() if os.path.exists(f"{d}/colab-log.txt") else "(log Colab tidak terunduh)"
