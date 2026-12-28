@@ -127,7 +127,7 @@ async function mesin(req, env) {
   const jawab = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
   if ((env.ADMIN_PASSWORD || '').length < 8 || req.headers.get('authorization') !== `Bearer ${await sign(env, 'mesin')}`) return jawab({ error: 'ditolak' }, 401);
   const b = await req.json();
-  if (b.act === 'list') return jawab((await index(env)).map(({ t, e, u, slug, s, ai, tarik }) => ({ t, e, u, slug, s, ai, tarik })));
+  if (b.act === 'list') return jawab((await index(env)).map(({ t, e, u, slug, s, ai, tarik, c, d }) => ({ t, e, u, slug, s, ai, tarik, c, d })));
   if (b.act === 'tarik') { // berita mesin (ai) kembali ke draf, tidak dihapus
     const o = await env.DATA.get(key(String(b.slug || '')));
     if (!o) return jawab({ error: 'tidak ada' }, 404);
@@ -382,7 +382,7 @@ export default {
     if (p === '/robots.txt') return new Response(`User-agent: *\nDisallow: /admin\nSitemap: ${u.origin}/sitemap.xml\nSitemap: ${u.origin}/news-sitemap.xml\n`);
     if (p === '/sitemap.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pub.map(a => `<url><loc>${u.origin}/berita/${a.slug}</loc></url>${a.t_en ? `<url><loc>${u.origin}/en/berita/${a.slug}</loc></url>` : ''}`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
     if (p === '/news-sitemap.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">${pub.filter(a => Date.now() - Date.parse(a.d) < 1728e5).map(a => `<url><loc>${u.origin}/berita/${a.slug}</loc><news:news><news:publication><news:name>${esc(env.cfg.name)}</news:name><news:language>id</news:language></news:publication><news:publication_date>${new Date(a.d).toISOString()}</news:publication_date><news:title>${esc(a.t)}</news:title></news:news></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
-    if (p === '/feed.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(env.cfg.name)}</title><link>${u.origin}</link><description>${esc(env.cfg.tagline)}</description>${pub.slice(0, 30).map(a => `<item><title>${esc(a.t)}</title><link>${u.origin}/berita/${a.slug}</link><pubDate>${new Date(a.d).toUTCString()}</pubDate><description>${esc(a.e)}</description></item>`).join('')}</channel></rss>`, { headers: { 'content-type': 'application/rss+xml;charset=utf-8' } });
+    if (p === '/feed.xml') return new Response(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${esc(env.cfg.name)}</title><link>${u.origin}</link><description>${esc(env.cfg.tagline)}</description>${pub.slice(0, 80).map(a => `<item><title>${esc(a.t)}</title><link>${u.origin}/berita/${a.slug}</link><pubDate>${new Date(a.d).toUTCString()}</pubDate><category>${esc(a.c)}</category><description>${esc(a.e)}</description></item>`).join('')}</channel></rss>`, { headers: { 'content-type': 'application/rss+xml;charset=utf-8' } });
     const demo = !pub.length && !(await env.DATA.head('seeded')), all = demo ? DEMO : pub, fake = all.every(a => a.demo);
     const show = (title, body, o = {}) => page(env, { title, body, noindex: fake, ticker: all, url: u.origin + p, ...o });
     const hal = Math.max(1, parseInt(u.searchParams.get('hal')) || 1);
