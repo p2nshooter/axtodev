@@ -1,9 +1,43 @@
+# ==============================================================================
+# Copyright (c) 2024-2026 AXTO Digital Global. All rights reserved.
+# Platform Architecture: AXTO (axto.io) - AI workspace for legal, security & business teams
+# Maintained by: AXTO Digital Global <hello@axto.io>
+# Proprietary and Confidential. Unauthorized copying is strictly prohibited.
+# ==============================================================================
+# Dependencies
 node_modules/
+
+# Next.js build output
 .next/
+out/
+
+# Environment — NEVER commit
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+tests/test-results.json
+tests/lifecycle-results.json
+
+# local e2e state
+.e2e-state/
+.e2e-state-serve.log
+.e2e-build.log
+public/vendor/
+
+# Cloudflare / OpenNext
 .open-next/
 .vercel/
-*.tsbuildinfo
-.env*
-.DS_Store
 .wrangler/
+.dev.vars
+.DS_Store
 __pycache__/
+cloudflare-env.d.ts
+.e2e-vis/

@@ -1,10 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  // axto.dev — the AXTO platform (moved from the guardian-ai repository, owner 28 Dec 2026).
+  // Free Workers plan only. Storage: R2 only, never D1 (CLAUDE.md). KV: rate limits and small caches only.
+  "main": "worker-entry.mjs",
+  // Minified so the bundle stays inside the free plan's 3 MB Worker limit.
+  "minify": true,
   "name": "axto-dev",
   "compatibility_date": "2025-06-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "axto-dev" }],
-  "vars": { "APP_URL": "https://axto.dev" }
+  "r2_buckets": [
+    { "binding": "DATA", "bucket_name": "axtodev-data" },
+    { "binding": "BACKUPS", "bucket_name": "axtodev-backups" },
+    { "binding": "R2", "bucket_name": "axtodev-storage" },
+    { "binding": "USER_FILES", "bucket_name": "axtodev-documents" },
+    { "binding": "R2_BUILDS", "bucket_name": "axtodev-builds" }
+  ],
+  "kv_namespaces": [{ "binding": "KV", "id": "KV_NAMESPACE_ID" }],
+  // Every 10 minutes: the zero-touch automation (worker-entry.mjs → /api/cron/tick).
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "vars": { "NEXT_PUBLIC_APP_URL": "https://axto.dev", "APP_URL": "https://axto.dev" }
 }

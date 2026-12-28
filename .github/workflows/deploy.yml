@@ -1,4 +1,8 @@
 name: Deploy to Cloudflare
+# axto.dev = the AXTO platform, moved here from the guardian-ai repository (owner, 28 Dec 2026:
+# „Pindahkan script dari repo guardian-ai ke axtodev, ganti total context domain axto.dev … tp docker jgn di buat“).
+# One OpenNext Worker "axto-dev" on the free plan: public site, member portal (/app), admin portal (/admin), API.
+# Storage R2 only (never D1); KV for rate limits. Docker images are NOT built here — only when a client buys.
 on:
   push:
     branches: [main]
@@ -6,27 +10,56 @@ on:
 concurrency:
   group: deploy-production
   cancel-in-progress: false
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node scripts/check-adsense.mjs
+      - run: npm test
       - run: npm run cf:build
+      - name: Worker size (free plan limit 3 MB gzip)
+        run: |
+          npx wrangler deploy --dry-run --outdir /tmp/worker-out 2>&1 | grep -i "Total Upload" | tee /tmp/size.txt
+          kib=$(sed -E 's/.*gzip: ([0-9.]+) KiB.*/\1/' /tmp/size.txt | cut -d. -f1)
+          if [ -n "$kib" ] && [ "$kib" -gt 3000 ]; then echo "::error::Worker is ${kib} KiB gzip — above the free plan's 3 MB"; exit 1; fi
       - name: Check Cloudflare secrets
         id: cf
         run: |
-          if [ -n "${{ secrets.CLOUDFLARE_API_KEY }}" ] && [ -n "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+          if [ -n "$CLOUDFLARE_API_KEY" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
             echo "::warning::CLOUDFLARE secrets not set — build OK but deploy SKIPPED. Add CLOUDFLARE_API_KEY + CLOUDFLARE_EMAIL + CLOUDFLARE_ACCOUNT_ID and re-run."
           fi
+      - name: Storage — R2 buckets and the KV namespace (created once, free tier)
+        if: steps.cf.outputs.ok == 'true'
+        run: |
+          set -e
+          have=$(npx wrangler r2 bucket list 2>/dev/null || true)
+          for b in axtodev-data axtodev-backups axtodev-storage axtodev-documents axtodev-builds; do
+            if echo "$have" | grep -qE "^name: +$b\$"; then echo "R2 $b: ok"; else npx wrangler r2 bucket create "$b" > /dev/null 2>&1 && echo "R2 $b: created" || echo "R2 $b: already there or not created (see deploy)"; fi
+          done
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          auth=(-H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY")
+          id=$(curl -s "${auth[@]}" "$api?per_page=100" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const n=(d.result||[]).find(x=>x.title==='axtodev-kv');process.stdout.write(n?n.id:'')")
+          if [ -z "$id" ]; then
+            id=$(curl -s -X POST "${auth[@]}" -H "Content-Type: application/json" -d '{"title":"axtodev-kv"}' "$api" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write((d.result&&d.result.id)||'')")
+            echo "KV axtodev-kv: created"
+          else echo "KV axtodev-kv: ok"; fi
+          if [ -z "$id" ]; then echo "::error::KV namespace axtodev-kv could not be found or created"; exit 1; fi
+          sed -i "s/KV_NAMESPACE_ID/$id/" wrangler.jsonc
       - name: Ensure workers.dev subdomain
         if: steps.cf.outputs.ok == 'true'
         run: |
@@ -36,17 +69,24 @@ jobs:
           if [ -z "$existing" ]; then
             curl -s -X PUT -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" -H "Content-Type: application/json" -d '{"subdomain":"axto-dev"}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
           fi
-        env:
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy to Cloudflare Workers
         if: steps.cf.outputs.ok == 'true'
         run: npx opennextjs-cloudflare deploy
+      - name: Worker secrets (missing ones are generated once; values are never printed)
+        if: steps.cf.outputs.ok == 'true'
         env:
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PORTAL_ADMIN_PASSWORD: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+        run: |
+          set -e
+          have=$(npx wrangler secret list --format json 2>/dev/null || echo '[]')
+          has() { echo "$have" | node -e "let a=[];try{a=JSON.parse(require('fs').readFileSync(0,'utf8'))}catch(e){};process.exit(a.some(s=>s.name===process.argv[1])?0:1)" "$1"; }
+          for s in JWT_SECRET ENCRYPTION_KEY CRON_SECRET LICENSE_KEY_HMAC_SECRET DOWNLOAD_SIGNING_SECRET; do
+            if has "$s"; then echo "$s: ok"; else openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put "$s" > /dev/null && echo "$s: generated"; fi
+          done
+          # First administrator (app/api/auth/login.ts): the platform inbox signs in once with this password.
+          if has ADMIN_PASSWORD; then echo "ADMIN_PASSWORD: ok"
+          elif [ -n "$PORTAL_ADMIN_PASSWORD" ]; then printf '%s' "$PORTAL_ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD > /dev/null && echo "ADMIN_PASSWORD: set from PORTAL_ADMIN_PASSWORD"
+          else echo "::warning::ADMIN_PASSWORD not set — add the repository secret PORTAL_ADMIN_PASSWORD and re-run"; fi
       - name: Attach custom domain + DNS (best effort)
         if: steps.cf.outputs.ok == 'true'
         continue-on-error: true
@@ -55,13 +95,24 @@ jobs:
           zone=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" "https://api.cloudflare.com/client/v4/zones?name=axto.dev" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||'')}catch(e){}")
           if [ -z "$zone" ]; then echo "Zone axto.dev not visible — attach manually once."; exit 0; fi
           for host in axto.dev www.axto.dev; do
+            attached=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains?hostname=$host" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write((d.result||[]).some(r=>r.service==='axto-dev')?'yes':'')}catch(e){}")
+            if [ "$attached" = "yes" ]; then echo "$host: attached"; continue; fi
             for type in A AAAA CNAME; do
               ids=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" "https://api.cloudflare.com/client/v4/zones/$zone/dns_records?type=$type&name=$host" | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));(d.result||[]).forEach(r=>console.log(r.id))}catch(e){}")
               for id in $ids; do curl -s -X DELETE -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" "https://api.cloudflare.com/client/v4/zones/$zone/dns_records/$id" > /dev/null; done
             done
-            curl -s -X PUT -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" -H "Content-Type: application/json" -d "{\"hostname\":\"$host\",\"zone_id\":\"$zone\",\"service\":\"axto-dev\",\"environment\":\"production\"}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains"
+            curl -s -X PUT -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" -H "Content-Type: application/json" -d "{\"hostname\":\"$host\",\"zone_id\":\"$zone\",\"service\":\"axto-dev\",\"environment\":\"production\"}" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" > /dev/null
+            echo "$host: attached now"
           done
-        env:
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Live check
+        if: steps.cf.outputs.ok == 'true'
+        run: |
+          sleep 20
+          fail=0
+          for p in / /pricing /apps /self-hosted /blog /login /register /app /api/health /sitemap.xml /robots.txt; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'Mozilla/5.0 (deploy check)' "https://axto.dev$p")
+            echo "$code https://axto.dev$p"
+            case "$code" in 200|307|308) ;; *) fail=1 ;; esac
+          done
+          curl -s https://axto.dev/api/health | head -c 1200; echo
+          exit $fail

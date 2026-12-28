@@ -1,0 +1,70 @@
+<!-- ==============================================================================
+     Copyright (c) 2024-2026 Axto AI. All rights reserved.
+     Platform Architecture: AXTO (axto.io) - Sovereign AI Infrastructure
+     Maintained by: Axto AI <hello@axto.io>
+     Proprietary and Confidential. Unauthorized copying is strictly prohibited.
+     ==============================================================================
+-->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXTO Engine — Support</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#04080f;--surf:#060f1a;--surf2:#091522;--border:#142030;--border2:#1c2e44;--bl:#60a5fa;--text:#f1f5f9;--text2:#94a3b8;--text3:#475569;--mono:"JetBrains Mono",monospace}
+body{background:var(--bg);color:var(--text);font-family:"Inter",-apple-system,sans-serif;min-height:100vh}
+header{background:var(--surf);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;gap:12px}
+.li{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#3b82f6,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:16px}
+.ln{font-size:15px;font-weight:800}.ln span{color:#60a5fa}
+main{max-width:960px;margin:0 auto;padding:32px 24px}
+h1{font-size:22px;font-weight:800;margin-bottom:6px}
+.sub{font-size:14px;color:var(--text2);margin-bottom:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-bottom:28px}
+.card{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:20px}
+.ci{font-size:24px;margin-bottom:8px}
+.ct{font-size:14px;font-weight:700;margin-bottom:5px}
+.cs{font-size:12px;color:var(--text2);line-height:1.6}
+.es{margin-bottom:24px}
+.et{font-size:13px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.ep{background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px}
+.mth{font-size:11px;font-weight:800;padding:3px 8px;border-radius:5px;flex-shrink:0;font-family:var(--mono)}
+.mpost{background:rgba(59,130,246,.15);color:#60a5fa}
+.mget{background:rgba(16,185,129,.15);color:#34d399}
+.ep-p{font-family:var(--mono);font-size:12px;color:#60a5fa;font-weight:500}
+.ep-d{font-size:12px;color:var(--text2);margin-top:3px}
+a.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:600;text-decoration:none;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff}
+a.btg{background:var(--surf2);border:1px solid var(--border2);color:var(--text)}
+</style></head>
+<body>
+<header>
+  <div class="li">🔬</div>
+  <div class="ln">AXTO <span>Engine</span> — Support &amp; API Reference</div>
+</header>
+<main>
+  <h1>Engine API Reference</h1>
+  <p class="sub">Core Security Detection Engine — Threat Hunting, ML Anomaly, Incident Response</p>
+  <div class="grid">
+    <div class="card"><div class="ci">🔍</div><div class="ct">Multi-Vector Scanning</div><div class="cs">File, IP, domain, and behavioral threat scanning with ML models and signature databases.</div></div>
+    <div class="card"><div class="ci">🧠</div><div class="ct">ML Anomaly Detection</div><div class="cs">Behavioral baseline learning, deviation scoring, and automated alert generation.</div></div>
+    <div class="card"><div class="ci">🌐</div><div class="ct">Threat Intelligence</div><div class="cs">Real-time feeds from MISP, TAXII, OpenCTI, and commercial threat intel providers.</div></div>
+    <div class="card"><div class="ci">⚡</div><div class="ct">Distributed Scanning</div><div class="cs">Multi-node pool management for high-throughput parallel scanning workloads.</div></div>
+  </div>
+  <div class="es">
+    <div class="et">🔍 Scanning Endpoints</div>
+    <div class="ep"><span class="mth mpost">POST</span><div><div class="ep-p">/scan/file</div><div class="ep-d">Scan a file for malware, exploits, PUA</div></div></div>
+    <div class="ep"><span class="mth mpost">POST</span><div><div class="ep-p">/scan/ip</div><div class="ep-d">Reputation check and threat score for an IP address</div></div></div>
+    <div class="ep"><span class="mth mpost">POST</span><div><div class="ep-p">/scan/domain</div><div class="ep-d">Domain threat intelligence and categorization</div></div></div>
+    <div class="ep"><span class="mth mpost">POST</span><div><div class="ep-p">/scan/behavior</div><div class="ep-d">Behavioral event analysis — processes, network, files</div></div></div>
+  </div>
+  <div class="es">
+    <div class="et">📊 Status &amp; Management</div>
+    <div class="ep"><span class="mth mget">GET</span><div><div class="ep-p">/health</div><div class="ep-d">Engine health, license status, version</div></div></div>
+    <div class="ep"><span class="mth mget">GET</span><div><div class="ep-p">/scan/status</div><div class="ep-d">Active scan queue status and metrics</div></div></div>
+    <div class="ep"><span class="mth mget">GET</span><div><div class="ep-p">/feed/status</div><div class="ep-d">Threat feed update status and IOC counts</div></div></div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <a href="/" class="btn">← Dashboard</a>
+    <a href="https://axto.dev/guide" target="_blank" class="btn btg">📚 Docs</a>
+    <a href="mailto:hello@axto.io" class="btn btg">✉ Support</a>
+  </div>
+</main></body></html>
