@@ -1,2 +1,4 @@
 {"name":"media-bahari","pages_build_output_dir":"dist","compatibility_date":"2026-10-01",
-"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],"vars":{"SITE_NAME":"Media Bahari"}}
+"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],
+// ALIHKAN dinyalakan oleh portal-berita.yml setelah pasang.mjs memastikan domainnya hidup.
+"vars":{"SITE_NAME":"Media Bahari","SITUS":"https://mediabahari.id","ALIHKAN":"0"}}
