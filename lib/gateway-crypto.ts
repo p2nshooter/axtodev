@@ -17,14 +17,24 @@
  * re-saving them once the key is set upgrades them to real encryption.
  */
 
+import { secret } from "./db";
+
 const FALLBACK_PREFIX = "b64:";
 
 async function getEncKey(): Promise<CryptoKey | null> {
-  const hex = process.env.ENCRYPTION_KEY;
-  if (!hex || hex.length !== 64) return null;
+  // A 64-hex-char key is used as is (keys from guardian-ai keep working). Any other
+  // value of 32+ characters (for example the base64 key the deploy generates) is
+  // hashed to 32 bytes, so it never turns into a weak key.
+  const raw = (secret("ENCRYPTION_KEY") || "").trim();
+  if (raw.length < 32) return null;
   try {
-    const bytes = new Uint8Array(32);
-    for (let i = 0; i < 32; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+    let bytes: Uint8Array;
+    if (/^[0-9a-fA-F]{64}$/.test(raw)) {
+      bytes = new Uint8Array(32);
+      for (let i = 0; i < 32; i++) bytes[i] = parseInt(raw.substr(i * 2, 2), 16);
+    } else {
+      bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+    }
     return crypto.subtle.importKey("raw", bytes.buffer as ArrayBuffer, "AES-GCM", false, ["encrypt", "decrypt"]);
   } catch { return null; }
 }
@@ -32,7 +42,7 @@ async function getEncKey(): Promise<CryptoKey | null> {
 export async function encryptObj<T>(obj: T): Promise<string> {
   const key = await getEncKey();
   if (!key) {
-    throw new Error("ENCRYPTION_KEY not set — refusing to store gateway credentials unencrypted. Set a 64-hex-char ENCRYPTION_KEY in env vars.");
+    throw new Error("ENCRYPTION_KEY not set — refusing to store gateway credentials unencrypted. Set the ENCRYPTION_KEY Worker secret (32+ characters).");
   }
   const json = JSON.stringify(obj);
   const iv = crypto.getRandomValues(new Uint8Array(12));
