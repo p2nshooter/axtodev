@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getData, newId, now } from "@/lib/db";
 import { ConflictError } from "@/lib/r2/store";
 import { hashPassword, passwordProblem, normEmail, isEmail, issueSession, loadEntitlement } from "@/lib/auth";
+import { isOwnerAddress } from "@/lib/owner";
 import { readJson, fail, str, ipOf, audit } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
 import { sendMail, mails } from "@/lib/mail";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   const db = getData(req);
   const taken = () => fail("An account with this email already exists. Please sign in.", 409);
-  if (await db.users.find("email", email)) return taken();
+  if (isOwnerAddress(email) || await db.users.find("email", email)) return taken();
   const id = newId();
   const at = now();
   try {

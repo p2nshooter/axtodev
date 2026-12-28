@@ -23,6 +23,7 @@ CTL="$STATE/ctl"; mkdir -p "$CTL"; sed 's#^database_id .*#&\nmigrations_dir = "c
 cat > "$WORK/.dev.vars" <<VARS
 JWT_SECRET=e2e-jwt-secret-0123456789abcdef0123456789abcdef
 ENCRYPTION_KEY=$(printf '0%.0s' {1..64})
+ADMIN_USERNAME=e2e-owner@axto.io
 ADMIN_PASSWORD=e2e-admin-Pass-2026
 CRON_SECRET=e2e-cron-secret
 ALLOW_INSECURE_ENDPOINTS=1
