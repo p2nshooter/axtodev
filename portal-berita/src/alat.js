@@ -2,7 +2,7 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '');
 export const cut = (v, n) => String(v ?? '').trim().slice(0, n);
-export const ikon = (id, kelas = '') => `<svg class="i ${kelas}" aria-hidden="true"><use href="#${id}"/></svg>`;
+export const ikon = (id, kelas = '') => `<svg class="i ${kelas}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
 const ID = { h: 'Minggu Senin Selasa Rabu Kamis Jumat Sabtu'.split(' '), b: 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' '), p: 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ') };
 const EN = { h: 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '), b: 'January February March April May June July August September October November December'.split(' '), p: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ') };

@@ -3,7 +3,7 @@ name: Rawat berita
 # cuaca pelabuhan BMKG, IndexNow. Setiap tiga jam, sesudah mesin berita selesai, dan sesudah situs dipasang.
 on:
   schedule: [{cron: '25 */3 * * *'}]
-  workflow_run: {workflows: [Mesin berita, Portal berita], types: [completed]}
+  workflow_run: {workflows: [Mesin berita Media Bahari, Portal berita], types: [completed]}
   push: {branches: [main], paths: ['portal-berita/rawat.mjs', '.github/workflows/rawat-berita.yml']}
   workflow_dispatch: {}
 permissions: {contents: read}

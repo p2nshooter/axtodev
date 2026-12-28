@@ -28,6 +28,7 @@ r = await mesin({ act: 'kabari', slug: [slug, 'tidak-ada'] }); ok('kabari hanya 
 r = await (await g('/info-bahari')).text(); ok('peringatan dini yang masih berlaku', r.includes('Petir di Kep. Riau') && r.includes('Batu Aji, Kep. Seribu') && !r.includes('di Banten'));
 
 // ── halaman publik ──
+r = await (await g('/')).text(); { const id = [...r.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]), dua = id.filter((x, i) => id.indexOf(x) !== i), pakai = [...r.matchAll(/<use href="#([^"]+)"/g)].map((x) => x[1]).filter((x) => !id.includes(x)); ok('setiap id hanya sekali', !dua.length, dua.join()); ok('setiap ikon ada', !pakai.length, pakai.join()); ok('tombol menu menunjuk panelnya', /<button[^>]*aria-controls="menu"/.test(r) && /<div id="menu" class="laci"/.test(r)); }
 for (const p of ['/', '/en', '/nasional', '/en/bahari', '/topik', '/indeks', '/terpopuler', '/info-bahari', '/galeri', '/cari?q=kapal', '/video', '/lapor', '/tersimpan', '/offline', '/tentang', '/redaksi', '/kontak', '/pedoman-media-siber', '/koreksi', '/kecerdasan-buatan', '/disclaimer', '/syarat', '/privasi', `/berita/${slug}`, `/en/berita/${slug}`, '/tidak-ada']) {
   r = await g(p); const t = await r.text(), h1 = (t.match(/<h1/g) || []).length, desc = /name="description" content="(.*?)"/.exec(t)?.[1] || '', nonce = /nonce-([0-9a-f]+)/.exec(r.headers.get('content-security-policy'))?.[1], ada = p !== '/tidak-ada';
   ok(`${p} status`, r.status === (ada ? 200 : 404), r.status); ok(`${p} satu h1`, h1 === 1, h1); ok(`${p} uraian`, desc.length > 45 && desc.length < 260, desc.length);
