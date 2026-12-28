@@ -71,13 +71,13 @@ pilih = [(c, kategori(c)) for c in klaster[:N + 8]]
 print("klaster bahari:", len(klaster), "· dipilih:", len(pilih))
 UMUM = set("menurut kepala indonesia jawa timur barat tengah utara selatan pulau perairan kapal laut pemerintah kementerian minggu senin "
            "selasa rabu kamis jumat sabtu desember januari tahun baru namun sementara selain dalam saat pihak menurutnya mereka kami kita akan sejumlah sebelumnya kemudian adapun bahkan meski karena untuk dengan pada atau yang ini itu the and for with from that this said says but also after its their they she his her while however according".split())
-def nama(t): return {w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", t or "")} - UMUM
+def nama_diri(t): return {w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", t or "")} - UMUM
 def sama(x, y): return len(x & y) >= 4 and len(x & y) / max(1, min(len(x), len(y))) >= 0.4
-nama_lama = [nama(x.get("e", "")) for x in sudah]
+nama_lama = [nama_diri(x.get("e", "")) for x in sudah]
 briefs = []
 for c, kat in pilih:
     if any(len(c["k"] & kata(" ".join(r["judul"] for r in b["refs"]))) >= 3 for b in briefs): continue
-    n0 = nama(" ".join(i["desk"] for i in c["it"]))
+    n0 = nama_diri(" ".join(i["desk"] for i in c["it"]))
     if any(sama(n0, j) for j in nama_lama):
         print("sudah pernah tayang (peristiwa sama):", c["it"][0]["judul"][:70]); continue
     refs, nama = [], set()
@@ -87,7 +87,7 @@ for c, kat in pilih:
         if len(teks.split()) >= 40:
             refs.append({"n": it["n"], "u": it["u"], "judul": it["judul"], "teks": teks}); nama.add(it["n"])
     if sum(len(r["teks"].split()) for r in refs) < 300: continue
-    n1 = nama(" ".join(" ".join(r["teks"].split()[:250]) for r in refs))
+    n1 = nama_diri(" ".join(" ".join(r["teks"].split()[:250]) for r in refs))
     kembar = next((b for b in briefs if sama(n1, b["nama"])), None)
     if kembar:  # peristiwa yang sama dari media lain: jadi sumber tambahan, bukan berita kedua
         for r in refs:
