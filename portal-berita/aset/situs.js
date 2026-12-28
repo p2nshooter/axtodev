@@ -44,13 +44,29 @@
   });
   try { const g = sessionStorage.getItem('gulir'); if (g !== null) { sessionStorage.removeItem('gulir'); if (+g > 0 && !location.hash) scrollTo(0, +g * (H.scrollHeight - innerHeight)); } } catch { /* */ }
 
-  /* ── waktu relatif dan jam tiga zona ── */
+  /* ── waktu relatif ── */
   const sejak = (d) => { const m = Math.round((Date.now() - d) / 6e4), j = Math.floor(m / 60); return m < 0 || m >= 1440 ? '' : m < 1 ? p('baru saja', 'just now', '刚刚', 'ahora mismo', 'الآن', 'अभी') : m < 60 ? p(`${m} menit lalu`, `${m} min ago`, `${m} 分钟前`, `hace ${m} min`, `قبل ${m} د`, `${m} मिनट पहले`) : p(`${j} jam lalu`, `${j} h ago`, `${j} 小时前`, `hace ${j} h`, `قبل ${j} س`, `${j} घंटे पहले`); };
   const relatif = () => { for (const t of $$('time[data-r]')) { const x = sejak(Date.parse(t.dateTime)); if (!t.title) t.title = t.textContent; t.textContent = x || t.title; } };
-  /* tanggal paling atas mengikuti hari ini di WIB walau halamannya dirakit kemarin */
-  { const t = $('#tgl time'), kini = new Date(Date.now() + 252e5).toISOString().slice(0, 10); if (t && t.dateTime && t.dateTime.slice(0, 10) !== kini) { t.dateTime = kini; t.textContent = new Intl.DateTimeFormat(LOKAL, { weekday: 'long', day: 'numeric', month: nb === 3 ? 'short' : 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date()); } }
   relatif(); setInterval(relatif, 6e4);
-  const jam = $('[data-jam]'); if (jam) { const Z = [['WIB', 7], ['WITA', 8], ['WIT', 9]]; const f = () => { jam.textContent = Z.map(([z, h]) => { const d = new Date(Date.now() + h * 36e5); return `${z} ${String(d.getUTCHours()).padStart(2, '0')}${nb ? ':' : '.'}${String(d.getUTCMinutes()).padStart(2, '0')}`; }).join('  '); }; f(); setInterval(f, 1e4); }
+  /*
+   * ── jam dan tanggal mengikuti tempat pembaca ── (pemilik, 29 Des 2026: „Jam ny otomatis ya ngikutin wilayah dan negara mana web d
+   * buka, dari ip nya“) Negaranya dari IP lewat /cdn-cgi/trace milik Cloudflare, yang tidak memakai jatah situs. Zona waktunya dari
+   * perangkat selama memang termasuk negara itu; kalau tidak, zona utama negaranya.
+   */
+  const UTAMA = { ID: 'Asia/Jakarta', US: 'America/New_York', CA: 'America/Toronto', MX: 'America/Mexico_City', BR: 'America/Sao_Paulo', AR: 'America/Argentina/Buenos_Aires', CL: 'America/Santiago', EC: 'America/Guayaquil', RU: 'Europe/Moscow', KZ: 'Asia/Almaty', MN: 'Asia/Ulaanbaatar', CN: 'Asia/Shanghai', MY: 'Asia/Kuala_Lumpur', AU: 'Australia/Sydney', NZ: 'Pacific/Auckland', PG: 'Pacific/Port_Moresby', ES: 'Europe/Madrid', PT: 'Europe/Lisbon', DE: 'Europe/Berlin', UA: 'Europe/Kyiv', CD: 'Africa/Kinshasa' };
+  const zonaAlat = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta', selisih = (z) => new Intl.DateTimeFormat('en', { timeZone: z, timeZoneName: 'longOffset' }).formatToParts().find((x) => x.type === 'timeZoneName').value;
+  const zonaDari = (n) => { try { const w = new Intl.Locale(`und-${n}`), l = w.getTimeZones?.() || w.timeZones || []; if (l.includes(zonaAlat)) return zonaAlat; const calon = [UTAMA[n], ...l].filter(Boolean), s = selisih(zonaAlat); return calon.find((z) => selisih(z) === s) || calon[0] || zonaAlat; } catch { return zonaAlat; } };
+  let negara = '', zona = zonaAlat; const jam = $('[data-jam]'), tglAtas = $('#tgl time'), WI = { 'GMT+07:00': 'WIB', 'GMT+08:00': 'WITA', 'GMT+09:00': 'WIT' };
+  const jamKini = () => {
+    const d = new Date(), id = negara === 'ID' || (!negara && /^Asia\/(?:Jakarta|Pontianak|Makassar|Jayapura)$/.test(zona)), pukul = new Intl.DateTimeFormat(LOKAL, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: zona }).format(d), sing = id ? WI[selisih(zona)] || '' : new Intl.DateTimeFormat(LOKAL, { timeZone: zona, timeZoneName: 'short' }).formatToParts(d).find((x) => x.type === 'timeZoneName').value;
+    let tempat = ''; try { tempat = new Intl.DisplayNames([LOKAL], { type: 'region' }).of(negara || (id ? 'ID' : '')) || ''; } catch { /* negara belum diketahui */ }
+    if (jam) jam.replaceChildren(...[tempat && `${tempat}  `, Object.assign(D.createElement('b'), { textContent: pukul }), ` ${sing}`].filter(Boolean));
+    const hari = new Intl.DateTimeFormat('en-CA', { timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    if (tglAtas && tglAtas.dateTime.slice(0, 10) !== hari) { tglAtas.dateTime = hari; tglAtas.textContent = new Intl.DateTimeFormat(LOKAL, { weekday: 'long', day: 'numeric', month: nb === 3 ? 'short' : 'long', year: 'numeric', timeZone: zona }).format(d); }
+    let q = $('#tgl .pukul'); if (tglAtas && !q) { q = D.createElement('span'); q.className = 'pukul'; tglAtas.after(q); } if (q) q.textContent = `${pukul} ${sing}`;
+  };
+  jamKini(); setInterval(jamKini, 1e4);
+  { const pakai = (n) => { if (!/^[A-Z]{2}$/.test(n) || n === 'XX') return; negara = n; zona = zonaDari(n); jamKini(); }; let n; try { n = sessionStorage.getItem('negara'); } catch { /* */ } if (n) pakai(n); else fetch('/cdn-cgi/trace').then((r) => (r.ok ? r.text() : '')).then((t) => { n = /^loc=(\w\w)$/m.exec(t)?.[1]; if (n) { try { sessionStorage.setItem('negara', n); } catch { /* */ } pakai(n); } }).catch(() => {}); }
 
   /* ── kanal aktif terlihat di baris yang digulir ── */
   const kini = $('.kanal [aria-current]'), rel = $('.kanal .w'); if (kini && rel && rel.scrollWidth > rel.clientWidth) rel.scrollLeft = kini.offsetLeft - rel.clientWidth / 2 + kini.offsetWidth / 2;
@@ -149,7 +165,7 @@
       return [subuh - 10 / 60, subuh, siang - jam(0.833) - i, siang + i, siang + jam(asar) + i, siang + jam(0.833) + i, siang + jam(18) + i];
     };
     const lukis = () => { const [n, la, lo, z] = kota[pilih.value] || kota[0], t = Date.now(), j = hitung(la, lo, z, t), kini = ((t / 36e5 + z) % 24), k = j.findIndex((x, i) => i !== 2 && x > kini); daftar.forEach((b, i) => { const m = Math.ceil(j[i] * 60 - 0.001) + (i === 2 ? -1 : 0); b.textContent = `${dua(Math.floor(m / 60))}${nb ? ':' : '.'}${dua(m % 60)}`; b.parentNode.classList.toggle('kini', i === k); }); const s = Math.round(((k < 0 ? j[1] + 24 : j[k]) - kini) * 60), nama = daftar[k < 0 ? 1 : k].previousElementSibling.textContent, lama = s > 59 ? p(`${Math.floor(s / 60)} jam ${s % 60} menit`, `${Math.floor(s / 60)} h ${s % 60} min`, `${Math.floor(s / 60)} 小时 ${s % 60} 分钟`, `${Math.floor(s / 60)} h ${s % 60} min`, `${Math.floor(s / 60)} س ${s % 60} د`, `${Math.floor(s / 60)} घंटे ${s % 60} मिनट`) : p(`${s} menit`, `${s} min`, `${s} 分钟`, `${s} min`, `${s} د`, `${s} मिनट`); $('[data-lagi]', salat).textContent = p(`${nama} di ${n} ${lama} lagi`, `${nama} in ${n} in ${lama}`, `${n}：${lama}后${nama}`, `${nama} en ${n} dentro de ${lama}`, `${nama} في ${n} بعد ${lama}`, `${n} में ${nama} ${lama} बाद`); };
-    const lama = kota.findIndex((x) => x[0] === kotak.ambil('kota', '')); if (lama > 0) pilih.value = lama; lukis(); setInterval(lukis, 3e4); pilih.addEventListener('change', () => { kotak.taruh('kota', kota[pilih.value][0]); lukis(); });
+    const lama = kota.findIndex((x) => x[0] === kotak.ambil('kota', zona.split('/').pop())); if (lama > 0) pilih.value = lama; lukis(); setInterval(lukis, 3e4); pilih.addEventListener('change', () => { kotak.taruh('kota', kota[pilih.value][0]); lukis(); });
     ketuk('[data-lokasi]', () => navigator.geolocation?.getCurrentPosition(({ coords: c }) => { let i = 0, m = 1e9; kota.forEach(([, la, lo], n) => { const d = (la - c.latitude) ** 2 + (lo - c.longitude) ** 2; if (d < m) { m = d; i = n; } }); pilih.value = i; kotak.taruh('kota', kota[i][0]); lukis(); }, () => pesan(p('Lokasi tidak diizinkan. Pilih kotanya di daftar.', 'Location is not allowed. Choose your city from the list.', '无法获取位置，请从列表中选择城市。', 'Ubicación no permitida. Elija su ciudad en la lista.', 'الموقع غير مسموح به. اختر مدينتك من القائمة.', 'स्थान की अनुमति नहीं है। सूची से अपना शहर चुनें।')), { maximumAge: 36e5, timeout: 8000 }));
   }
 
