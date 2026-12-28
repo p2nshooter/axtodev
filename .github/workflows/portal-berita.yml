@@ -22,7 +22,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: mkdir -p dist && cp worker.js dist/_worker.js
+      - name: Rakit dan uji (halaman, tautan, pintu redaksi, portal, AdSense)
+        run: node buat.mjs && node uji/uji.mjs
       - run: npx -y wrangler@4.152.0 pages project create media-bahari --production-branch main || true
       - run: |
           printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahari
@@ -39,6 +40,6 @@ jobs:
         if: steps.domain.outputs.aktif == 'ya'
         run: |
           sleep 15
-          for p in / /feed.json /feed.xml /sitemap.xml /news-sitemap.xml /robots.txt; do curl -s -o /dev/null -w "%{http_code} mediabahari.id$p\n" "https://mediabahari.id$p"; done
+          for p in / /en /tentang /info-bahari /ads.txt /feed.json /feed.xml /sitemap.xml /news-sitemap.xml /robots.txt /manifest.webmanifest /sw.js /aset/logo.png; do curl -s -o /dev/null -w "%{http_code} mediabahari.id$p\n" "https://mediabahari.id$p"; done
           curl -s -o /dev/null -w "%{http_code} alamat lama -> %{redirect_url}\n" https://media-bahari.pages.dev/nasional
           curl -s -o /dev/null -w "%{http_code} www -> %{redirect_url}\n" https://www.mediabahari.id/

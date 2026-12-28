@@ -1,0 +1,4 @@
+Huruf di folder ini berlisensi SIL Open Font License 1.1 (https://openfontlicense.org):
+serif.woff2  Source Serif 4, Copyright 2014 The Source Serif 4 Project Authors (https://github.com/adobe-fonts/source-serif)
+sans.woff2   Plus Jakarta Sans, Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
+merek.woff2  Cinzel, Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
