@@ -110,7 +110,11 @@ jobs:
           sleep 20
           fail=0
           for p in / /pricing /apps /self-hosted /blog /login /register /app /api/health /sitemap.xml /robots.txt; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'Mozilla/5.0 (deploy check)' "https://axto.dev$p")
+            for try in 1 2 3 4; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' -A 'Mozilla/5.0 (deploy check)' "https://axto.dev$p")
+              case "$code" in 200|307|308) break ;; esac
+              sleep 15   # new secrets roll out as new Worker versions for a few seconds
+            done
             echo "$code https://axto.dev$p"
             case "$code" in 200|307|308) ;; *) fail=1 ;; esac
           done
