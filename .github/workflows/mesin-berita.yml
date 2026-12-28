@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       jumlah: { description: "jumlah berita per run", default: "3" }
+      menit: { description: "batas menit menulis dan melukis di Colab (maks. 280)", default: "70" }
       tarik: { description: "opsional: slug berita mesin yang dikembalikan ke draf (dipisah spasi); bila diisi, mesin tidak menulis", default: "" }
 
 permissions:
@@ -23,13 +24,13 @@ concurrency:
 jobs:
   berita:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 340
     defaults:
       run:
         working-directory: mesin-berita
     env:
       JUMLAH: ${{ inputs.jumlah || '3' }}
-      MENIT: "70"
+      MENIT: ${{ inputs.menit || '70' }}
       SESI: berita
       COLAB_CLI_PUBLIC_API: "1"
       PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
