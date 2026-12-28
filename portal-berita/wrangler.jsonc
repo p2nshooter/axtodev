@@ -1,4 +1,5 @@
 {"name":"media-bahari","pages_build_output_dir":"dist","compatibility_date":"2026-10-01",
 "r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],
+// ADSENSE: kode pemilik (28 Des 2026), berlaku selama portal belum menyimpan kode lain; tidak pernah kosong.
 // ALIHKAN dinyalakan oleh portal-berita.yml setelah pasang.mjs memastikan domainnya hidup.
-"vars":{"SITE_NAME":"Media Bahari","SITUS":"https://mediabahari.id","ALIHKAN":"0"}}
+"vars":{"SITE_NAME":"Media Bahari","SITUS":"https://mediabahari.id","ADSENSE":"pub-6560360898389273","ALIHKAN":"0"}}
