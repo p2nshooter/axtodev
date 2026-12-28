@@ -2,16 +2,20 @@ name: Mesin berita Media Bahari
 
 # Owner, 27 Des 2026: engine artikel untuk media-bahari tanpa Kaggle dan tanpa Workers AI; pakai Google Colab lewat CLI tanpa browser,
 # dipadukan dengan token HF dan AWS, dan hasilnya bisa dilihat di Colab.
-# Alur: RSS berita bahari asli -> tolak yang sudah tayang -> GPU Colab (Ollama menulis ID+EN dari sumber, SDXL-Lightning melukis)
+# Owner, 28 Des 2026: „masih banyak menu2 topik yg masih kosong, setiap hari minimal 2 berita di setiap menu“. cari.py menghitung
+# berita hari ini di setiap menu situs dan hanya mencari kekurangannya: giliran pagi 1 per menu, sore dan malam sampai 2 per menu.
+# Alur: RSS berita asli per menu -> tolak yang sudah tayang -> GPU Colab (Ollama menulis ID+EN dari sumber, SDXL-Lightning melukis)
 # -> tolak judul ganda -> terbit ke situs -> catatan .ipynb di cabang colab-hasil (dibuka di Colab).
 on:
   schedule:
     - cron: '30 21 * * *' # 04.30 WIB
-    - cron: '30 9 * * *'  # 16.30 WIB
+    - cron: '30 6 * * *'  # 13.30 WIB
+    - cron: '0 12 * * *'  # 19.00 WIB: hanya bekerja bila masih ada menu yang kurang dari 2 berita hari ini
   workflow_dispatch:
     inputs:
-      jumlah: { description: "jumlah berita per run", default: "3" }
-      menit: { description: "batas menit menulis dan melukis di Colab (maks. 280)", default: "70" }
+      per_menu: { description: "berita per menu hari ini (kosong: pagi 1, mulai pukul 12.00 WIB 2)", default: "" }
+      jumlah: { description: "batas berita per giliran (kosong: secukupnya)", default: "" }
+      menit: { description: "batas menit menulis dan melukis di Colab (maks. 280)", default: "240" }
       tarik: { description: "opsional: slug berita mesin yang dikembalikan ke draf (dipisah spasi); bila diisi, mesin tidak menulis", default: "" }
 
 permissions:
@@ -29,8 +33,9 @@ jobs:
       run:
         working-directory: mesin-berita
     env:
-      JUMLAH: ${{ inputs.jumlah || '3' }}
-      MENIT: ${{ inputs.menit || '70' }}
+      PER_MENU: ${{ inputs.per_menu }}
+      JUMLAH: ${{ inputs.jumlah || '0' }}
+      MENIT: ${{ inputs.menit || '240' }}
       SESI: berita
       COLAB_CLI_PUBLIC_API: "1"
       PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
@@ -53,26 +58,27 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: python3 cek_kunci.py
-      - name: Cari berita bahari (RSS, tanpa AI)
+      - name: Hitung berita hari ini per menu, lalu cari kekurangannya (RSS, tanpa AI)
+        id: cari
         if: ${{ !inputs.tarik }}
         run: python3 kirim.py sudah && python3 cari.py
       - name: Masuk Colab tanpa browser
-        if: ${{ !inputs.tarik }}
+        if: ${{ !inputs.tarik && steps.cari.outputs.jumlah > 0 }}
         env:
           CID: ${{ secrets.COLAB_CLIENT_ID }}
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
           RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
         run: python3 colab_masuk.py
       - name: Buka runtime GPU Colab
-        if: ${{ !inputs.tarik }}
+        if: ${{ !inputs.tarik && steps.cari.outputs.jumlah > 0 }}
         run: python3 colab_runtime.py buka
       - name: Tulis dan lukis di Colab
-        if: ${{ !inputs.tarik }}
+        if: ${{ !inputs.tarik && steps.cari.outputs.jumlah > 0 }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python3 colab_berita.py
       - name: Matikan runtime Colab
-        if: ${{ always() && !inputs.tarik }}
+        if: ${{ always() && !inputs.tarik && steps.cari.outputs.jumlah > 0 }}
         run: python3 colab_runtime.py tutup || true
       - name: Terbitkan ke situs (judul ganda ditolak)
         if: ${{ !cancelled() && !inputs.tarik && hashFiles('mesin-berita/out/berita.json') != '' }}

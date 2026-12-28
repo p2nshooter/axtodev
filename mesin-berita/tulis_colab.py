@@ -2,8 +2,9 @@
 """Jalan di runtime GPU Google Colab (T4), di latar belakang. Tanpa kunci di dalam berkas: token Hugging Face (bila ada) datang
 dari variabel lingkungan HF_TOKEN yang dipasang lewat `colab exec --env`, hanya untuk mengunduh model lebih cepat.
 
-1. Ollama + model terbuka memeriksa apakah tiap topik memang berita bahari, lalu menulis berita bahasa Indonesia
-   (min. 1500 kata) dari SUMBER saja dan menerjemahkannya ke bahasa Inggris.
+1. Ollama + model terbuka memeriksa apakah tiap topik pantas untuk menunya, lalu menulis berita bahasa Indonesia
+   (min. 1500 kata) dari SUMBER saja dan menerjemahkannya ke bahasa Inggris. Setiap menu punya jatah sendiri (cari.py): bila satu
+   berita ditolak, berita cadangan untuk menu yang sama ditulis menggantikannya.
 2. SDXL-Lightning melukis 2 ilustrasi gaya anime per berita.
 Berita yang sudah ditulis pusat (ulyah.com, pusat/: satu CPU menulis lebih dulu) datang sebagai {"siap": …}: GPU tinggal melukis.
 NASKAH_SAJA=1 = giliran menulis di CPU pusat, tanpa GPU dan tanpa gambar.
@@ -100,34 +101,61 @@ def saring(teks, sumber_n, boleh, gram, ingat, media_asing, judul_judul):
     return "\n\n".join(hasil)
 
 
-SIS = ("Anda jurnalis senior Media Bahari, portal berita kelautan dan maritim Indonesia. Tulis berita bahasa Indonesia baku, netral, "
-       "dan jernih. Fakta, angka, nama, jabatan, tanggal, dan kutipan HANYA dari SUMBER; dilarang mengarang. Tulis ulang dengan kalimat "
-       "sendiri, jangan menyalin. Atribusi hanya boleh menyebut media yang tertulis dalam tanda [..] di SUMBER, tidak ada media lain. "
-       "Latar dan penjelasan umum tentang dunia kelautan boleh, tanpa angka baru dan tanpa menuduh siapa pun.")
+# Isi setiap menu situs. Menu yang tidak ada di sini (dibuat admin) memakai namanya sendiri.
+RUBRIK = {"Nasional": "peristiwa dan kebijakan nasional yang menyangkut orang banyak", "Bahari": "kelautan, maritim, pelayaran, pelabuhan, perikanan, pesisir, dan keselamatan di laut",
+          "Daerah": "kabar dari provinsi, kabupaten, dan kota di Indonesia", "Layanan Publik": "layanan pemerintah dan layanan umum: kesehatan, transportasi, administrasi, bantuan sosial, peringatan cuaca",
+          "Suara Warga": "keluhan, harapan, usulan, prakarsa, dan gotong royong warga", "Politik": "kebijakan negara, parlemen, partai, dan pemilu, tanpa memihak",
+          "Ekonomi": "usaha, harga, perdagangan, keuangan, dan mata pencaharian", "Internasional": "peristiwa di luar Indonesia, termasuk pelayaran dunia",
+          "Olahraga": "pertandingan, atlet, dan pembinaan olahraga", "Teknologi": "teknologi, internet, gawai, dan sains", "Gaya Hidup": "kesehatan sehari-hari, keluarga, budaya, wisata, dan kuliner"}
+LAUT = re.compile(r"\b(laut|kapal|pelabuhan|nelayan|maritim|perikanan|pesisir|pelayaran|shipping|vessel|port|maritime)\b", re.I)
+
+
+def gaya(b, sumber):
+    """Aturan menulis untuk menu ini; berita laut memakai latar kelautan, berita lain latar yang sesuai topiknya."""
+    kat = b["kategori"]
+    laut = kat == "Bahari" or len(LAUT.findall(sumber)) >= 4
+    sis = (f"Anda jurnalis senior Media Bahari, portal berita Indonesia. Rubrik: {kat} ({RUBRIK.get(kat, kat)}). Tulis berita bahasa Indonesia baku, "
+           "netral, dan jernih. Fakta, angka, nama, jabatan, tanggal, dan kutipan HANYA dari SUMBER; dilarang mengarang. Tulis ulang dengan kalimat "
+           "sendiri, jangan menyalin. Atribusi hanya boleh menyebut media yang tertulis dalam tanda [..] di SUMBER, tidak ada media lain. "
+           f"Latar dan penjelasan umum tentang {'dunia kelautan' if laut else 'topik ini'} boleh, tanpa angka baru dan tanpa menuduh siapa pun."
+           + (" Tetap berimbang: jangan memihak partai atau tokoh mana pun." if kat == "Politik" else "")
+           + (" Jangan memberi saran pengobatan; sarankan bertanya kepada tenaga kesehatan bila menyangkut penyakit." if kat == "Gaya Hidup" else ""))
+    if laut:
+        latar = ("aturan dan praktik keselamatan pelayaran, cara kerja lembaga terkait, peran pelabuhan, dampak bagi nelayan dan warga pesisir")
+        tambah = ["Latar Belakang", "Dampak bagi Nelayan dan Warga Pesisir", "Peran Berbagai Pihak", "Yang Perlu Dicermati", "Rangkuman"]
+        adegan = "adegan laut atau pesisir"
+    else:
+        latar = "istilah yang dipakai, aturan umum yang berlaku, cara kerja lembaga terkait, dan arti berita ini bagi pembaca"
+        tambah = ["Latar Belakang", "Arti bagi Masyarakat", "Peran Berbagai Pihak", "Yang Perlu Dicermati", "Rangkuman"]
+        adegan = "adegan yang menggambarkan suasana berita ini"
+    return sis, latar, tambah, adegan
+
+
 MEDIA = ["Antara", "CNN", "Tempo", "BBC", "gCaptain", "Splash", "Maritime Executive", "Hellenic", "Kompas", "Detik", "Reuters",
-         "IDN Times", "Bloomberg", "Associated Press", "Lloyd", "TradeWinds", "Kumparan", "Liputan6", "Republika", "Okezone", "Tribun"]
+         "IDN Times", "Bloomberg", "Associated Press", "Lloyd", "TradeWinds", "Kumparan", "Liputan6", "Republika", "Okezone", "Tribun",
+         "SINDOnews", "Media Indonesia", "Viva", "JPNN"]
 ING = ("You are a professional news translator. Translate the Indonesian into natural journalistic English. Keep every name, number "
        "and quote. Translate completely, do not summarise. Output only the translation.")
-TAMBAHAN = ["Latar Belakang", "Dampak bagi Nelayan dan Warga Pesisir", "Peran Berbagai Pihak", "Yang Perlu Dicermati", "Rangkuman"]
 
 
-def layak(sumber):
+def layak(sumber, kat):
     j = json.loads(chat("Anda redaktur Media Bahari. Jawab hanya JSON.",
-                        f"SUMBER:\n{sumber[:6000]}\n\nApakah ini berita nyata tentang kelautan, maritim, pelayaran, pelabuhan, perikanan, "
-                        "pesisir, atau keselamatan di laut, dan layak diberitakan tanpa gosip, SARA, atau tuduhan kriminal terhadap orang "
-                        'bernama? Jawab {"layak": true/false, "alasan": "..."}', 120, "json"))
+                        f"SUMBER:\n{sumber[:6000]}\n\nApakah ini berita atau artikel nyata yang pantas untuk rubrik {kat} ({RUBRIK.get(kat, kat)}), dan layak "
+                        "diberitakan tanpa gosip, SARA, konten dewasa, iklan, atau tuduhan kriminal terhadap orang bernama? "
+                        'Jawab {"layak": true/false, "alasan": "..."}', 120, "json"))
     return bool(j.get("layak")), str(j.get("alasan", ""))[:120]
 
 
 def tulis(b):
     sumber = "\n\n".join(f"[{r['n']}] {r['judul']}\n{r['teks']}" for r in b["refs"])
-    ok, alasan = layak(sumber)
+    ok, alasan = layak(sumber, b["kategori"])
     if not ok:
-        log("dilewati (bukan berita bahari):", b["refs"][0]["judul"][:70], "·", alasan)
+        log(f"dilewati (tidak pantas untuk {b['kategori']}):", b["refs"][0]["judul"][:70], "·", alasan)
         return None
+    SIS, latar, TAMBAHAN, adegan = gaya(b, sumber)
     m = json.loads(chat(SIS, f"SUMBER:\n{sumber}\n\nBuat rencana artikel sebagai JSON dengan kunci: judul (maks 90 karakter), ringkasan "
                         "(maks 220 karakter), subjudul (array 8 string), gambar (array 2 string bahasa Inggris, masing-masing maks 30 kata: "
-                        "adegan laut atau pesisir untuk ilustrasi, tanpa tokoh nyata, tanpa tulisan atau logo).", 800, "json"))
+                        f"{adegan} untuk ilustrasi, tanpa tokoh nyata, tanpa tulisan atau logo).", 800, "json"))
     s_n = norm(sumber)
     w = s_n.split()
     gram = {" ".join(w[j:j + 14]) for j in range(len(w) - 13)}
@@ -144,8 +172,7 @@ def tulis(b):
         t = saring(chat(SIS, f"SUMBER:\n{sumber}\n\nJudul: {m['judul']}\n\nARTIKEL SEJAUH INI:\n{sudah}\n\n"
                              f"Tulis HANYA isi bagian '{sub}', 260-320 kata, paragraf biasa tanpa subjudul dan tanpa mengulang judul. "
                              "DILARANG mengulang fakta, kalimat, atau kutipan yang sudah ada di ARTIKEL SEJAUH INI. Bila fakta baru dari "
-                             "SUMBER sudah habis, isi dengan penjelasan latar umum yang relevan (aturan dan praktik keselamatan pelayaran, "
-                             "cara kerja lembaga terkait, peran pelabuhan, dampak bagi nelayan dan warga pesisir) tanpa angka baru.", 900),
+                             f"SUMBER sudah habis, isi dengan penjelasan latar umum yang relevan ({latar}) tanpa angka baru.", 900),
                    s_n, boleh, gram, ingat, media_asing, judul_judul)
         if len(t.split()) > 60:
             bagian.append((sub, t))
@@ -161,7 +188,7 @@ def tulis(b):
 
 berita, lama = [b["siap"] for b in BRIEFS if b.get("siap")], 0
 BRIEFS = [b for b in BRIEFS if not b.get("siap")]
-N += len(berita)
+N = N and N + len(berita)  # 0 = secukupnya, dibatasi jatah tiap menu
 if berita:
     log("naskah siap dari pusat:", len(berita))
 
@@ -171,21 +198,29 @@ def simpan():
 
 
 simpan()
+jadi = {}
+for a in berita:
+    jadi[a.get("c")] = jadi.get(a.get("c"), 0) + 1
 for i, b in enumerate(BRIEFS):
-    if len(berita) >= N or time.time() - T0 + lama > (MENIT - 8) * 60:
+    if (N and len(berita) >= N) or time.time() - T0 + lama > (MENIT - 8) * 60:
         break
+    if jadi.get(b["kategori"], 0) >= b.get("jatah", 99):  # menu ini sudah cukup; cadangannya tidak perlu ditulis
+        continue
     mulai = time.time()
     try:
         a = tulis(b)
         if a:
             a["id"] = f"{int(T0)}-{i}"
-            berita.append(a)
-            simpan()
-            log("selesai:", a["t"][:70], "· kata ID/EN", len(a["body"].split()), len(a["body_en"].split()))
+            n = [len(a["body"].split()), len(a["body_en"].split())]
+            log("selesai:" if min(n) >= 1500 else "terlalu pendek:", a["c"], "|", a["t"][:70], "· kata ID/EN", *n)
+            if min(n) >= 1000:  # di bawah 1500 kata hanya menjadi bahan tinjauan redaksi (kirim.py) dan tidak mengurangi jatah menunya
+                berita.append(a)
+                jadi[a["c"]] = jadi.get(a["c"], 0) + (min(n) >= 1500)
+                simpan()
     except Exception as e:
         log("gagal:", type(e).__name__, str(e)[:200])
     lama = time.time() - mulai
-log("berita tertulis:", len(berita))
+log("berita tertulis:", len(berita), jadi)
 if NASKAH:
     raise SystemExit(0)
 
