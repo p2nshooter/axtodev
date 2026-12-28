@@ -57,6 +57,20 @@ export async function gempa() {
     const g = (await r.json()).Infogempa.gempa; return { m: String(g.Magnitude).replace('.', ','), w: g.Wilayah, t: g.Tanggal, j: g.Jam, k: g.Kedalaman, p: g.Potensi, r: g.Dirasakan };
   } catch { return null; }
 }
+const BULAN = 'January February March April May June July August September October November December'.split(' '), ZONA = { WIB: 7, WITA: 8, WIT: 9 };
+/** Peringatan dini cuaca yang masih berlaku, langsung dari umpan BMKG: [{ w: wilayah, t: judul, u: uraian }]. */
+export async function awas() {
+  try {
+    const r = await fetch('https://www.bmkg.go.id/alerts/nowcast/id', { headers: { 'user-agent': 'MediaBahari/1.0 (+https://mediabahari.id)' }, signal: AbortSignal.timeout(1500), cf: { cacheTtl: 600, cacheEverything: true } }), x = await r.text(), out = [];
+    for (const [, i] of x.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+      const t = /<title>([^<]+)/.exec(i)?.[1].trim(), d = /<description>([^<]+)/.exec(i)?.[1] || '', w = [...d.matchAll(/(\d\d?) ([A-Z][a-z]+) (\d{4}), (\d\d):(\d\d) (WITA|WIB|WIT)/g)]; if (!t || w.length < 2) continue;
+      const [a, b] = [w[0], w.at(-1)], habis = Date.UTC(+b[3], BULAN.indexOf(b[2]), +b[1], b[4] - ZONA[b[6]], +b[5]); if (!(habis > Date.now())) continue;
+      const di = (/khususnya di ([^\n]+?)\.?\s*(?:\n|$)/.exec(d)?.[1] || '').split(', ').map((k) => k.toLowerCase().replace(/(^|[\s(-])\p{L}/gu, (c) => c.toUpperCase())).filter(Boolean);
+      out.push({ w: t.split(/ di /).pop(), t, u: `Berlaku pukul ${a[4]}.${a[5]} sampai ${b[4]}.${b[5]} ${b[6]}${di.length ? ` di ${di.slice(0, 9).join(', ')}${di.length > 9 ? `, dan ${di.length - 9} kecamatan lain` : ''}` : ''}.` });
+    }
+    return out;
+  } catch { return []; }
+}
 const tempatGempa = (w) => String(w || '').replace(/^Pusat gempa berada (di\s+)?/i, '').replace(/^(darat|laut)\s+/i, '');
 /** Bola dunia dengan info yang mengitarinya: cuaca pelabuhan, gempa, jam, jumlah berita hari ini, topik. */
 export function panggung(info, g, semua, kelas = '') {
@@ -66,11 +80,11 @@ export function panggung(info, g, semua, kelas = '') {
   return `<div class="panggung ${kelas}" data-bola><canvas aria-hidden="true"></canvas><div class="orbit">${isi.join('')}</div><span class="jamz" data-jam></span></div>`;
 }
 const kartuPelabuhan = (p, penuh) => { const x = kini(p), depan = p.j.filter((y) => y[0] > x[0]).slice(0, penuh ? 7 : 0); return `<li class="pel"><b>${esc(p.n)}</b><small>${esc(p.k)}</small><span class="suhu">${ikon(ikonCuaca(x[2]))}${x[1]}°</span><span>${esc(x[3])}</span><span class="angin">${ikon('angin')}${knot(x[4])} knot${penuh ? `, ${ARAH[x[5]] || esc(x[5])}` : ''}</span>${depan.length ? `<ol>${depan.map((y) => `<li><small>${String((y[0] + p.z) % 24).padStart(2, '0')}.00</small>${ikon(ikonCuaca(y[2]))}<small>${y[1]}°</small></li>`).join('')}</ol>` : ''}</li>`; };
-const infoRingkas = (info, g) => info?.pel?.length || g ? `<section class="laut" aria-label="Info Bahari">${kepalaBlok('Info Bahari', '/info-bahari', 'Selengkapnya')}<div class="laut-isi">${info?.pel?.length ? `<ul class="pelabuhan">${info.pel.slice(0, 10).map((p) => kartuPelabuhan(p)).join('')}</ul>` : ''}<div class="siaga">${info?.awas?.length ? `<a href="/info-bahari#peringatan">${ikon('awas')}<span><b>Peringatan dini cuaca</b>${info.awas.length} wilayah: ${esc([...new Set(info.awas.map((x) => x.w))].slice(0, 4).join(', '))}${info.awas.length > 4 ? ' dan lainnya' : ''}</span></a>` : ''}${g ? `<a href="/info-bahari#gempa">${ikon('gempa')}<span><b>Gempa terkini M${esc(g.m)}</b>${esc(tempatGempa(g.w))}, ${esc(g.j)}</span></a>` : ''}</div></div><p class="sumber">Sumber: BMKG</p></section>` : '';
+const infoRingkas = (info, g) => info?.pel?.length || info?.awas?.length || g ? `<section class="laut" aria-label="Info Bahari">${kepalaBlok('Info Bahari', '/info-bahari', 'Selengkapnya')}<div class="laut-isi">${info?.pel?.length ? `<ul class="pelabuhan">${info.pel.slice(0, 10).map((p) => kartuPelabuhan(p)).join('')}</ul>` : ''}<div class="siaga">${info?.awas?.length ? `<a href="/info-bahari#peringatan">${ikon('awas')}<span><b>Peringatan dini cuaca</b>${info.awas.length} wilayah: ${esc([...new Set(info.awas.map((x) => x.w))].slice(0, 4).join(', '))}${info.awas.length > 4 ? ' dan lainnya' : ''}</span></a>` : ''}${g ? `<a href="/info-bahari#gempa">${ikon('gempa')}<span><b>Gempa terkini M${esc(g.m)}</b>${esc(tempatGempa(g.w))}, ${esc(g.j)}</span></a>` : ''}</div></div><p class="sumber">Sumber: BMKG</p></section>` : '';
 
 /* ── beranda ── */
 export async function beranda(env, asal) {
-  const [semua, pop, info, g, vid] = await Promise.all([berita(env), baca(env, 'populer.json', 120), baca(env, 'info/laut.json', 120), gempa(), daftarVideo(env)]), { cfg } = env, ada = (k) => !(cfg.mati || []).includes(k);
+  const [semua, pop, laut, g, vid, aw] = await Promise.all([berita(env), baca(env, 'populer.json', 120), baca(env, 'info/laut.json', 120), gempa(), daftarVideo(env), awas()]), info = { ...laut, awas: aw }, { cfg } = env, ada = (k) => !(cfg.mati || []).includes(k);
   const dasar = { jalur: '/', padanan: '/en', aktif: '', judulPenuh: cfg.seo_t || `${cfg.name}: Berita Bahari, Nasional, dan Daerah Terkini`, desc: cfg.seo_d || 'Berita terkini Indonesia dan dunia: laut dan pelabuhan, nasional, daerah, ekonomi, politik, olahraga, dan teknologi, lengkap dengan cuaca pelabuhan dan info gempa.', kelas: 'depan', ld: [penerbit(env, asal), { '@type': 'WebSite', '@id': `${asal}/#situs`, name: cfg.name, url: `${asal}/`, inLanguage: 'id', publisher: { '@id': `${asal}/#penerbit` }, potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${asal}/cari?q={search_term_string}` }, 'query-input': 'required name=search_term_string' } }] };
   if (!semua.length) return halaman(env, asal, { ...dasar, isi: `<h1 class="sr">${esc(cfg.name)}</h1><p class="kosong">Belum ada berita.</p>` });
   const utamaKanal = new Set(['bahari', 'nasional', 'politik', 'ekonomi', 'daerah', 'layanan-publik']), baru = semua.slice(0, 14);
@@ -206,7 +220,7 @@ async function jajak(env) {
   return `<section class="jajak" id="jajak"><h2>${esc(q)}</h2><form method="post" action="/polling">${o.map((x, i) => { const p = t ? Math.round(100 * (n[i] || 0) / t) : 0; return `<button name="v" value="${i}" style="--p:${p}%"><span>${esc(x)}</span><b>${p}%</b></button>`; }).join('')}</form><small>${t} suara, satu suara per koneksi</small></section>`;
 }
 export async function infoBahari(env, asal) {
-  const [semua, info, g] = await Promise.all([berita(env), baca(env, 'info/laut.json', 120), gempa()]), b = semua.filter((a) => a.c === 'Bahari').slice(0, 4);
+  const [semua, laut, g, aw] = await Promise.all([berita(env), baca(env, 'info/laut.json', 120), gempa(), awas()]), info = { ...laut, awas: aw }, b = semua.filter((a) => a.c === 'Bahari').slice(0, 4);
   return halaman(env, asal, { jalur: '/info-bahari', judul: 'Info Bahari: cuaca pelabuhan, peringatan dini, dan gempa', desc: 'Cuaca dan angin di pelabuhan utama Indonesia, peringatan dini cuaca, dan gempa terkini dari data resmi BMKG.', terkini: semua, kelas: 'ib', isi: `<header class="kh"><h1>Info Bahari</h1><p>Cuaca pelabuhan, peringatan dini, dan gempa terkini. Sumber: BMKG.</p></header>${panggung(info, g, semua, 'besar')}
 ${info?.pel?.length ? `<section class="bk">${kepalaBlok('Cuaca pelabuhan')}<ul class="pelabuhan penuh">${info.pel.map((p) => kartuPelabuhan(p, true)).join('')}</ul><p class="sumber">Prakiraan per tiga jam, jam setempat. Diperbarui ${tgl(new Date(info.at).toISOString(), 'lengkap')}. Tinggi gelombang tersedia di <a href="https://maritim.bmkg.go.id" target="_blank" rel="noopener">maritim.bmkg.go.id</a>.</p></section>` : ''}
 <section class="bk" id="peringatan">${kepalaBlok('Peringatan dini cuaca')}${info?.awas?.length ? `<ul class="awas">${info.awas.map((x) => `<li>${ikon('awas')}<div><b>${esc(x.t)}</b><p>${esc(x.u)}</p></div></li>`).join('')}</ul>` : '<p class="redup">Tidak ada peringatan dini yang sedang berlaku.</p>'}</section>

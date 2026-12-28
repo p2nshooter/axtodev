@@ -2,7 +2,10 @@
 import { createHmac } from 'node:crypto';
 import { R2 } from './r2.mjs';
 const { default: situs } = await import('../dist/_worker.js/index.js');
-globalThis.fetch = async () => new Response('tidak ada jaringan saat uji', { status: 503 });
+// peringatan dini BMKG ditirukan: satu masih berlaku, satu sudah lewat; permintaan lain dijawab gagal
+const BLN = 'January February March April May June July August September October November December'.split(' '), jamWib = (t) => { const w = new Date(t + 252e5); return `${w.getUTCDate()} ${BLN[w.getUTCMonth()]} ${w.getUTCFullYear()}, ${w.toISOString().slice(11, 16)} WIB`; };
+const awasItem = (w, a, b) => `<item><title>Hujan Lebat disertai Petir di ${w}</title><description>Hujan lebat disertai petir akan terjadi pada ${jamWib(a)} di sebagian wilayah ${w}, khususnya di BATU AJI, KEP. SERIBU.\n Kondisi diperkirakan dapat berlangsung hingga ${jamWib(b)}.</description></item>`;
+globalThis.fetch = async (u) => String(u).includes('/alerts/nowcast/') ? new Response(`<rss>${awasItem('Kep. Riau', Date.now() - 36e5, Date.now() + 36e5)}${awasItem('Banten', Date.now() - 9e6, Date.now() - 36e5)}</rss>`) : new Response('tidak ada jaringan saat uji', { status: 503 });
 
 const S = 'https://mediabahari.id', DATA = R2(), env = { DATA, SITE_NAME: 'Media Bahari', SITUS: S, ALIHKAN: '1', ADSENSE: 'pub-1234567890123456', ADMIN_PASSWORD: 'sandi-uji-12345' };
 let gagal = 0, jumlah = 0, kuki = ''; const ok = (n, v, x = '') => { jumlah += 1; if (!v) { gagal += 1; console.log('GAGAL', n, x); } };
@@ -17,6 +20,12 @@ let r = await mesin({ act: 'list' }, '', { headers: { authorization: 'Bearer sal
 for (let i = 0; i < 26; i += 1) { r = await mesin({ act: 'publish', images: { [`g${i}.webp`]: PNG.toString('base64') }, article: { t: `Kapal penumpang ke-${i} tiba di Pelabuhan Tanjung Priok dengan aman`, e: `Ringkasan berita nomor ${i} tentang kapal penumpang yang tiba di Pelabuhan Tanjung Priok setelah pelayaran panjang.`, t_en: `Passenger ship ${i} arrives safely at Tanjung Priok port`, e_en: `Summary number ${i} about a passenger ship arriving at Tanjung Priok port after a long voyage.`, c: MENU[i % 11], body: `${isi}\n\n## Jadwal\n\n${isi}\n\n- satu\n- dua\n\n## Keselamatan\n\n${isi}\n\n${isi}`, body_en: isi, refs: [{ n: 'Antara', u: `https://www.antaranews.com/berita/${i}` }], i: `/media/g${i}.webp`, s: 'published' } }); ok(`terbit ${i}`, r.status === 200, await r.clone().text()); }
 const daftar = await (await mesin({ act: 'list' })).json(); ok('daftar mesin', daftar.length === 26);
 const umpan = await (await g('/feed.json')).json(), [{ id: slug }] = umpan.items;
+
+// ── perawat ──
+const tua = `log/${1e13 - (Date.now() - 100 * 864e5)}-a`, muda = `log/${1e13 - (Date.now() - 2 * 864e5)}-b`; await DATA.put(tua, ''); await DATA.put(muda, '');
+r = await mesin({ act: 'bersih', at: Date.now() }); ok('rapikan catatan lama', r.status === 200 && !DATA.m.has(tua) && DATA.m.has(muda)); await DATA.delete(muda);
+r = await mesin({ act: 'kabari', slug: [slug, 'tidak-ada'] }); ok('kabari hanya berita yang tayang', (await r.json()).n === 1);
+r = await (await g('/info-bahari')).text(); ok('peringatan dini yang masih berlaku', r.includes('Petir di Kep. Riau') && r.includes('Batu Aji, Kep. Seribu') && !r.includes('di Banten'));
 
 // ── halaman publik ──
 for (const p of ['/', '/en', '/nasional', '/en/bahari', '/topik', '/indeks', '/terpopuler', '/info-bahari', '/galeri', '/cari?q=kapal', '/video', '/lapor', '/tersimpan', '/offline', '/tentang', '/redaksi', '/kontak', '/pedoman-media-siber', '/koreksi', '/kecerdasan-buatan', '/disclaimer', '/syarat', '/privasi', `/berita/${slug}`, `/en/berita/${slug}`, '/tidak-ada']) {
