@@ -41,3 +41,6 @@ public/vendor/
 __pycache__/
 cloudflare-env.d.ts
 .e2e-vis/
+
+# hasil rakitan Media Bahari (portal-berita/buat.mjs)
+portal-berita/dist/
