@@ -2,16 +2,32 @@
 
 These rules come from the owner and apply to every change in this repository.
 
-## The AXTO Coin business site is built here (owner, 8 Dec 2026)
+## axto.dev is the AXTO platform (owner, 28 Dec 2026)
 
-Owner, 8 Dec 2026: „Untuk pembuatan bisnis Coin Axto nanti di bangun di repo axtodev, transaksi di bangun di repo coinaxto
-private dan simpan berkas penting coinaxto-arsip private“.
+Owner, 28 Dec 2026: „Pindahkan script dari repo guardian-ai ke axtodev, ganti total context domain axto.dev dengan script dari
+guardian-ai... Migrasikan seluruh nya ke repo baru, tp docker jgn di buat, docker di buat saat ada client yg membeli,
+kembangkan seluruh logikanya dan perbaiki seluruhnya yg bug, dan SEO nya... Pastikan axto.dev dengan bisnis yg baru seluruh
+aplikasi nya berjalan 100% dengan versi terbaru, dan hapus seluruh fitur di seluruh portal yg sudah tidak relevan, ganti
+dengan versi terbaru, jika ada autopost pindahkan ke website aisign.my.id, seluruh promosi menggunakan repo aisign“ — then
+„kerjakan migrasi repo guardian ai ke repo axtodev dan website axto.dev … sampe axto.dev live“. This replaces the 8 Dec rule
+that axto.dev was the AXTO Coin site (the coin's transactions stay in the private `p2nshooter/coinaxto`).
 
-- This repository (public) is where the AXTO Coin business site, axto.dev, is built.
-- Transactions — coin contracts, the coin worker, payment and transfer code — live in the private `p2nshooter/coinaxto`.
-- Important files — notes, plans, records — live in the private `p2nshooter/coinaxto-arsip`.
-- No keys, no transaction internals and no business details here. axto.io (the NFT museum) is a separate business and
-  never comes here.
+- The repository root is the platform (Next.js on one OpenNext Worker `axto-dev`, free plan): public site, member portal
+  `/app`, admin portal `/admin`, API. It came from `p2nshooter/guardian-ai/dashboard`; the old article site is in the git
+  history before this change.
+- `selfhosted/` holds the sources of the self-hosted Docker apps from guardian-ai. **No Docker image is built here**; an image
+  is built only when a client has bought it (owner's rule). `selfhosted/.github-workflows-asli/` keeps guardian-ai's build
+  workflows for reference; they are not active.
+- The Worker must stay under the free plan's 3 MB (gzip): portal pages (`app/app`, `app/admin`) render in the browser only
+  (`page.tsx` loads `_page.tsx` with `ssr: false`) and the bundle is minified. The deploy fails above 3000 KiB.
+- Removed as no longer relevant (28 Dec 2026): the site sale / acquisition offer, the investor round, LinkedIn auto-post
+  (autopost and promotion belong to the `aisign` repository), AdSense (cleared for axto.dev until the owner gives a new code;
+  `scripts/check-adsense.mjs`), the World Cup banner.
+- Company secrets (from guardian-ai): automation, architecture, suppliers, costs and margins never appear on public pages,
+  in e-mails to customers or in AI chat answers. No credentials, keys or private infrastructure details in this repository,
+  client bundles, logs or AI prompts. Business blueprints live in the private archive, not here.
+- Every change: `npm run typecheck && npm test`, then `npm run cf:build`.
+- Kept as they were: `mesin-berita/`, `portal-berita/` (Media Bahari), `ops/penulis-mitra`, their workflows and the penjaga.
 
 ## Storage: R2 only — never D1
 
@@ -32,4 +48,4 @@ commits, PRs or workflow logs. They live in the owner's private archives — att
 - `p2nshooter/coinaxto-arsip` — AXTO Coin
 - `p2nshooter/arsip-umum` — everything else (ulyah.com and its sites, yapida.sch.id, xaa.es, the partner sites, …)
 
-Keys stay only in GitHub/Worker secrets. axto.io and AXTO Coin are separate businesses and never share a repository.
+Keys stay only in GitHub/Worker secrets. axto.io (the NFT museum) and AXTO Coin are separate businesses and never come here.

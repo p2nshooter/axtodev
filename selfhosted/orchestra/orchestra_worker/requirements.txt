@@ -1,0 +1,21 @@
+# ==============================================================================
+# Copyright (c) 2024-2026 Axto AI. All rights reserved.
+# Platform Architecture: AXTO (axto.io) - Sovereign AI Infrastructure
+# Maintained by: Axto AI <hello@axto.io>
+# Proprietary and Confidential. Unauthorized copying is strictly prohibited.
+# ==============================================================================
+# ── Orchestra Worker CPU ──────────────────────────────────────────────────────
+# Routes jobs to cloud AI providers (OpenAI, Groq, Anthropic, Gemini, etc.)
+# Lightweight by design — no local inference, no GPU deps
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+pydantic==2.11.3
+requests==2.32.3
+httpx==0.28.1
+psutil==7.0.0
+tenacity==9.1.2
+structlog==25.1.0
+aiofiles==24.1.0
+PyYAML==6.0.2
+python-dotenv==1.1.0
+numpy==2.2.4

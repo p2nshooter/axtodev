@@ -17,7 +17,7 @@ const walk = (d) => {
     else if (/\.(tsx?|jsx?|mjs|html|json)$/.test(n) && /adsbygoogle|google-adsense-account|ca-pub-\d{16}/.test(readFileSync(p, 'utf8'))) hits.push(p.slice(ROOT.length));
   }
 };
-for (const d of ['src', 'public']) if (existsSync(join(ROOT, d))) walk(join(ROOT, d));
-ok(hits.length === 0, `no AdSense code in src/ or public/${hits.length ? ` (${hits.join(', ')})` : ''}`);
+for (const d of ['app', 'components', 'lib', 'public']) if (existsSync(join(ROOT, d))) walk(join(ROOT, d));
+ok(hits.length === 0, `no AdSense code in app/, components/, lib/ or public/${hits.length ? ` (${hits.join(', ')})` : ''}`);
 if (bad) { console.log(`${bad} AdSense check(s) failed`); process.exit(1); }
 console.log('ALL OK');
