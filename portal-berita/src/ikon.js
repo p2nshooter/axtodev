@@ -1,6 +1,9 @@
-/** Ikon garis 24×24 milik situs, dipakai lewat <use href="#nama">. */
-const G = (id, d) => `<symbol id="${id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d.split('|').map((x) => x.startsWith('<') ? x : `<path d="${x}"/>`).join('')}</symbol>`;
-const P = (id, d) => `<symbol id="${id}" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></symbol>`;
+/**
+ * Ikon garis 24×24 milik situs, dipakai lewat <use href="#i-nama">. Awalan „i-“ wajib: tanpa itu id ikon „menu“ sama dengan id panel
+ * menu, dan tombol baris tiga membuka ikonnya, bukan panelnya (28 Des 2026).
+ */
+const G = (id, d) => `<symbol id="i-${id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d.split('|').map((x) => x.startsWith('<') ? x : `<path d="${x}"/>`).join('')}</symbol>`;
+const P = (id, d) => `<symbol id="i-${id}" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></symbol>`;
 export const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${[
   G('menu', 'M3 6h18M3 12h18M3 18h18'), G('cari', 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z|M20.5 20.5 16 16'), G('tutup', 'M5 5l14 14M19 5 5 19'),
   G('malam', 'M20 14.5A8.5 8.5 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z'), G('jam', '<circle cx="12" cy="12" r="9"/>|M12 7v5l3.500 2'), G('bagikan', '<circle cx="18" cy="5" r="2.600"/>|<circle cx="6" cy="12" r="2.600"/>|<circle cx="18" cy="19" r="2.600"/>|M8.300 10.700l7.400-4.400M8.300 13.300l7.400 4.400'),

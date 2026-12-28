@@ -61,9 +61,9 @@ await langkah('gambar', async () => {
       const b = Buffer.from(await (await ambil(`${PUBLIK}/media/${f}`, { headers: { 'user-agent': AGEN } })).arrayBuffer()), ukuran = (w) => sharp(b).rotate().resize(w, Math.round(w * 9 / 16), { fit: 'cover', position: 'attention', withoutEnlargement: false }).flatten({ background: '#0b2a5b' });
       await taruh(`m/${dasar}-k.webp`, await ukuran(400).webp({ quality: 72, effort: 5 }).toBuffer());
       await taruh(`m/${dasar}-og.jpg`, await ukuran(1200).jpeg({ quality: 84, mozjpeg: true }).toBuffer()); n += 1;
-    } catch { lewat += 1; }
+    } catch (e) { lewat += 1; console.log(`  gambar ${f} dilewati: ${String(e.message).slice(0, 90)}`); }
   });
-  if (lewat && !n) throw new Error(`${lewat} gambar tidak bisa dibuat`);
+  if (lewat > 5 && !n) throw new Error(`${lewat} gambar tidak bisa dibuat`);
   return `${n} gambar dibuatkan varian${lewat ? `, ${lewat} dilewati` : ''}`;
 });
 

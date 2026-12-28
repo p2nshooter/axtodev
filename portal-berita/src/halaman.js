@@ -137,8 +137,9 @@ export async function semuaTopik(env, asal) {
   return halaman(env, asal, { jalur: '/topik', judul: 'Topik berita', desc: `Orang, tempat, dan lembaga yang paling banyak diberitakan ${env.cfg.name}.`, terkini: semua, isi: `<header class="kh"><h1>Topik berita</h1><p>Orang, tempat, dan lembaga yang paling banyak diberitakan.</p></header><div class="keping besar">${l.map(([t, n]) => `<a href="/topik/${slugify(t)}">${esc(t)}<small>${n}</small></a>`).join('')}</div>` });
 }
 export async function indeks(env, asal, hari) {
-  const kini0 = tgl(0, 'iso'), h = hari || kini0; if (!/^\d{4}-\d\d-\d\d$/.test(h) || Number.isNaN(Date.parse(h)) || h > kini0 || h < '2026-12-01') return null;
-  const semua = await berita(env), l = await daftar(env, `bulan/${h.slice(0, 7)}`, (a) => tgl(a.d, 'iso') === h), geser = (n) => new Date(Date.parse(h) + n * 864e5).toISOString().slice(0, 10), nama = tgl(`${h}T05:00:00Z`, 'penuh');
+  // tanpa tanggal: hari ini, atau hari terakhir yang ada beritanya (lewat tengah malam halaman ini tidak pernah kosong)
+  const semua = await berita(env), kini0 = tgl(0, 'iso'), h = hari || (semua[0] ? tgl(semua[0].d, 'iso') : kini0); if (!/^\d{4}-\d\d-\d\d$/.test(h) || Number.isNaN(Date.parse(h)) || h > kini0 || h < '2026-12-01') return null;
+  const l = await daftar(env, `bulan/${h.slice(0, 7)}`, (a) => tgl(a.d, 'iso') === h), geser = (n) => new Date(Date.parse(h) + n * 864e5).toISOString().slice(0, 10), nama = tgl(`${h}T05:00:00Z`, 'penuh');
   return halaman(env, asal, { jalur: hari ? `/indeks/${h}` : '/indeks', judul: hari ? `Indeks berita ${tgl(`${h}T05:00:00Z`)}` : 'Indeks berita', desc: `Semua berita ${env.cfg.name} pada ${nama}, tersusun menurut jam tayang.`, noindex: !l.length, terkini: semua, isi: `<header class="kh"><h1>Indeks berita</h1><p>${nama}: ${l.length} berita</p><nav class="hari" aria-label="Pilih hari"><a href="/indeks/${geser(-1)}">${ikon('kiri')}Hari sebelumnya</a>${h < kini0 ? `<a href="${geser(1) === kini0 ? '/indeks' : `/indeks/${geser(1)}`}">Hari berikutnya${ikon('kanan')}</a>` : ''}</nav></header>${l.length ? `<ol class="jadwal">${l.map((a) => `<li>${`<time datetime="${esc(a.d)}">${tgl(a.d, 'jam')}</time>`}<div>${label(a)}<h3><a href="${ke(a)}">${esc(a.t)}</a></h3></div></li>`).join('')}</ol>` : '<p class="kosong">Tidak ada berita pada hari ini.</p>'}` });
 }
 export async function terpopuler(env, asal) {
