@@ -144,6 +144,17 @@ test("admin: sign in, members cannot reach admin APIs", async () => {
   assert.ok(s.json.members >= 1);
 });
 
+test("owner: ADMIN_USERNAME + ADMIN_PASSWORD from the secrets sign in; nobody can register that address", async () => {
+  const OWNER = "e2e-owner@axto.io";
+  assert.equal((await new Client().post("/api/auth/register", { email: OWNER, name: "Owner", password: "abcdefgh1", acceptTerms: true })).status, 409);
+  assert.equal((await new Client().post("/api/auth/login", { email: OWNER, password: "wrong-pass1" })).status, 401);
+  const owner = new Client();
+  const r = await owner.post("/api/auth/login", { email: ` ${OWNER.toUpperCase()} `, password: ADMIN_PASSWORD });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.redirect, "/admin");
+  assert.equal((await owner.get("/api/admin/stats")).status, 200);
+});
+
 test("payments: configure manual gateway; options + checkout validation", async () => {
   const bad = await admin.put("/api/admin/gateways", { gateway: "manual", credentials: {}, is_active: true });
   assert.equal(bad.status, 400, "cannot activate without credentials");

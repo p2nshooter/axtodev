@@ -76,6 +76,8 @@ jobs:
         if: steps.cf.outputs.ok == 'true'
         env:
           PORTAL_ADMIN_PASSWORD: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           set -e
           have=$(npx wrangler secret list --format json 2>/dev/null || echo '[]')
@@ -83,10 +85,16 @@ jobs:
           for s in JWT_SECRET ENCRYPTION_KEY CRON_SECRET LICENSE_KEY_HMAC_SECRET DOWNLOAD_SIGNING_SECRET; do
             if has "$s"; then echo "$s: ok"; else openssl rand -base64 48 | tr -d '\n' | npx wrangler secret put "$s" > /dev/null && echo "$s: generated"; fi
           done
-          # First administrator (app/api/auth/login.ts): the platform inbox signs in once with this password.
-          if has ADMIN_PASSWORD; then echo "ADMIN_PASSWORD: ok"
+          # The administrator (lib/owner.ts) is whoever is written in the repository secrets ADMIN_USERNAME and ADMIN_PASSWORD.
+          # Installed on every deploy, so a changed secret is valid after the next one. The password alone may also come
+          # from PORTAL_ADMIN_PASSWORD (Media Bahari) while ADMIN_PASSWORD is empty.
+          if [ -n "$ADMIN_USERNAME" ]; then
+            printf '%s' "$ADMIN_USERNAME" | npx wrangler secret put ADMIN_USERNAME > /dev/null && echo "ADMIN_USERNAME: set ($(case "$ADMIN_USERNAME" in *@*.*) echo 'an e-mail address';; *) echo 'a plain name';; esac))"
+          else echo "::warning::repository secret ADMIN_USERNAME is empty"; fi
+          if [ -n "$ADMIN_PASSWORD" ]; then printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD > /dev/null && echo "ADMIN_PASSWORD: set ($([ ${#ADMIN_PASSWORD} -ge 8 ] && echo 'long enough' || echo 'SHORTER THAN 8 CHARACTERS: refused by the site'))"
+          elif has ADMIN_PASSWORD; then echo "ADMIN_PASSWORD: ok (kept, the repository secret is empty)"
           elif [ -n "$PORTAL_ADMIN_PASSWORD" ]; then printf '%s' "$PORTAL_ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD > /dev/null && echo "ADMIN_PASSWORD: set from PORTAL_ADMIN_PASSWORD"
-          else echo "::warning::ADMIN_PASSWORD not set — add the repository secret PORTAL_ADMIN_PASSWORD and re-run"; fi
+          else echo "::warning::ADMIN_PASSWORD not set — add the repository secret ADMIN_PASSWORD and re-run"; fi
       - name: Attach custom domain + DNS (best effort)
         if: steps.cf.outputs.ok == 'true'
         continue-on-error: true
@@ -106,6 +114,9 @@ jobs:
           done
       - name: Live check
         if: steps.cf.outputs.ok == 'true'
+        env:
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           sleep 20
           fail=0
@@ -119,4 +130,19 @@ jobs:
             case "$code" in 200|307|308) ;; *) fail=1 ;; esac
           done
           curl -s https://axto.dev/api/health | head -c 1200; echo
+          # The administrator signs in for real: status and target only, never the cookie or the values.
+          if [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ]; then
+            node -e 'process.stdout.write(JSON.stringify({email:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD}))' > /tmp/in.json
+            ok=no
+            for try in 1 2 3 4; do
+              code=$(curl -s -o /tmp/out.json -c /tmp/jar -w '%{http_code}' -A 'Mozilla/5.0 (deploy check)' -H 'content-type: application/json' -H 'origin: https://axto.dev' --data @/tmp/in.json https://axto.dev/api/auth/login)
+              to=$(node -e 'try{process.stdout.write(String(JSON.parse(require("fs").readFileSync("/tmp/out.json","utf8")).redirect||""))}catch(e){}')
+              [ "$code" = 200 ] && [ "$to" = /admin ] && ok=yes && break
+              sleep 15
+            done
+            echo "administrator sign-in: HTTP $code → ${to:-none}"
+            [ "$ok" = yes ] && echo "admin statistics with that session: HTTP $(curl -s -o /dev/null -b /tmp/jar -w '%{http_code}' -A 'Mozilla/5.0 (deploy check)' https://axto.dev/api/admin/stats)"
+            rm -f /tmp/in.json /tmp/out.json /tmp/jar
+            [ "$ok" = yes ] || { echo "::error::the administrator from ADMIN_USERNAME / ADMIN_PASSWORD cannot sign in"; fail=1; }
+          fi
           exit $fail

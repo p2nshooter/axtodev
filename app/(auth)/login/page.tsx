@@ -23,7 +23,7 @@ function LoginForm() {
     setBusy(true); setError("");
     const r = await api<{ redirect: string }>("/api/auth/login", { body: { email, password, redirect: redirect || (admin ? "/admin" : "") } });
     if (r.ok) { window.location.href = r.data.redirect || "/app"; return; }
-    setError(r.error); setBusy(false);
+    setError(r.status === 401 ? t("auth.wrong") : r.error); setBusy(false);
   }
 
   return (
@@ -33,8 +33,8 @@ function LoginForm() {
       <p className="mt-1 text-sm text-slate-600">{admin ? t("auth.adminSub") : t("auth.signinSub")}</p>
       {q.get("reset") ? <div className="mt-4"><Alert tone="success">{t("auth.linkSent")}</Alert></div> : null}
       <form onSubmit={submit} className="mt-6 space-y-4">
-        <Field label={t("auth.email")} htmlFor="email">
-          <input id="email" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+        <Field label={admin ? t("auth.adminUser") : t("auth.email")} htmlFor="email">
+          <input id="email" className="input" type={admin ? "text" : "email"} autoComplete={admin ? "username" : "email"} autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </Field>
         <Field label={<span className="flex items-center justify-between">{t("auth.password")}<Link href="/forgot-password" className="text-xs font-semibold">{t("auth.forgot")}</Link></span>} htmlFor="password">
           <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" />
