@@ -5,7 +5,7 @@
  *
  *   domain   mediabahari.id → Pages `media-bahari`; www dialihkan ke alamat utama
  *   cache    halaman publik disimpan di CDN Cloudflare menurut header situsnya. Halaman yang tersimpan tidak menyentuh jatah
- *            100.000 permintaan Functions sehari, jadi ribuan pembaca tetap gratis. /admin dan /api tidak pernah disimpan.
+ *            100.000 permintaan Functions sehari, jadi ribuan pembaca tetap gratis. Ruang redaksi (no-store) dan /api tidak pernah disimpan.
  *   cadangan bila jatah hariannya tetap habis, Pages menyajikan salinan statis dari unggahan terakhir (fail open)
  *
  * Repository publik: yang dicetak hanya status. Hasil akhirnya ditulis ke GITHUB_OUTPUT sebagai aktif=ya|belum.
@@ -65,7 +65,7 @@ async function aturan(fase, milik) {
 const utama = `(http.host eq "${DOMAIN}")`;
 await aturan('http_request_cache_settings', [
   { description: 'halaman publik disimpan di CDN', expression: utama, action: 'set_cache_settings', action_parameters: { cache: true, edge_ttl: { mode: 'respect_origin' }, browser_ttl: { mode: 'respect_origin' }, serve_stale: { disable_stale_while_updating: false } } },
-  { description: 'redaksi dan API tidak disimpan', expression: `${utama} and (starts_with(http.request.uri.path, "/admin") or starts_with(http.request.uri.path, "/api/") or http.request.method ne "GET")`, action: 'set_cache_settings', action_parameters: { cache: false } },
+  { description: 'API tidak disimpan', expression: `${utama} and (starts_with(http.request.uri.path, "/api/") or http.request.method ne "GET")`, action: 'set_cache_settings', action_parameters: { cache: false } },
 ]);
 await aturan('http_request_dynamic_redirect', [
   { description: 'www ke alamat utama', expression: `(http.host eq "www.${DOMAIN}")`, action: 'redirect', action_parameters: { from_value: { status_code: 301, target_url: { expression: `concat("https://${DOMAIN}", http.request.uri.path)` }, preserve_query_string: true } } },
