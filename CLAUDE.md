@@ -21,7 +21,8 @@ that axto.dev was the AXTO Coin site (the coin's transactions stay in the privat
 - The Worker must stay under the free plan's 3 MB (gzip): portal pages (`app/app`, `app/admin`) render in the browser only
   (`page.tsx` loads `_page.tsx` with `ssr: false`) and the bundle is minified. The deploy fails above 3000 KiB.
 - Removed as no longer relevant (28 Dec 2026): the site sale / acquisition offer, the investor round, LinkedIn auto-post
-  (autopost and promotion belong to the `aisign` repository), AdSense (cleared for axto.dev until the owner gives a new code;
+  (owner, 28 Dec 2026: every autopost is centralised in `p2nshooter/aisign`, one business at a time; never add social
+  posting here), AdSense (cleared for axto.dev until the owner gives a new code;
   `scripts/check-adsense.mjs`), the World Cup banner.
 - Company secrets (from guardian-ai): automation, architecture, suppliers, costs and margins never appear on public pages,
   in e-mails to customers or in AI chat answers. No credentials, keys or private infrastructure details in this repository,
