@@ -259,7 +259,7 @@ test("pwa: manifest, service worker, offline page", async () => {
   const m = await new Client().get("/manifest.webmanifest");
   assert.equal(m.status, 200);
   assert.equal(m.json.display, "standalone");
-  assert.equal(m.json.start_url, "/app?source=pwa");
+  assert.equal(m.json.start_url, "/?source=pwa");
   assert.ok(m.json.icons.some((i: any) => i.purpose === "maskable"));
   for (const icon of m.json.icons) assert.equal((await new Client().get(icon.src)).status, 200, icon.src);
   const sw = await new Client().get("/sw.js");

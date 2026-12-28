@@ -1,6 +1,6 @@
 /* Web app manifest — makes axto.io installable on phones and desktops
  * ("Add to Home screen" / "Install app"): opens full-screen without the
- * browser bar, straight into the member portal. */
+ * browser bar, on the home page. */
 import type { MetadataRoute } from "next";
 import { SITE } from "@/lib/site";
 
@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: SITE.description,
     lang: "en",
     dir: "ltr",
-    start_url: "/app?source=pwa",
+    start_url: "/?source=pwa",
     scope: "/",
     display: "standalone",
     display_override: ["window-controls-overlay", "standalone", "minimal-ui"],
