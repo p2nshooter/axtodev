@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pencari berita bahari: RSS -> hanya topik kelautan/maritim -> buang yang sudah tayang (judul mirip / tautan sama) -> ambil isi sumber.
+Naskah yang sudah ditulis pusat (ulyah.com, pusat/) diambil lebih dulu; berita yang sama tidak ditulis dua kali.
 Tanpa Workers AI dan tanpa Kaggle: pemilihan topik memakai skor sederhana; model di Colab memeriksa ulang relevansinya."""
 import datetime as dt, email.utils, html, json, os, re, urllib.request
 from xml.etree import ElementTree as ET
@@ -49,6 +50,25 @@ def isi(it):
     return " ".join(t[:800]) if len(t) > 60 else it["desk"]
 
 sudah = json.load(open("sudah.json")) if os.path.exists("sudah.json") else []
+
+def dari_pusat():
+    """Naskah jadi dari pusat yang belum tayang (paling banyak 12 per giliran)."""
+    dasar = os.environ.get("PUSAT_NASKAH", "https://raw.githubusercontent.com/p2nshooter/ulyah.com/main/pusat/naskah/bahari")
+    if not dasar: return []  # pusat sendiri yang sedang mencari bahan
+    url, judul, hasil = {x.get("u") for x in sudah}, [kata(x.get("t", "")) for x in sudah], []
+    try:
+        for i in json.loads(get(f"{dasar}/antrean.json")).get("naskah", []):
+            if len(hasil) == 12 or not re.fullmatch(r"[\w-]+", i): continue
+            a = json.loads(get(f"{dasar}/{i}.json"))
+            k = kata(a["t"])
+            if a["refs"][0]["u"] in url or any(mirip(k, j) for j in judul): continue
+            hasil.append(a); url.add(a["refs"][0]["u"]); judul.append(k)
+    except Exception as e: print("pusat:", type(e).__name__, getattr(e, "code", ""))
+    return hasil
+
+siap = dari_pusat()
+sudah += [{"t": a["t"], "e": a["e"], "u": r["u"]} for a in siap for r in a["refs"]]
+print("naskah siap dari pusat:", len(siap))
 lama_u, lama_k = {x.get("u") for x in sudah}, [kata(x.get("t", "")) for x in sudah]
 klaster, semua = [], []
 for it in item():
@@ -98,6 +118,6 @@ for c, kat in pilih:
     briefs.append({"kategori": kat if kat in CATS else "Nasional", "refs": refs, "nama": n1})
     if len(briefs) == N + 3: break
 for b in briefs: b.pop("nama", None)
-json.dump(briefs, open("briefs.json", "w"), ensure_ascii=False)
+json.dump([{"siap": a} for a in siap] + briefs, open("briefs.json", "w"), ensure_ascii=False)
 print(len(briefs), "topik:", [(b["kategori"], b["refs"][0]["judul"][:60], sum(len(r["teks"].split()) for r in b["refs"])) for b in briefs])
-if not briefs: raise SystemExit("tidak ada topik")
+if not briefs and not siap: raise SystemExit("tidak ada topik")

@@ -5,15 +5,19 @@ dari variabel lingkungan HF_TOKEN yang dipasang lewat `colab exec --env`, hanya 
 1. Ollama + model terbuka memeriksa apakah tiap topik memang berita bahari, lalu menulis berita bahasa Indonesia
    (min. 1500 kata) dari SUMBER saja dan menerjemahkannya ke bahasa Inggris.
 2. SDXL-Lightning melukis 2 ilustrasi gaya anime per berita.
+Berita yang sudah ditulis pusat (ulyah.com, pusat/: satu CPU menulis lebih dulu) datang sebagai {"siap": …}: GPU tinggal melukis.
+NASKAH_SAJA=1 = giliran menulis di CPU pusat, tanpa GPU dan tanpa gambar.
 Keluaran di /content/hasil: berita.json, *.webp, log.txt, dan SELESAI bila tuntas."""
 import base64, datetime as dt, json, os, re, subprocess, time, urllib.request
 
 T0 = time.time()
-OUT = "/content/hasil"
+OUT = os.environ.get("OUT_DIR") or "/content/hasil"
+NASKAH, OTAK = os.environ.get("NASKAH_SAJA") == "1", os.environ.get("OTAK") == "1"
 os.makedirs(OUT, exist_ok=True)
 MENIT, N = int("__MENIT__"), int("__N__")
 BRIEFS = json.loads(base64.b64decode("__BRIEFS__"))
-MODELS = ["gemma3:12b", "qwen2.5:14b"]  # muat penuh di T4 16 GB; yang pertama berhasil diunduh dipakai
+PERLU = any(not b.get("siap") for b in BRIEFS)  # masih ada berita yang harus ditulis
+MODELS = ["gemma4:12b", "gemma3:12b", "qwen2.5:14b"]  # muat penuh di T4 16 GB; yang pertama berhasil diunduh dipakai
 API = "http://127.0.0.1:11434"
 
 
@@ -25,36 +29,37 @@ def sh(c):
     subprocess.run(c, shell=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-sh("command -v zstd || (apt-get update -qq && apt-get install -y -qq zstd)")
-sh("command -v ollama || (curl -fsSL https://ollama.com/install.sh | sh)")
-os.environ.update(OLLAMA_MODELS="/content/ollama", OLLAMA_KEEP_ALIVE="30m", OLLAMA_CONTEXT_LENGTH="12288")
-srv = subprocess.Popen(["ollama", "serve"], stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT)
-for _ in range(90):
-    try:
-        urllib.request.urlopen(API + "/api/tags", timeout=5)
-        break
-    except Exception:
-        time.sleep(2)
-MODEL = None
-for m in MODELS:
-    try:
-        sh(f"ollama pull {m}")
-        MODEL = m
-        break
-    except Exception:
-        log("model tidak bisa diunduh:", m)
-if not MODEL:
-    raise SystemExit("tidak ada model")
-log("model siap:", MODEL)
+srv, MODEL = None, "otak" if OTAK else None  # otak = penulis pusat (pusat/otak.py) sudah menjawab di alamat yang sama
+if PERLU and not OTAK:
+    sh("command -v zstd || (apt-get update -qq && apt-get install -y -qq zstd)")
+    sh("command -v ollama || (curl -fsSL https://ollama.com/install.sh | sh)")
+    os.environ.update(OLLAMA_MODELS="/content/ollama", OLLAMA_KEEP_ALIVE="30m", OLLAMA_CONTEXT_LENGTH="12288")
+    srv = subprocess.Popen(["ollama", "serve"], stdout=open("/tmp/ollama.log", "w"), stderr=subprocess.STDOUT)
+    for _ in range(90):
+        try:
+            urllib.request.urlopen(API + "/api/tags", timeout=5)
+            break
+        except Exception:
+            time.sleep(2)
+    for m in MODELS:
+        try:
+            sh(f"ollama pull {m}")
+            MODEL = m
+            break
+        except Exception:
+            log("model tidak bisa diunduh:", m)
+    if not MODEL:
+        raise SystemExit("tidak ada model")
+    log("model siap:", MODEL)
 
 
 def chat(sistem, isi, n=900, fmt=None):
-    body = {"model": MODEL, "stream": False, "options": {"num_predict": n, "temperature": 0.5},
+    body = {"model": MODEL, "stream": False, "think": False, "options": {"num_predict": n, "temperature": 0.5},
             "messages": [{"role": "system", "content": sistem}, {"role": "user", "content": isi}]}
     if fmt:
         body["format"] = fmt
     req = urllib.request.Request(API + "/api/chat", json.dumps(body).encode(), {"content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=1200) as r:
+    with urllib.request.urlopen(req, timeout=3600 if NASKAH else 1200) as r:
         return re.sub(r"(?s)<think>.*?</think>", "", json.load(r)["message"]["content"]).strip()
 
 
@@ -154,7 +159,11 @@ def tulis(b):
             "gambar": [str(g) for g in m.get("gambar", [])][:2]}
 
 
-berita, lama = [], 0
+berita, lama = [b["siap"] for b in BRIEFS if b.get("siap")], 0
+BRIEFS = [b for b in BRIEFS if not b.get("siap")]
+N += len(berita)
+if berita:
+    log("naskah siap dari pusat:", len(berita))
 
 
 def simpan():
@@ -177,10 +186,13 @@ for i, b in enumerate(BRIEFS):
         log("gagal:", type(e).__name__, str(e)[:200])
     lama = time.time() - mulai
 log("berita tertulis:", len(berita))
+if NASKAH:
+    raise SystemExit(0)
 
 try:
-    srv.terminate()
-    srv.wait(90)
+    if srv:
+        srv.terminate()
+        srv.wait(90)
     subprocess.run("pip install -q diffusers accelerate safetensors", shell=True, check=True)
     import torch
     from diffusers import StableDiffusionXLPipeline, UNet2DConditionModel, EulerDiscreteScheduler

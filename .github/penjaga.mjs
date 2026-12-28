@@ -17,6 +17,13 @@ const gh = async (m, jalur, isi) => {
 const umur = (t) => (Date.now() - Date.parse(t)) / 36e5;
 const perlu = [], baris = [];
 
+// Perintah harian pusat komando (ulyah.com, pusat/perintah.json): target dan batas jam mesin repo ini. Hanya mesin yang terdaftar
+// di MESIN yang diikuti; bila pusat tidak terbaca atau perintahnya lebih tua dari 3 hari, batas bawaan yang dipakai.
+const pusat = await fetch('https://raw.githubusercontent.com/p2nshooter/ulyah.com/main/pusat/perintah.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const tugas = new Map((pusat && umur(pusat.dibuat) < 72 ? pusat.mesin?.[REPO.split('/')[1]] || [] : []).map((x) => [x.alur, x]));
+for (const m of MESIN) { const t = tugas.get(m.berkas); if (t) { m.jam = Math.min(168, Math.max(4, Number(t.jam) || m.jam)); if (t.target > 0) m.target = `${Number(t.target)} ${String(t.satuan).replace(/[^\w ]/g, '')} per hari`; } }
+console.log(tugas.size ? `perintah pusat ${pusat.hari}: ${tugas.size} mesin repo ini` : 'perintah pusat belum ada, memakai batas bawaan');
+
 for (const m of MESIN) {
   const w = await gh('GET', `actions/workflows/${m.berkas}`);
   if (!w) { console.log(`${m.berkas}: tidak ada di cabang utama`); continue; }
@@ -34,7 +41,7 @@ for (const m of MESIN) {
     ket += ' → dijalankan lagi';
   }
   if (tua > Math.max(48, m.jam * 4)) perlu.push(`Mesin \`${m.berkas}\` belum berhasil sejak ${beres ? beres.updated_at.slice(0, 16).replace('T', ' ') + ' UTC' : 'dipasang'} walaupun sudah dijalankan ulang otomatis. Log: https://github.com/${REPO}/actions/workflows/${m.berkas}`);
-  console.log(`${m.berkas}: ${ket} · berhasil terakhir ${beres ? `${tua.toFixed(1)} jam lalu` : 'belum ada'} (batas ${m.jam} jam)`);
+  console.log(`${m.berkas}: ${ket} · berhasil terakhir ${beres ? `${tua.toFixed(1)} jam lalu` : 'belum ada'} (batas ${m.jam} jam)${m.target ? ` · target ${m.target}` : ''}`);
 }
 
 for (const p of ['YOUTUBE', 'COLAB']) {
