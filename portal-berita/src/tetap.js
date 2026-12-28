@@ -91,9 +91,9 @@ Indonesia adalah negara kepulauan. Pelabuhan, pelayaran, nelayan, dan cuaca laut
 
 Setiap berita disusun dari sumber yang dapat diperiksa, dan sumbernya dicantumkan di akhir berita. Tanggal dan jam tayang selalu tertulis dalam Waktu Indonesia Barat. Bila ada kekeliruan, kami memperbaikinya secara terbuka sesuai [kebijakan koreksi](/koreksi).
 
-## Dwibahasa
+## Enam bahasa
 
-Berita tersedia dalam bahasa Indonesia dan bahasa Inggris, supaya kabar dari Indonesia juga dapat dibaca pembaca dunia.
+Berita terbit dalam bahasa Indonesia, Inggris, Mandarin, Spanyol, Arab, dan Hindi, supaya kabar dari Indonesia dan dunia dapat diikuti pembaca di mana saja.
 
 ## Hubungi kami
 
@@ -192,7 +192,8 @@ Ketentuan ini dapat diperbarui. Versi terbaru selalu ada di halaman ini.`],
 
 - Kami sendiri tidak memasang kuki pelacak.
 - Jumlah pembaca dihitung per berita, tanpa mencatat siapa yang membaca.
-- Berita tersimpan, ukuran huruf, dan mode malam hanya disimpan di perangkat Anda.
+- Bahasa, berita tersimpan, riwayat baca, kanal dan topik yang diikuti, ukuran huruf, mode malam, dan kota jadwal salat hanya disimpan di perangkat Anda.
+- Bila Anda mengetuk Kota terdekat, lokasi hanya dipakai di perangkat Anda dan tidak pernah dikirim kepada kami.
 - Penyedia jaringan kami, Cloudflare, memproses alamat IP untuk mengantarkan halaman dan menangkal serangan.
 
 ## Iklan dan kuki pihak ketiga

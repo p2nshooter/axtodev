@@ -4,23 +4,35 @@ export const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(
 export const cut = (v, n) => String(v ?? '').trim().slice(0, n);
 export const ikon = (id, kelas = '') => `<svg class="i ${kelas}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-const ID = { h: 'Minggu Senin Selasa Rabu Kamis Jumat Sabtu'.split(' '), b: 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' '), p: 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ') };
-const EN = { h: 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '), b: 'January February March April May June July August September October November December'.split(' '), p: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ') };
+/** Nama hari, bulan, dan bulan pendek setiap bahasa. */
+const W = {
+  id: ['Minggu Senin Selasa Rabu Kamis Jumat Sabtu', 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember', 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'],
+  en: ['Sunday Monday Tuesday Wednesday Thursday Friday Saturday', 'January February March April May June July August September October November December', 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'],
+  es: ['domingo lunes martes miércoles jueves viernes sábado', 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre', 'ene feb mar abr may jun jul ago sep oct nov dic'],
+  ar: ['الأحد الاثنين الثلاثاء الأربعاء الخميس الجمعة السبت', 'يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر', 'يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر'],
+  hi: ['रविवार सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार', 'जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर', 'जन॰ फ़र॰ मार्च अप्रैल मई जून जुल॰ अग॰ सित॰ अक्टू॰ नव॰ दिस॰'],
+};
+for (const k of Object.keys(W)) W[k] = W[k].map((x) => x.split(' '));
+/** Alamat halaman yang sama dalam bahasa lain: bs = '' (Indonesia, tanpa awalan), en, es, ar, zh, atau hi. */
+export const al = (bs, j) => (bs ? (j === '/' ? `/${bs}` : `/${bs}${j}`) : j);
+
 export const wib = (d) => new Date((d ? Date.parse(d) : Date.now()) + 252e5);
 const dua = (n) => String(n).padStart(2, '0');
 /** gaya: penuh (hari + tanggal), panjang, pendek, jam, lengkap (tanggal + jam WIB), iso (YYYY-MM-DD). */
 export function tgl(d, gaya = 'panjang', lang = 'id') {
-  const w = wib(d), L = lang === 'en' ? EN : ID, t = `${w.getUTCDate()} ${L.b[w.getUTCMonth()]} ${w.getUTCFullYear()}`, jam = `${dua(w.getUTCHours())}${lang === 'en' ? ':' : '.'}${dua(w.getUTCMinutes())}`;
-  if (gaya === 'penuh') return `${L.h[w.getUTCDay()]}, ${t}`;
-  if (gaya === 'pendek') return `${w.getUTCDate()} ${L.p[w.getUTCMonth()]} ${w.getUTCFullYear()}`;
-  if (gaya === 'jam') return jam;
-  if (gaya === 'lengkap') return `${t}, ${jam} WIB`;
+  const w = wib(d), h = w.getUTCDate(), b = w.getUTCMonth(), th = w.getUTCFullYear(), zh = lang === 'zh', L = W[lang] || W.en, jam = `${dua(w.getUTCHours())}${lang === 'id' ? '.' : ':'}${dua(w.getUTCMinutes())}`;
   if (gaya === 'iso') return w.toISOString().slice(0, 10);
-  return t;
+  if (gaya === 'jam') return jam;
+  if (gaya === 'pendek') return zh ? `${th}年${b + 1}月${h}日` : `${h} ${L[2][b]} ${th}`;
+  const t = zh ? `${th}年${b + 1}月${h}日` : lang === 'es' ? `${h} de ${L[1][b]} de ${th}` : `${h} ${L[1][b]} ${th}`, koma = zh ? ' ' : lang === 'ar' ? '، ' : ', ';
+  if (gaya === 'penuh') return zh ? `${t} 星期${'日一二三四五六'[w.getUTCDay()]}` : `${L[0][w.getUTCDay()]}${koma}${t}`;
+  return gaya === 'lengkap' ? `${t}${koma}${jam} WIB` : t;
 }
 /** <time>; situs.js mengubahnya menjadi „12 menit lalu“ bila beritanya kurang dari sehari. */
 export const waktu = (d, gaya = 'pendek', lang = 'id') => `<time datetime="${esc(new Date(d).toISOString())}" data-r>${tgl(d, gaya, lang)}</time>`;
-export const menitBaca = (s) => Math.max(1, Math.round(String(s || '').split(/\s+/).length / 200));
+/** Aksara Han tidak memakai spasi: dua aksara dihitung satu kata. */
+export const jumlahKata = (s, bs) => bs === 'zh' ? Math.round((String(s || '').match(/\p{Script=Han}/gu) || []).length / 2) : String(s || '').split(/\s+/).length;
+export const menitBaca = (s, bs) => Math.max(1, Math.round(jumlahKata(s, bs) / 200));
 /** Varian gambar buatan mesin/rawat: -k.webp (400 px, daftar) dan -og.jpg (JPEG, media sosial). Yang belum ada dijawab aslinya. */
 export const varian = (i, v) => /^\/media\/[\w-]+\.\w+$/.test(i || '') ? i.replace(/\.\w+$/, v) : i;
 export const json = (x, status = 200, h = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...h } });
@@ -44,3 +56,8 @@ export function topik(a, isi = '') {
 }
 /** Topik yang tersimpan di berita; berita lama yang belum punya dihitung dari ringkasannya. */
 export const topikDari = (a) => Array.isArray(a.tg) ? a.tg : topik(a);
+/**
+ * Topik satu berita dalam bahasa halaman: [[alamat, nama], …]. Terjemahannya datang dari mesin (tn, urutannya sama dengan tg). Tanpa
+ * terjemahan, nama Indonesianya hanya tampil bila memang tertulis begitu di berita bahasa itu, supaya bahasa tidak pernah bercampur.
+ */
+export const topikBahasa = (a, bs) => { const l = topikDari(a); return bs ? l.map((t, i) => [slugify(t), a.tn?.[i] || (`${a.t} ${a.e}`.includes(t) ? t : '')]).filter(([, n]) => n) : l.map((t) => [slugify(t), t]); };

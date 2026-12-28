@@ -4,7 +4,9 @@
  *   a/<slug>.json          berita lengkap; metadata m = ringkasannya
  *   idx/depan.json         { at, a: 240 berita terbaru segala status, u: perubahan berita yang lebih lama, x: yang dihapus }
  *                          diperbarui saat berita ditulis (compare-and-swap), dibersihkan rawat.mjs
- *   idx/kanal|topik|bulan  daftar lengkap, disusun ulang rawat.mjs tiap beberapa jam; idx/topik.json, idx/arsip.json ringkasannya
+ *   b/<bahasa>/<slug>.json terjemahan es, ar, zh, hi (Inggris ada di dalam a/); metadata m = judul dan ringkasannya
+ *   idx/bhs/<bahasa>.json  { a: { slug: [judul, ringkasan] } } untuk berita terdepan
+ *   idx/<bahasa>/kanal|hari|topik/…, idx/<bahasa>/cari.json   daftar lengkap, disusun ulang rawat.mjs; idx/topik.json, idx/arsip.json ringkasannya
  *   populer.json           terpopuler hari ini dan sepekan + laju cuplikan hitungan pembaca
  *   info/laut.json         cuaca pelabuhan, peringatan dini (BMKG)
  *   video/daftar.json      video YouTube, ditulis mesin-video/
@@ -12,8 +14,9 @@
  *
  * Satu halaman publik hanya membaca satu sampai tiga objek; tidak ada list() saat dibuka pembaca.
  */
-import { slugify, topikDari } from './alat.js';
+import { slugify, topikDari, topikBahasa } from './alat.js';
 import { aturKanal } from './kanal.js';
+import { KODE } from './bahasa.js';
 
 export const CATS = ['Nasional', 'Bahari', 'Daerah', 'Layanan Publik', 'Suara Warga', 'Politik', 'Ekonomi', 'Internasional', 'Olahraga', 'Teknologi', 'Gaya Hidup'];
 export const key = (s) => `a/${slugify(s)}.json`;
@@ -38,7 +41,8 @@ export const lupakan = (k) => ingatan.delete(k);
 /** Isian awal. Semua kolom ini bisa diganti dari portal; yang tersimpan di cfg.json selalu menang. */
 export const AWAL = (env) => ({
   name: env.SITE_NAME, tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', brand: 'Semangat Bahari', motto: 'Berani berlayar, jujur mengabarkan', tick: 'Terkini', find: 'Cari berita',
-  kaki: 'Portal berita umum Indonesia dengan perhatian khusus pada laut dan masyarakat pesisir.', kaki_en: 'Indonesian news portal with a special eye on the sea and coastal communities.',
+  tagline_en: 'Timely, Trusted, and Inspiring News', brand_en: 'Spirit of the Sea', motto_en: 'Sail bravely, report honestly', tick_en: 'Latest', find_en: 'Search the news',
+  kaki: 'Portal berita umum Indonesia dengan perhatian khusus pada laut dan masyarakat pesisir.', kaki_en: 'News from Indonesia and the world, with a special eye on the sea and coastal communities.',
   cats: CATS, c1: '#0b2a5b', c2: '#1f8fd1', target: 2, adsense: env.ADSENSE || '', adstxt: '',
   fb: 'https://www.facebook.com/media.bahari', yt: 'https://www.youtube.com/@mediabahari', ig: '', tt: '', ex: '', th: '',
 });
@@ -51,8 +55,8 @@ export async function pengaturan(env, segar) {
 }
 /** Akun media sosial yang diisi di portal: [ikon, nama, alamat]. */
 export const sosial = (c) => [['fb', 'Facebook', c.fb], ['yt', 'YouTube', c.yt], ['ig', 'Instagram', c.ig], ['tt', 'TikTok', c.tt], ['ex', 'X', c.ex], ['th', 'Threads', c.th]].filter((x) => /^https:\/\//.test(x[2] || ''));
-/** Halaman tambahan buatan redaksi: [[slug, nama menu], …]. */
-export const halTambahan = (c) => (Array.isArray(c.hal) ? c.hal : []);
+/** Halaman tambahan buatan redaksi: [[slug, nama menu, nama Inggris], …]; di bahasa lain hanya yang sudah punya nama dalam bahasa itu. */
+export const halTambahan = (c, bs) => { const l = Array.isArray(c.hal) ? c.hal : []; return !bs ? l : bs === 'en' ? l.filter((x) => x[2]).map((x) => [x[0], x[2]]) : []; };
 
 /* ── indeks ── */
 const DEPAN = 'idx/depan.json', MAKS = 240;
@@ -84,29 +88,66 @@ export async function catat(env, ubah) {
     await new Promise((s) => setTimeout(s, 30 * 2 ** i + Math.random() * 50));
   }
 }
-/** Berita tayang terbaru. */
-export const berita = async (env) => (await depan(env)).a.filter(tayang);
-/** Daftar lengkap satu kanal, topik, atau bulan: indeks depan (paling segar) disambung berkas susunan rawat.mjs. */
-export async function daftar(env, berkas, saring) {
-  const [d, lama] = await Promise.all([depan(env), baca(env, `idx/${berkas}.json`, 60)]), ada = new Set(d.a.map((x) => x.slug));
-  return [...d.a, ...(lama?.a || []).filter((x) => !ada.has(x.slug) && !d.x[x.slug]).map((x) => d.u[x.slug] || x)].filter((x) => tayang(x) && saring(x)).sort(terbaru);
+/* ── bahasa ── */
+export const LAIN = KODE.filter((k) => k !== 'en');
+/** Bahasa yang siap dibaca: sembilan dari sepuluh berita terdepan sudah ada di dalamnya. Yang belum siap tidak ditawarkan, supaya tidak ada pembaca yang menemukan halaman kosong. */
+export async function bahasaSiap(env) {
+  const l = (await depan(env, 30)).a.filter(tayang).slice(0, 60);
+  return ['', ...KODE.filter((k) => l.filter((a) => (k === 'en' ? a.t_en : a.bh?.includes(k))).length >= l.length * 0.9)];
+}
+const inggris = (a) => (a.t_en ? { ...a, t: a.t_en, e: a.e_en, tn: a.tn_en } : null);
+const PETA = (bs) => `idx/bhs/${bs}.json`;
+/** Berita tayang terbaru dalam satu bahasa; hanya yang sudah ada terjemahannya. */
+export async function berita(env, bs = '') {
+  const l = (await depan(env)).a.filter(tayang); if (!bs) return l;
+  if (bs === 'en') return l.map(inggris).filter(Boolean);
+  const p = (await baca(env, PETA(bs), 20))?.a || {};
+  return l.filter((a) => p[a.slug]).map((a) => ({ ...a, t: p[a.slug][0], e: p[a.slug][1], tn: p[a.slug][2] }));
+}
+/** Simpan satu terjemahan dan catat judulnya di peta bahasa itu. */
+export async function simpanBahasa(env, bs, slug, m, body) {
+  await env.DATA.put(`b/${bs}/${slug}.json`, JSON.stringify({ ...m, body }), { customMetadata: { m: JSON.stringify(m) } });
+  for (let i = 0; i < 6; i += 1) {
+    const o = await env.DATA.get(PETA(bs)), d = o ? await o.json() : { a: {} }; delete d.a[slug]; d.a[slug] = m.tn?.length ? [m.t, m.e, m.tn] : [m.t, m.e];
+    const k = Object.keys(d.a); for (const x of k.slice(0, Math.max(0, k.length - 340))) delete d.a[x];
+    if (await env.DATA.put(PETA(bs), JSON.stringify(d), { onlyIf: match(o?.etag) })) { lupakan(PETA(bs)); return true; }
+    await new Promise((s) => setTimeout(s, 40 * 2 ** i));
+  }
+  return false;
+}
+/** Daftar lengkap satu kanal, hari, topik, atau untuk pencarian: berita terdepan (paling segar) disambung berkas susunan rawat.mjs. */
+export async function daftar(env, berkas, saring, bs = '') {
+  const [d, segar, lama] = await Promise.all([depan(env), berita(env, bs), baca(env, `idx/${bs || 'id'}/${berkas}.json`, 60)]), ada = new Set(d.a.map((x) => x.slug));
+  // d.u: berita lama yang baru saja diubah; judul bahasanya tetap dari berkas sampai rawat berikutnya
+  const tua = (lama?.a || []).filter((x) => !ada.has(x.slug) && !d.x[x.slug]).map((x) => { const u = d.u[x.slug]; return !u ? x : !bs ? u : bs === 'en' ? inggris(u) : { ...u, t: x.t, e: x.e, tn: x.tn }; }).filter(Boolean);
+  return [...segar, ...tua].filter((x) => tayang(x) && saring(x)).sort(terbaru);
+}
+
+/** Semua berita satu hari segala status, untuk ruang redaksi. */
+export async function daftarSemua(env, hari) {
+  const [d, lama] = await Promise.all([depan(env, 0), baca(env, `idx/semua/${hari}.json`, 30)]), ini = (a) => new Date(Date.parse(a.d) + 252e5).toISOString().startsWith(hari), ada = new Set(d.a.map((x) => x.slug));
+  return [...d.a, ...(lama?.a || []).filter((x) => !ada.has(x.slug) && !d.x[x.slug]).map((x) => d.u[x.slug] || x)].filter(ini).sort(terbaru);
 }
 
 /* ── berita ── */
-export async function satu(env, slug) {
-  const s = slugify(slug), o = s && await env.DATA.get(key(s));
-  return o ? { ...await o.json(), slug: s, etag: o.etag } : null;
+/** Satu berita dalam satu bahasa. ada = bahasa yang tersedia ('' = Indonesia). Tanpa terjemahan: null. */
+export async function satu(env, slug, bs = '') {
+  const s = slugify(slug), o = s && await env.DATA.get(key(s)); if (!o) return null;
+  const a = { ...await o.json(), slug: s, etag: o.etag }; a.ada = ['', ...(a.body_en ? ['en'] : []), ...(a.bh || []).filter((k) => LAIN.includes(k))];
+  if (!bs) return a;
+  if (bs === 'en') return a.body_en ? { ...a, t: a.t_en, e: a.e_en, tn: a.tn_en, body: a.body_en } : null;
+  const b = a.ada.includes(bs) && await env.DATA.get(`b/${bs}/${s}.json`); return b ? { ...a, ...await b.json() } : null;
 }
 /** Satu-satunya jalan menulis berita: objeknya, metadatanya, dan indeksnya selalu ikut (tunda = indeksnya dicatat pemanggil sekaligus). */
 export async function simpan(env, slug, m, isi, syarat, tunda) {
-  const { slug: _, etag: __, ...meta } = m;
+  const { slug: _, etag: __, ada: ___, ...meta } = m;
   const ok = await env.DATA.put(key(slug), JSON.stringify({ ...meta, ...isi }), { customMetadata: { m: JSON.stringify(meta) }, onlyIf: syarat });
   if (ok && !tunda) await catat(env, [[slugify(slug), meta]]);
   return ok && meta;
 }
-export async function buang(env, slug) { await env.DATA.delete(key(slug)); await catat(env, [[slugify(slug), null]]); }
+export async function buang(env, slug) { const s = slugify(slug); await env.DATA.delete([key(s), ...LAIN.map((k) => `b/${k}/${s}.json`)]); await catat(env, [[s, null]]); }
 /** Pisahkan isi panjang dari ringkasan yang masuk metadata. */
-export const pisah = ({ body, body_en, refs, kom, slug, etag, ...m }) => [m, { body, body_en, refs, ...(kom?.length ? { kom } : {}) }];
+export const pisah = ({ body, body_en, refs, kom, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(kom?.length ? { kom } : {}) }];
 
 /** Berita yang paling dekat: topik yang sama didahulukan, lalu kanal yang sama. */
 export function terkait(a, semua, n) {
@@ -114,8 +155,8 @@ export function terkait(a, semua, n) {
   return semua.filter((x) => x.slug !== a.slug).map((x, i) => ({ x, n: topikDari(x).filter((y) => t.has(y)).length * 5 + (x.c === a.c ? 2 : 0) - i / 400 })).filter((y) => y.n > 0).sort((p, q) => q.n - p.n).slice(0, n).map((y) => y.x);
 }
 /** Topik yang sedang ramai: disebut paling banyak di berita tiga hari terakhir. */
-export function hangat(semua, n = 10) {
+export function hangat(semua, n = 10, bs = '') {
   const m = new Map(), batas = Date.now() - 2592e5;
-  for (const a of semua) if (Date.parse(a.d) > batas) for (const t of topikDari(a)) m.set(t, (m.get(t) || 0) + 1);
-  return [...m].filter(([, v]) => v > 1).sort((x, y) => y[1] - x[1]).slice(0, n).map(([t]) => t);
+  for (const a of semua) if (Date.parse(a.d) > batas) for (const [s, t] of topikBahasa(a, bs)) { const x = m.get(s) || [t, 0]; x[1] += 1; m.set(s, x); }
+  return [...m].filter(([, v]) => v[1] > 1).sort((x, y) => y[1][1] - x[1][1]).slice(0, n).map(([s, [t]]) => [s, t]);
 }

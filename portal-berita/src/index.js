@@ -2,8 +2,9 @@
  * Media Bahari, https://mediabahari.id: situs berita dan ruang redaksi di Cloudflare Pages, seluruhnya di paket gratis.
  * Halaman publik disimpan CDN (tata.js SIMPAN) sehingga ribuan pembaca tidak menyentuh jatah 100.000 permintaan Functions sehari.
  */
-import { slugify, cut, tgl } from './alat.js';
-import { pengaturan, tayang, satu, halTambahan } from './data.js';
+import { slugify, cut, tgl, al, json } from './alat.js';
+import { pl } from './bahasa.js';
+import { pengaturan, tayang, satu, halTambahan, bahasaSiap } from './data.js';
 import { SANDI, siap, pintu, bukaPintu, tanda, kunciIndeks, jaga } from './kunci.js';
 import { mesin } from './mesin.js';
 import { umpan } from './umpan.js';
@@ -23,24 +24,32 @@ async function media(env, p) {
   if (v) for (const e of ['webp', 'jpeg', 'jpg', 'png']) { const a = await env.DATA.get(`m/${v[1]}.${e}`); if (a) return kirim(a, 'public, max-age=600'); }
   return null;
 }
+/** APK terbaru dari R2 (dibangun workflow aplikasi-android.yml); alamatnya tetap, isinya mengikuti versi terakhir. */
+async function unduhan(env) {
+  const o = await env.DATA.get('unduh/media-bahari.apk'); if (!o) return new Response('Belum tersedia', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
+  return new Response(o.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="media-bahari.apk"', 'content-length': String(o.size), 'cache-control': 'public, max-age=300', etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
+}
+/** Kode bahasa di awal alamat: /es/berita/… → es; tanpa awalan = Indonesia. */
+const bahasaDari = (p) => (/^\/(en|es|ar|zh|hi)(?=\/|$)/.exec(p) || [])[1] || '';
 async function lapor(req, env, asal, u) {
+  const bs = bahasaDari(u.pathname), t = pl(bs);
   const b = await req.formData(), f = (k, n) => cut(b.get(k), n), kom = f('type', 20) === 'Komentar' && slugify(f('slug', 90)), isian = { type: f('type', 20), name: f('name', 60), contact: f('contact', 80), text: f('text', 3000) };
   const gagal = (teks) => H.borangLapor(env, asal, u, { teks }, isian);
-  if (f('web', 9)) return pindah('/', 303);
-  if (!isian.name || (kom ? isian.text.length < 3 : !isian.contact || isian.text.length < 20)) return gagal('Belum terkirim. Lengkapi nama, kontak, dan isi minimal 20 huruf.');
-  if (kom) { const a = await satu(env, kom); if (!a || !tayang(a)) return gagal('Beritanya tidak ditemukan.'); }
+  if (f('web', 9)) return pindah(al(bs, '/'), 303);
+  if (!isian.name || (kom ? isian.text.length < 3 : !isian.contact || isian.text.length < 20)) return gagal(t('Belum terkirim. Lengkapi nama, kontak, dan isi minimal 20 huruf.', 'Not sent yet. Please fill in your name, contact, and at least 20 characters of text.'));
+  if (kom) { const a = await satu(env, kom); if (!a || !tayang(a)) return gagal(t('Beritanya tidak ditemukan.', 'The story was not found.')); }
   const foto = b.get('foto'); let gambar;
   if (foto?.size) {
     const h = new Uint8Array(await foto.slice(0, 12).arrayBuffer()), e = h[0] === 255 && h[1] === 216 ? 'jpeg' : h[0] === 137 && h[1] === 80 ? 'png' : h[8] === 87 && h[9] === 69 ? 'webp' : '';
-    if (!e || foto.size > 5e6) return gagal('Foto harus JPG, PNG, atau WebP, paling besar 5 MB.');
+    if (!e || foto.size > 5e6) return gagal(t('Foto harus JPG, PNG, atau WebP, paling besar 5 MB.', 'The photo must be a JPG, PNG, or WebP of at most 5 MB.'));
     gambar = [`kf/${crypto.randomUUID()}.${e}`, e];
   }
-  if (!await jaga(env, req, 'kirim', 8) || (await env.DATA.list({ prefix: 'k/', limit: 300 })).objects.length >= 300) return gagal('Belum terkirim. Kiriman hari ini sudah penuh, coba lagi besok.');
+  if (!await jaga(env, req, 'kirim', 8) || (await env.DATA.list({ prefix: 'k/', limit: 300 })).objects.length >= 300) return gagal(t('Belum terkirim. Kiriman hari ini sudah penuh, coba lagi besok.', 'Not sent yet. We cannot take more submissions today, please try again tomorrow.'));
   if (gambar) await env.DATA.put(gambar[0], await foto.arrayBuffer(), { httpMetadata: { contentType: `image/${gambar[1]}` } });
-  await env.DATA.put(`k/${Date.now()}-${crypto.randomUUID()}.json`, JSON.stringify({ type: kom ? 'Komentar' : H.JENIS.includes(isian.type) ? isian.type : H.JENIS[0], ...(kom ? { slug: kom } : {}), name: isian.name, contact: isian.contact, text: isian.text, ...(gambar ? { foto: gambar[0] } : {}), d: new Date().toISOString() }));
-  return H.borangLapor(env, asal, u, { ok: true, teks: kom ? `Komentar terkirim dan tayang setelah disetujui redaksi. <a href="/berita/${kom}">Kembali ke berita</a>` : 'Terkirim. Terima kasih, redaksi akan memeriksanya.' });
+  await env.DATA.put(`k/${Date.now()}-${crypto.randomUUID()}.json`, JSON.stringify({ type: kom ? 'Komentar' : H.JENIS.includes(isian.type) ? isian.type : H.JENIS[0], ...(kom ? { slug: kom } : {}), name: isian.name, contact: isian.contact, text: isian.text, ...(bs ? { bs } : {}), ...(gambar ? { foto: gambar[0] } : {}), d: new Date().toISOString() }));
+  return H.borangLapor(env, asal, u, { ok: true, teks: kom ? `${t('Komentar terkirim dan tayang setelah disetujui redaksi.', 'Your comment has been sent and will be published once our editors approve it.')} <a href="${al(bs, `/berita/${kom}`)}">${t('Kembali ke berita', 'Back to the story')}</a>` : t('Terkirim. Terima kasih, redaksi akan memeriksanya.', 'Sent. Thank you, our editors will look at it.') });
 }
-async function pilih(req, env) {
+async function pilih(req, env, bs) {
   const v = +(await req.formData()).get('v'), q = env.cfg.poll_q, n = H.pilihanJajak(env.cfg).length;
   if (q && Number.isInteger(v) && v >= 0 && v < n) {
     const s = slugify(q), siapa = (await tanda(env, `poll|${req.headers.get('cf-connecting-ip')}`)).replace(/\W/g, '').slice(0, 32);
@@ -49,7 +58,7 @@ async function pilih(req, env) {
       if (await env.DATA.put(`poll/${s}.json`, JSON.stringify(d), { onlyIf: o ? { etagMatches: o.etag } : new Headers({ 'if-none-match': '*' }) })) break;
     }
   }
-  return pindah('/#jajak', 303);
+  return pindah(`${al(bs, '/')}#jajak`, 303);
 }
 async function lihat(req, env, ctx) {
   const [s, l] = (await req.text()).slice(0, 100).split(' '), slug = slugify(s), bobot = { 1: 1, 0.5: 2, 0.2: 5, 0.1: 10, 0.02: 50 }[l] || 1;
@@ -73,43 +82,61 @@ async function jawab(req, env, ctx) {
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p.length > 1 && p.endsWith('/')) return pindah(p.replace(/\/+$/, '') + u.search || '/');
   env = { ...env, cfg: await pengaturan(env) };
-  if (p === '/polling') return kirim ? pilih(req, env) : pindah('/', 303);
+  const bs = bahasaDari(p); if (bs) p = p.slice(3) || '/';
+  env.siap = await bahasaSiap(env);
+  if (p === '/polling') return kirim ? pilih(req, env, bs) : pindah(al(bs, '/'), 303);
   if (p === '/lapor') return kirim ? lapor(req, env, asal, u) : H.borangLapor(env, asal, u);
   if (kirim) return new Response('Tidak ada', { status: 404 });
-  if (p === '/') return H.beranda(env, asal);
-  if (p === '/search') return pindah(`/cari${u.search}`);
-  const f = /\.(?:xml|json|txt|webmanifest)$/.test(p) && await umpan(env, asal, p); if (f) return f;
+  if (p === '/') return H.beranda(env, asal, bs);
+  if (p === '/search') return pindah(`${al(bs, '/cari')}${u.search}`);
+  const segar = { 'cache-control': 'public, max-age=120, stale-while-revalidate=600, stale-if-error=86400' };
+  if (p === '/putaran.json') return json(await H.putaranJson(env, bs), 200, segar);
+  if (p === '/cari.json') return json(await H.cariJson(env, bs), 200, segar);
+  if (p === '/unduh/media-bahari.apk' && !bs) return unduhan(env);
+  const f = /\.(?:xml|json|txt|webmanifest)$/.test(p) && await umpan(env, asal, p, bs); if (f) return f;
   if (/^\/[0-9a-f]{32}\.txt$/.test(p) && siap(env)) { const k = await kunciIndeks(env); if (p === `/${k}.txt`) return new Response(k, { headers: { 'content-type': 'text/plain' } }); }
-  let r = null; const en = p === '/en' || p.startsWith('/en/'); if (en) p = p.slice(3) || '/';
+  let r = null;
   const kanal = env.cfg.cats.find((c) => `/${slugify(c)}` === p), [, a, s] = /^\/([a-z-]+)\/([^/]+)$/.exec(p) || [];
-  if (en && p === '/') r = await H.depanInggris(env, asal, u);
-  else if (kanal) r = await H.halKanal(env, asal, u, kanal, en);
-  else if (a === 'berita') r = slugify(s) === s ? await H.halBerita(env, asal, s, en) : pindah(`${en ? '/en' : ''}/berita/${slugify(decodeURIComponent(s))}`);
-  else if (!en) {
-    if (a === 'topik') r = await H.halTopik(env, asal, u, slugify(s));
-    else if (a === 'penulis') r = await H.penulis(env, asal, u, slugify(s));
-    else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah('/indeks', 302) : await H.indeks(env, asal, s);
-    else if (a === 'video') r = /^[\w-]{11}$/.test(s) ? await H.halVideo(env, asal, u, s) : null;
-    else if (p === '/video') r = await H.halVideo(env, asal, u);
-    else if (Object.hasOwn(TETAP, p.slice(1)) || halTambahan(env.cfg).some((x) => `/${x[0]}` === p)) r = await H.halTetap(env, asal, p.slice(1));
-    else if (p === '/topik') r = await H.semuaTopik(env, asal);
-    else if (p === '/indeks') r = await H.indeks(env, asal);
-    else if (p === '/terpopuler') r = await H.terpopuler(env, asal);
-    else if (p === '/info-bahari') r = await H.infoBahari(env, asal);
-    else if (p === '/cari') r = await H.cari(env, asal, u);
-    else if (p === '/galeri') r = await H.galeri(env, asal);
-    else if (p === '/tersimpan') r = H.tersimpan(env, asal);
-    else if (p === '/offline') r = H.luring(env, asal);
-  }
-  return r || H.hilang(env, asal, u.pathname);
+  if (kanal) r = await H.halKanal(env, asal, u, kanal, bs);
+  else if (a === 'berita') {
+    if (slugify(s) !== s) return pindah(al(bs, `/berita/${slugify(decodeURIComponent(s))}`));
+    r = await H.halBerita(env, asal, s, bs);
+    // belum diterjemahkan ke bahasa ini: bahasa halaman tidak pernah berganti sendiri, pembaca yang memilih
+    if (!r && bs) { const x = await satu(env, s); if (x && tayang(x)) r = await H.belumAda(env, asal, x, bs); }
+  } else if (a === 'topik') r = await H.halTopik(env, asal, u, slugify(s), bs);
+  else if (a === 'penulis') r = await H.penulis(env, asal, u, slugify(s), bs);
+  else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah(al(bs, '/indeks'), 302) : await H.indeks(env, asal, s, bs);
+  else if (a === 'video') r = /^[\w-]{11}$/.test(s) ? await H.halVideo(env, asal, u, s, bs) : null;
+  else if (p === '/video') r = await H.halVideo(env, asal, u, '', bs);
+  else if (Object.hasOwn(TETAP, p.slice(1)) || halTambahan(env.cfg).some((x) => `/${x[0]}` === p)) r = await H.halTetap(env, asal, p.slice(1), bs);
+  else if (p === '/topik') r = await H.semuaTopik(env, asal, bs);
+  else if (p === '/indeks') r = await H.indeks(env, asal, '', bs);
+  else if (p === '/terpopuler') r = await H.terpopuler(env, asal, bs);
+  else if (p === '/info-bahari') r = await H.infoBahari(env, asal, bs);
+  else if (p === '/cari') r = await H.cari(env, asal, u, bs);
+  else if (p === '/galeri') r = await H.galeri(env, asal, bs);
+  else if (p === '/aplikasi') r = await H.aplikasi(env, asal, bs);
+  else if (p === '/tersimpan') r = H.tersimpan(env, asal, bs);
+  else if (p === '/rangkuman') r = await H.rangkuman(env, asal, bs);
+  else if (p === '/info-harian') r = await H.infoHarian(env, asal, bs);
+  else if (p === '/offline') r = H.luring(env, asal, bs);
+  return r || H.hilang(env, asal, p, bs);
 }
+
+/** Halaman sebentar bila terjadi galat, dalam bahasa alamatnya. */
+const MAAF = {
+  '': ['Sebentar, ya', 'Halamannya sedang disegarkan dan akan terbuka lagi dalam beberapa detik.', 'Ke beranda'], en: ['One moment, please', 'The page is being refreshed and will open again in a few seconds.', 'Go to the front page'],
+  zh: ['请稍候', '页面正在刷新，几秒后将重新打开。', '返回首页'], es: ['Un momento, por favor', 'La página se está actualizando y se abrirá de nuevo en unos segundos.', 'Ir a la portada'],
+  ar: ['لحظة من فضلك', 'يجري تحديث الصفحة وستُفتح من جديد بعد بضع ثوانٍ.', 'إلى الصفحة الرئيسية'], hi: ['एक क्षण', 'यह पृष्ठ ताज़ा हो रहा है और कुछ सेकंड में फिर खुलेगा।', 'मुखपृष्ठ पर जाएँ'],
+};
 
 export default {
   async fetch(req, env, ctx) {
     try { return await jawab(req, env, ctx); } catch (e) {
       console.error(req.method, new URL(req.url).pathname.slice(0, 40), e?.message);
       // 5xx: CDN tetap menyajikan salinan terakhir halamannya (stale-if-error)
-      return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Media Bahari</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>Sebentar, ya</h1><p>Halamannya sedang disegarkan. Muat ulang beberapa detik lagi.</p><p><a href="/">Ke beranda</a></p>', { status: 503, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'retry-after': '20', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff' } });
+      const bs = bahasaDari(new URL(req.url).pathname), [h, t, k] = MAAF[bs];
+      return new Response(`<!doctype html><html lang="${bs || 'id'}"${bs === 'ar' ? ' dir="rtl"' : ''}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="8"><title>Media Bahari</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${h}</h1><p>${t}</p><p><a href="${al(bs, '/')}">${k}</a></p>`, { status: 503, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'retry-after': '20', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff' } });
     }
   },
 };
