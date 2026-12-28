@@ -2,7 +2,8 @@ name: Portal berita
 # mediabahari.id di Cloudflare Pages (proyek media-bahari). pasang.mjs memasang domain, DNS, dan aturan cache; begitu domainnya
 # menjawab, alamat lama media-bahari.pages.dev dialihkan selamanya ke mediabahari.id.
 on:
-  push: {branches: [main], paths: ['portal-berita/**', '.github/workflows/portal-berita.yml']}
+  push: {branches: [main], paths: ['portal-berita/**', '!portal-berita/rawat.mjs', '.github/workflows/portal-berita.yml']}
+  schedule: [{cron: '10 18 * * *'}]   # 01.10 WIB: menyegarkan salinan cadangan (potret.mjs)
   workflow_dispatch: {}
 concurrency:
   group: portal-berita
@@ -35,7 +36,16 @@ jobs:
       - name: Alihkan alamat lama ke mediabahari.id
         if: steps.domain.outputs.aktif == 'ya'
         run: sed -i 's/"ALIHKAN":"0"/"ALIHKAN":"1"/' wrangler.jsonc && grep -o '"ALIHKAN":"1"' wrangler.jsonc
+      - name: Salinan cadangan bila jatah harian habis
+        continue-on-error: true
+        run: node potret.mjs
       - run: npx -y wrangler@4.152.0 pages deploy --branch main
+      - name: Kosongkan salinan CDN supaya versi baru langsung terlihat
+        continue-on-error: true
+        run: |
+          cf() { curl -s -m 30 -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" -H 'content-type: application/json' "$@"; }
+          Z=$(cf "https://api.cloudflare.com/client/v4/zones?name=mediabahari.id" | node -pe 'JSON.parse(require("fs").readFileSync(0)).result[0].id'); echo "::add-mask::$Z"
+          cf -X POST "https://api.cloudflare.com/client/v4/zones/$Z/purge_cache" -d '{"purge_everything":true}' | node -pe '"dikosongkan: " + JSON.parse(require("fs").readFileSync(0)).success'
       - name: Periksa situsnya
         if: steps.domain.outputs.aktif == 'ya'
         run: |

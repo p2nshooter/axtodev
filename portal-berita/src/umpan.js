@@ -51,8 +51,7 @@ export async function umpan(env, asal, p) {
   return null;
 }
 /** Kabari Bing, Yandex, dan mesin lain lewat IndexNow (gratis) begitu berita tayang atau berubah. */
-export async function kabari(env, asal, kunci, a) {
-  if (!env.SITUS || !tayang(a)) return;
-  const u = [`${asal}/berita/${a.slug}`, ...(a.t_en ? [`${asal}/en/berita/${a.slug}`] : [])];
+export async function kabari(env, asal, kunci, ...l) {
+  const u = l.filter(tayang).flatMap((a) => [`${asal}/berita/${a.slug}`, ...(a.t_en ? [`${asal}/en/berita/${a.slug}`] : [])]); if (!env.SITUS || !u.length) return;
   await fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: new URL(asal).host, key: kunci, keyLocation: `${asal}/${kunci}.txt`, urlList: u }), signal: AbortSignal.timeout(5000) }).catch(() => null);
 }

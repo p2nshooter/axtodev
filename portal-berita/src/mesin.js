@@ -3,7 +3,8 @@
  *   list      berita terakhir, untuk menolak judul ganda          publish   terbitkan satu berita
  *   tarik     berita mesin kembali ke draf                        purge     hapus berita, selalu dengan cadangan di backup/
  *   indeks    daftar objek a/ v/ m/ c/ per lembar                 baca      isi satu objek
- *   lengkapi  ganti kanal, topik, atau komentar satu berita       bersih    rapikan indeks depan sesudah rawat
+ *   lengkapi  ganti kanal, topik, atau komentar satu berita       bersih    rapikan indeks depan dan catatan lama sesudah rawat
+ *   kabari    IndexNow untuk berita yang baru tayang
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
 import { cut, slugify, topik, json } from './alat.js';
@@ -70,7 +71,13 @@ export async function mesin(req, env, ctx, u, asal) {
     if (Array.isArray(b.kom)) isi.kom = b.kom.slice(0, 200).map((x) => ({ name: cut(x.name, 60), text: cut(x.text, 1000), d: cut(x.d, 30) }));
     return json({ ok: !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }), tg: m.tg });
   }
+  if (b.act === 'kabari') { // berita yang baru tayang (termasuk yang terjadwal) ke IndexNow
+    const l = (await depan(env)).a.filter((x) => tayang(x) && (b.slug || []).includes(x.slug)); if (!l.length) return json({ ok: true, n: 0 });
+    await kabari(env, asal, await kunciIndeks(env), ...l); return json({ ok: true, n: l.length });
+  }
   if (b.act === 'bersih') {
+    // catatan kegiatan portal lebih tua dari 90 hari; kuncinya menurun menurut waktu, jadi yang tua ada di belakang
+    const tua = (await env.DATA.list({ prefix: 'log/', startAfter: `log/${1e13 - (Date.now() - 7776e6)}`, limit: 500 })).objects.map((o) => o.key); if (tua.length) await env.DATA.delete(tua);
     const o = await env.DATA.get('idx/depan.json'); if (!o) return json({ ok: true });
     const d = await o.json(); for (const w of ['u', 'x']) for (const [k, v] of Object.entries(d[w])) if ((w === 'x' ? v : v._) < b.at) delete d[w][k];
     return json({ ok: !!await env.DATA.put('idx/depan.json', JSON.stringify(d), { onlyIf: { etagMatches: o.etag } }) });
