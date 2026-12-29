@@ -1,0 +1,17 @@
+name: Pengatur jadwal
+# Menyalakan semua mesin Media Bahari tepat waktu; jadwal dan aturannya di ops/jam.mjs. Dibangunkan mesin yang selesai, jam Cloudflare,
+# dan jadwal di bawah ini. Satu pengatur saja yang menunggu: yang baru menggantikan yang lama.
+on:
+  schedule: [{cron: '*/5 * * * *'}]
+  workflow_dispatch: {}
+permissions: {actions: write, contents: read}
+concurrency: {group: pengatur-jadwal, cancel-in-progress: true}
+jobs:
+  atur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: ops, fetch-depth: 1}
+      - run: node ops/jam.mjs
+        env: {GH_TOKEN: '${{ github.token }}', PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}'}

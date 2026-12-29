@@ -2,7 +2,7 @@
  * Media Bahari, https://mediabahari.id: situs berita dan ruang redaksi di Cloudflare Pages, seluruhnya di paket gratis.
  * Halaman publik disimpan CDN (tata.js SIMPAN) sehingga ribuan pembaca tidak menyentuh jatah 100.000 permintaan Functions sehari.
  */
-import { slugify, cut, tgl, json, pindah } from './alat.js';
+import { esc, slugify, cut, tgl, json, pindah } from './alat.js';
 import { al, indo, bakukan } from './alamat.js';
 import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
@@ -23,6 +23,22 @@ async function media(env, p) {
   const v = /^([\w-]+?)-(?:k\.webp|og\.jpg)$/.exec(n);
   if (v) for (const e of ['webp', 'jpeg', 'jpg', 'png']) { const a = await env.DATA.get(`m/${v[1]}.${e}`); if (a) return kirim(a, 'public, max-age=600'); }
   return null;
+}
+/** Video bertanda air yang sedang diambil media sosial (disimpan beberapa hari oleh mesin-video/). */
+async function film(req, env, p) {
+  const n = /^\/film\/([\w-]{11})\.mp4$/.exec(p)?.[1], o = n && await env.DATA.get(`film/${n}.mp4`, req.headers.has('range') ? { range: req.headers } : undefined); if (!o) return new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
+  const h = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' }, r = req.headers.has('range') && o.range ? [o.range.offset || 0, o.range.length ?? o.size] : null;
+  return new Response(o.body, r ? { status: 206, headers: { ...h, 'content-range': `bytes ${r[0]}-${r[0] + r[1] - 1}/${o.size}`, 'content-length': String(r[1]) } } : { headers: { ...h, 'content-length': String(o.size) } });
+}
+/** Denyut lima menit dari jam situs (jam/): autopost bekerja di sini. Tandanya secret JAM, tidak pernah dari pembaca. */
+async function denyut(req, env, asal) {
+  if (req.method !== 'POST' || !env.JAM || req.headers.get('authorization') !== `Bearer ${env.JAM}`) return new Response('Tidak ada', { status: 404 });
+  return json(await (await import('./sosial.js')).tik(env, asal));
+}
+/** Kembali dari halaman izin Facebook, Threads, atau LinkedIn. Halamannya membuka portal lagi dari situs sendiri, supaya tanda masuknya ikut. */
+async function kembaliSosial(env, p, q) {
+  const r = /^(?:facebook|threads|linkedin)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
+  return new Response(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="${r.ok ? 3 : 9};url=${esc(ke)}"><title>${r.ok ? 'Tersambung' : 'Belum tersambung'}</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${r.ok ? 'Tersambung' : 'Belum tersambung'}</h1><p>${esc(r.teks)}</p><p><a href="${esc(ke)}">Kembali ke portal</a></p></body></html>`, { status: r.ok ? 200 : 400, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
 }
 /** APK terbaru dari R2 (dibangun workflow aplikasi-android.yml); alamatnya tetap, isinya mengikuti versi terakhir. */
 async function unduhan(env) {
@@ -69,6 +85,7 @@ async function lihat(req, env, ctx) {
 async function jawab(req, env, ctx) {
   const u = new URL(req.url), asal = env.SITUS || u.origin, kirim = req.method === 'POST'; let p = u.pathname;
   if (p === '/api/mesin' || p.startsWith('/api/mesin/')) return mesin(req, env, ctx, u, asal);
+  if (p === '/api/jam') return denyut(req, env, asal);
   // Alamat lama pindah selamanya ke mediabahari.id; pintu mesin di atas tetap melayani.
   if (env.ALIHKAN === '1' && u.hostname === LAMA && !kirim) return pindah(asal + p + u.search);
   if (!/^(?:GET|HEAD|POST)$/.test(req.method)) return new Response('Tidak didukung', { status: 405, headers: { allow: 'GET, HEAD, POST' } });
@@ -78,6 +95,8 @@ async function jawab(req, env, ctx) {
     const [, sandi, jalan = ''] = SANDI.exec(p) || [];
     if (sandi && await bukaPintu(env, sandi)) return redaksi(req, env, ctx, u, `/${sandi}`, jalan, asal);
   }
+  if (p.startsWith('/film/')) return film(req, env, p);
+  if (p.startsWith('/api/sosial/kembali/') && !kirim) return kembaliSosial(env, p.slice(20), u.searchParams);
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p.startsWith('/api/karya/')) return (await import('./karya.js')).layanan(req, env, ctx, p, u);

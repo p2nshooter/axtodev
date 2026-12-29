@@ -30,7 +30,7 @@ for (const m of MESIN) {
   if (w.state === 'disabled_manually') { console.log(`${m.berkas}: dimatikan pemilik, dibiarkan`); continue; }
   const semua = (await gh('GET', `actions/workflows/${m.berkas}/runs?per_page=100`)).workflow_runs || [];
   const jalan = semua.filter((r) => r.head_branch === CABANG);
-  const aktif = jalan.find((r) => r.status !== 'completed');
+  const aktif = jalan.find((r) => r.status !== 'completed' && !(r.status === 'queued' && umur(r.created_at) > 1)); // antre lebih dari sejam tanpa mulai: tersangkut di GitHub, tidak dihitung
   const beres = jalan.find((r) => r.conclusion === 'success');
   const tua = beres ? umur(beres.updated_at) : Infinity;
   const minggu = jalan.filter((r) => umur(r.created_at) < 168 && r.status === 'completed');

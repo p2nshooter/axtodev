@@ -19,8 +19,23 @@ export async function tanda(env, v) {
 /** Tanda tangan dengan kunci acak situs: PIN dan kata sandi dari portal tetap berlaku walau kata sandi utama di GitHub diganti. */
 export const tandaTetap = async (env, v) => tanda({ ADMIN_PASSWORD: await rahasia(env) }, v);
 export const siap = (env) => sandiUtama(env).length >= 6;
-/** Kunci sandi untuk data rahasia di R2 (kunci AI, sambungan media sosial): secret KUNCI_DATA dari pemasangan, bukan berkas di R2. */
-export const sandiData = async (env) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`data|${env.KUNCI_DATA || await rahasia(env)}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+/**
+ * Kunci sandi untuk data rahasia di R2 (kunci AI, sambungan media sosial). Kunci induknya dibungkus dua kali, masing-masing dengan secret
+ * pemasangan yang berbeda (KUNCI_DATA dan KUNCI_DATA2): bila salah satu secret diganti pemiliknya, bungkus yang lain tetap membuka datanya
+ * dan bungkus yang usang diperbarui sendiri. Dengan begitu kunci yang tersimpan tidak hilang lagi karena satu kunci akun berganti.
+ */
+const INDUK = 'kunci/induk.json';
+let induk;
+export async function sandiData(env) {
+  if (induk?.untuk === env.KUNCI_DATA) return induk.k;
+  const sidik = (t) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)), aes = (r) => crypto.subtle.importKey('raw', r, 'AES-GCM', false, ['encrypt', 'decrypt']), dari = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const kek = await Promise.all([env.KUNCI_DATA, env.KUNCI_DATA2].map(async (x) => (x ? aes(await sidik(`induk|${x}`)) : null))), o = kek[0] || kek[1] ? await env.DATA.get(INDUK) : null, v = o ? (await o.json()).b || [] : []; let isi = null; const usang = [];
+  for (const [i, k] of kek.entries()) if (k) { const [iv, c] = String(v[i] || '').split('.'), r = c ? await crypto.subtle.decrypt({ name: 'AES-GCM', iv: dari(iv) }, k, dari(c)).catch(() => null) : null; if (r) isi ||= new Uint8Array(r); else usang.push(i); }
+  if (!isi && o) throw new Error('kunci data tidak terbuka: kedua secret pemasangannya berganti bersamaan');
+  isi ||= new Uint8Array(await sidik(`data|${env.KUNCI_DATA || await rahasia(env)}`));
+  if (usang.length) { for (const i of usang) { const iv = crypto.getRandomValues(new Uint8Array(12)); v[i] = `${b64(iv)}.${b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kek[i], isi)))}`; } await env.DATA.put(INDUK, JSON.stringify({ b: [v[0] || '', v[1] || ''] })); }
+  induk = { untuk: env.KUNCI_DATA, k: await aes(isi) }; return induk.k;
+}
 /**
  * Alamat ruang redaksi terenkripsi dan selalu berganti (pemilik, 28 Des 2026: „masuk loginya di sembunyikan, make 5x ketuk di
  * hari tgl bln thn paling atas … di encryption jgn /admin“). Lima ketukan pada tanggal meminta /<sandi>: AES-256-GCM berisi batas

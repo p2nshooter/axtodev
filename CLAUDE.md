@@ -35,6 +35,13 @@ that axto.dev was the AXTO Coin site (the coin's transactions stay in the privat
   small mediabahari.id watermark; the clean painting stays in the private `asli/` files.
 - `mesin-video/` makes the videos of mediabahari.id and uploads them to YouTube @mediabahari only (owner, 28 Dec 2026: „bikinin video
   buat channel youtube @mediabahari … engine nya terpisah, dan pastikan otomatis semuanya“). Every other social network goes through aisign.
+- **Media Bahari has its own autopost** (owner, 29 Dec 2026: „Untuk mediabahari bikin control autopost sendiri aja yg bisa d lihat super admin & owner“ …
+  „Bikin autopost sendiri aja, secret seluruh social media sudah ada di repo axtodev“). It lives in `portal-berita/src/sosial.js` (engine),
+  `src/pos-red.js` (portal page „Autopost“, Owner and main admin only) and `jam/` (Cloudflare cron every five minutes). This overrides the
+  aisign rule for Media Bahari only; no other business posts from this repository. Limits of every network are respected; keys come from the
+  repository secrets and from the encrypted `kunci/` store in Media Bahari's own R2.
+- **Schedules**: GitHub's timer skips runs for hours, so Media Bahari's engines have no schedule of their own. `ops/jam.mjs` (workflow
+  `jam.yml`) holds the timetable and starts what is due; every finished engine, the Cloudflare cron and GitHub's timer wake it up.
 
 ## Storage: R2 only — never D1
 

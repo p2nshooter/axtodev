@@ -20,3 +20,12 @@ jobs:
       - run: npm install --no-save --no-audit --no-fund --prefix "$PWD" sharp@0.34.5
       - run: node rawat.mjs
         env: {PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}'}
+  bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
+    needs: rawat
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {actions: write}
+    steps:
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main || true
+        env: {GH_TOKEN: '${{ github.token }}'}
