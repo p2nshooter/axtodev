@@ -151,7 +151,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   if (!bos && !['', 'berita', 'pin'].includes(t)) return tidak();
   if (t === 'berita') return daftarBerita();
   if (t === 'tim') return lihat({ judul: 'Tim berita', aktif: 'tim', isi: await isiTim(env, P) });
-  if (t === 'kiriman') return lihat({ judul: 'Kiriman pembaca', aktif: 'kiriman', isi: await (await import('./meja-red.js')).halKiriman(env, P) });
+  if (t === 'kiriman') return lihat({ judul: 'Kiriman', aktif: 'kiriman', isi: await (await import('./meja-red.js')).halKiriman(env, P) });
   if (t === 'statistik') return q.get('csv') ? csv(await csvStatistik(), 'statistik-media-bahari') : statistik();
   if (t === 'iklan') { const m = await import('./iklan-red.js'), c = q.get('csv') && await m.csvIklan(env, q.get('i')); return c ? csv(c, `iklan-${q.get('i')}`) : lihat({ judul: 'Iklan', aktif: 'iklan', isi: await m.isiIklan(env, P, q) }); }
   if (t === 'halaman') return halamanTetap();

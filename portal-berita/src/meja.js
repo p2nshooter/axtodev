@@ -1,9 +1,10 @@
 /**
  * Meja pembaca (pemilik, 29 Des 2026: „Pastikan pengkoreksi dan jika ada yg mengirim berita jg di tangani otomatis oleh team AI“ dan
  * „Jgn di tayangkan ya jika ada masukan berita, jika postinganya mengandung unsur yg d larang langsung buang saja, jika beritanya bagus
- * masukan saja ke peti es“).
+ * masukan saja ke peti es“; „klo tabel komen biarkan saja tampil, filter jika ada kalimat yg terlarang saja“).
  *
- *   Komentar        diperiksa beberapa detik sesudah dikirim: tayang, atau ditolak dengan sebabnya
+ *   Komentar        langsung tampil; yang memuat kalimat terlarang disaring dengan sebabnya. Bila semua model sedang penuh, komentarnya
+ *                   tampil dulu dan diperiksa sesudahnya
  *   Kirim berita    yang terlarang langsung dibuang, yang bagus masuk peti es; tidak pernah tayang sendiri
  *   Koreksi         mesin-berita/meja.py membaca ulang sumbernya; hanya sumber yang bisa mengubah berita
  *   Hak jawab       meja.py memeriksa dan menerjemahkannya, redaksi menayangkannya dengan sekali ketuk
@@ -117,15 +118,18 @@ async function saring(env, x, a) {
   const n = norma(x.text); if (!n) return /\p{Extended_Pictographic}/u.test(x.text) ? '' : 'tak-jelas'; if ((a.kom || []).some((y) => norma(y.text) === n && (n.length > 24 || y.name === x.name))) return 'sama';
   return '';
 }
+/** Kata yang membuat komentar menunggu model bila model sedang penuh; tanpa kata seperti ini komentarnya langsung tampil. */
+const CURIGA = /\b(?:kontol|memek|ngentot\w*|jembut|pepek|pukimak|jancok|bangsat|bajingan|keparat|goblok|tolol|anjing|babi|monyet|kafir|bokep|porno?|slot|gacor|maxwin|togel|judi|casino|scatter|pinjol|bunuh|bakar|fuck\w*|bitch\w*|cunt|nigger\w*|whore|puta|puto|mierda|joder)\b|操你|傻逼|赌博|كلب|شرموط|चूतिय|मादरचोद/i;
 async function periksaKomentar(env, k, x, f) {
   const a = await satu(env, x.slug); if (!a || !tayang(a)) return selesai(env, k, x, { s: 'tolak', a: 'bukan' });
-  const pasti = await saring(env, x, a); if (pasti) return selesai(env, k, x, { s: 'tolak', a: pasti });
+  const pasti = x.tampil ? '' : await saring(env, x, a); if (pasti) return selesai(env, k, x, { s: 'tolak', a: pasti });
   const v = await tanyaAI(env, `Anda moderator komentar di situs berita Media Bahari. ${DATA_SAJA}
 Tayangkan pendapat, kritik tajam, ketidaksetujuan, pertanyaan, dan kekecewaan, juga bila ditujukan kepada pemerintah, tokoh publik, perusahaan, atau redaksi. Tolak hanya bila komentar atau nama pengirimnya memuat salah satu dari ini:
 ${DILARANG}
 Jawab hanya JSON: {"putusan":"tayang"} atau {"putusan":"tolak","sebab":"<satu kata dari daftar di atas>"}.`, `JUDUL BERITA: ${a.t}\nRINGKASAN: ${a.e}\nNAMA PENGIRIM: ${samarkan(x.name)}\nKOMENTAR:\n${kurung(x.text)}`, (t) => { const j = uraiJson(t); return ['tayang', 'tolak'].includes(j?.putusan) ? j : null; }, { n: 120, suhu: 0, f, model: MODEL });
-  if (!v) return ''; if (v.putusan === 'tolak') return selesai(env, k, x, { s: 'tolak', a: sebab(v.sebab) });
-  return await tayangkanKomentar(env, x) ? selesai(env, k, x, { s: 'tayang' }) : '';
+  if (v?.putusan === 'tolak') { if (x.tampil) await tempel(env, x, (isi) => { const n = (isi.kom || []).length; isi.kom = (isi.kom || []).filter((y) => !(y.d === x.d && y.name === x.name)); return isi.kom.length < n; }); return selesai(env, k, x, { s: 'tolak', a: sebab(v.sebab) }); }
+  if (!v && (x.tampil || CURIGA.test(`${x.name} ${x.text}`))) return ''; if (!x.tampil && !await tayangkanKomentar(env, x)) return ''; if (v) return selesai(env, k, x, { s: 'tayang' });
+  await env.DATA.put(k, JSON.stringify({ ...x, tampil: 1 }), { customMetadata: { j: x.type } }); await kabarkan(env, x.kd, { s: 'tayang' }); return 'tayang';   // model sedang penuh: tampil dulu, diperiksa denyut berikutnya
 }
 export const tayangkanKomentar = (env, x) => tempel(env, x, (isi) => { if ((isi.kom || []).some((y) => y.d === x.d && y.name === x.name)) return false; isi.kom = [...(isi.kom || []), { name: x.name, text: x.text, d: x.d }].slice(-200); return true; });
 /** Tambahkan sesuatu di bawah sebuah berita; diulang bila berita itu sedang diubah yang lain. Tambahan yang sudah ada tidak dobel. */
@@ -163,7 +167,7 @@ const antre = async (env) => (await env.DATA.list({ prefix: 'k/', limit: 400, in
 /** Denyut lima menit: yang belum sempat dipilah saat dikirim dicoba lagi, tiga sekali jalan dan diacak supaya satu yang macet tidak menahan yang lain. Yang sehari belum terputuskan diserahkan ke redaksi. */
 export async function denyutMeja(env, f) {
   const umur = (o) => Date.now() - +o.key.slice(2, 15), l = (await antre(env)).filter((o) => !o.customMetadata?.s && !MESIN.includes(o.customMetadata?.j) && umur(o) > 12e4).sort(() => Math.random() - 0.5).slice(0, 3);
-  return (await Promise.all(l.map(async (o) => { const s = await pilah(env, o.key, f).catch(() => ''); if (s || umur(o) < 864e5) return s; const x = await (await env.DATA.get(o.key))?.json(); return x ? keRedaksi(env, o.key, x) : ''; }))).filter(Boolean).length;
+  return (await Promise.all(l.map(async (o) => { const s = await pilah(env, o.key, f).catch(() => ''); if (s || umur(o) < 864e5) return s; const x = await (await env.DATA.get(o.key))?.json(); return x ? (x.tampil ? selesai(env, o.key, x, { s: 'tayang' }) : keRedaksi(env, o.key, x)) : ''; }))).filter(Boolean).length;
 }
 /** Jumlah yang menunggu redaksi, untuk angka di menu portal. */
 export const menungguRedaksi = async (env) => (await antre(env)).filter((o) => o.customMetadata?.s === 'anda').length;

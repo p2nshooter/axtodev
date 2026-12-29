@@ -177,7 +177,7 @@ All stories are free to read. You may quote part of a story if you name Media Ba
 
 ## Comments and submissions
 
-Comments are checked automatically and published if they meet our rules. News you send becomes material for our reporting and is not published directly. Neither may:
+Comments appear right away after an automatic filter. News you send becomes material for our reporting and is not published directly. Neither may:
 
 1. contain lies, defamation, sadism, or pornography;
 2. contain hatred related to ethnicity, religion, race, or group, or encourage violence;

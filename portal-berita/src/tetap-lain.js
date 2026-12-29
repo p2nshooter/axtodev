@@ -141,7 +141,7 @@ const zh = {
 
 ## 评论与投稿
 
-评论经自动审核，符合规定即发布。您提供的消息将作为编辑部的报道素材，不会直接发布。两者均不得：
+评论经自动过滤后立即显示。您提供的消息将作为编辑部的报道素材，不会直接发布。两者均不得：
 
 1. 含有谎言、诽谤、残虐或色情内容；
 2. 含有针对族群、宗教、种族或群体的仇恨，或煽动暴力；
@@ -343,7 +343,7 @@ Todas las noticias se pueden leer gratis. Puede citar una parte si menciona a Me
 
 ## Comentarios y envíos
 
-Los comentarios se revisan automáticamente y se publican si cumplen las normas. La información que nos envía sirve de material para la redacción y no se publica directamente. Ninguno puede:
+Los comentarios aparecen al instante tras un filtro automático. La información que nos envía sirve de material para la redacción y no se publica directamente. Ninguno puede:
 
 1. contener mentiras, difamación, sadismo ni pornografía;
 2. contener odio por etnia, religión, raza o grupo, ni incitar a la violencia;
@@ -545,7 +545,7 @@ const ar = {
 
 ## التعليقات والمشاركات
 
-تُراجَع التعليقات آليًا وتُنشر إذا استوفت الشروط. أما الأخبار التي ترسلها فتصبح مادة لعمل هيئة التحرير ولا تُنشر مباشرة. ولا يجوز في الحالتين أن:
+تظهر التعليقات فورًا بعد تصفية آلية. أما الأخبار التي ترسلها فتصبح مادة لعمل هيئة التحرير ولا تُنشر مباشرة. ولا يجوز في الحالتين أن:
 
 1. تتضمن كذبًا أو تشهيرًا أو سادية أو محتوى إباحيًا؛
 2. تتضمن كراهية بسبب العرق أو الدين أو الأصل أو الجماعة، أو تحريضًا على العنف؛
@@ -747,7 +747,7 @@ const hi = {
 
 ## टिप्पणियाँ और भेजी गई सामग्री
 
-टिप्पणियाँ अपने आप जाँची जाती हैं और नियमों पर खरी उतरने पर प्रकाशित होती हैं। आपकी भेजी खबर संपादकीय के लिए रिपोर्टिंग की सामग्री बनती है और सीधे प्रकाशित नहीं होती। दोनों में ये नहीं होना चाहिए:
+टिप्पणियाँ स्वचालित छँटाई के बाद तुरंत दिखती हैं। आपकी भेजी खबर संपादकीय के लिए रिपोर्टिंग की सामग्री बनती है और सीधे प्रकाशित नहीं होती। दोनों में ये नहीं होना चाहिए:
 
 1. झूठ, मानहानि, क्रूरता या अश्लील सामग्री;
 2. जाति, धर्म, नस्ल या समूह के प्रति घृणा, या हिंसा के लिए उकसावा;
