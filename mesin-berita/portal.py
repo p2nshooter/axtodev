@@ -5,7 +5,7 @@ SITUS = os.environ.get("SITUS") or "https://media-bahari.pages.dev"
 
 
 @functools.cache
-def _kepala(): return {"authorization": "Bearer " + base64.b64encode(hmac.new(os.environ["PW"].encode(), b"mesin", hashlib.sha256).digest()).decode(), "user-agent": "mesin-berita"}
+def _kepala(): return {"authorization": "Bearer " + base64.b64encode(hmac.new(os.environ["PW"].strip().encode(), b"mesin", hashlib.sha256).digest()).decode(), "user-agent": "mesin-berita"}
 
 
 def _kirim(method, jalur, isi, tipe, coba=5):
@@ -23,6 +23,11 @@ def api(act, **isi): return _kirim("POST", "/api/mesin", json.dumps({"act": act,
 def baca(k): return api("baca", k=k)
 def taruh(k, isi): return _kirim("PUT", "/api/mesin/berkas?k=" + urllib.parse.quote(k, safe=""), isi if isinstance(isi, bytes) else json.dumps(isi, ensure_ascii=False).encode(), "application/octet-stream")
 def cfg(): return baca("cfg.json") or {}
+def berkas(k):
+    """Isi berkas biner dari penyimpanan tertutup; None bila tidak ada."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(SITUS + "/api/mesin/berkas?k=" + urllib.parse.quote(k, safe=""), headers=_kepala()), timeout=120) as r: return r.read()
+    except OSError: return None
 
 
 def indeks(prefix):

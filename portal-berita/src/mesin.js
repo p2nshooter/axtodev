@@ -18,8 +18,8 @@ import { kabari } from './umpan.js';
 import { gantiNama } from './redaksi.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
-const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.webp|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
-const TIPE = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', apk: 'application/vnd.android.package-archive' };
+const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.webp|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
+const TIPE = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', apk: 'application/vnd.android.package-archive', ogg: 'audio/ogg', mp4: 'video/mp4' };
 
 export async function mesin(req, env, ctx, u, asal) {
   if (!siap(env) || req.headers.get('authorization') !== `Bearer ${await tanda(env, 'mesin')}`) return json({ error: 'ditolak' }, 401);
@@ -27,6 +27,10 @@ export async function mesin(req, env, ctx, u, asal) {
     const k = u.searchParams.get('k') || ''; if (!BERKAS.test(k)) return json({ error: 'nama berkas' }, 400);
     await env.DATA.put(k, await req.arrayBuffer(), { httpMetadata: { contentType: TIPE[k.split('.').pop()] } }); lupakan(k);
     return json({ ok: true });
+  }
+  if (req.method === 'GET' && u.pathname === '/api/mesin/berkas') { // gambar induk dan rekaman suara: hanya untuk mesin, tidak pernah tayang
+    const k = u.searchParams.get('k') || '', o = /^asli\//.test(k) && BERKAS.test(k) ? await env.DATA.get(k) : null;
+    return o ? new Response(o.body, { headers: { 'content-type': TIPE[k.split('.').pop()], 'cache-control': 'private, no-store' } }) : json({ error: 'tidak ada' }, 404);
   }
   if (req.method !== 'POST' || u.pathname !== '/api/mesin') return json({ error: 'tidak ada' }, 404);
   const b = await req.json();
@@ -82,7 +86,7 @@ export async function mesin(req, env, ctx, u, asal) {
     const r = await env.DATA.list({ prefix: b.prefix, cursor: b.cursor || undefined, limit: b.prefix === 'm/' ? 1000 : 500, include: ['customMetadata'] });
     return json({ k: r.objects.map((o) => [o.key.slice(b.prefix.length), o.customMetadata?.m ?? o.customMetadata?.n ?? o.customMetadata?.p ?? o.size]), cursor: r.truncated ? r.cursor : null });
   }
-  if (b.act === 'baca' && /^(?:a\/[\w-]+\.json|p\/(?:(?:es|ar|zh|hi)\/)?[\w-]+\.json|b\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.json|c\/[\w./-]+|idx\/[\w/-]+\.json|(?:info|mesin)\/[\w-]+\.json|video\/[\w-]+\.json|populer\.json|cfg\.json)$/.test(b.k)) { const o = await env.DATA.get(b.k); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json(null, 404); }
+  if (b.act === 'baca' && /^(?:a\/[\w-]+\.json|p\/(?:(?:es|ar|zh|hi)\/)?[\w-]+\.json|b\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.json|c\/[\w./-]+|idx\/[\w/-]+\.json|(?:info|mesin)\/[\w-]+\.json|(?:asli\/)?video\/[\w-]+\.json|populer\.json|cfg\.json)$/.test(b.k)) { const o = await env.DATA.get(b.k); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json(null, 404); }
   if (b.act === 'lengkapi') {
     const a = await satu(env, String(b.slug || '')); if (!a) return json({ error: 'tidak ada' }, 404);
     const [m, isi] = pisah(a);

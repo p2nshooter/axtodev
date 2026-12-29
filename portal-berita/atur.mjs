@@ -15,5 +15,5 @@ const saya = createECDH(K); saya.setPrivateKey(createHmac('sha256', DASAR).updat
 if (!ISI) { console.log(`kunci publik: ${saya.getPublicKey('base64url', 'compressed')}`); process.exit(0); }
 const b = Buffer.from(ISI, 'base64url'), d = createDecipheriv('aes-256-gcm', turun(saya.computeSecret(b.subarray(0, 33))), b.subarray(33, 45)); d.setAuthTag(b.subarray(45, 61));
 const perintah = JSON.parse(Buffer.concat([d.update(b.subarray(61)), d.final()]).toString());
-const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify(perintah), signal: AbortSignal.timeout(30_000) });
+const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify(perintah), signal: AbortSignal.timeout(30_000) });
 const j = await r.json().catch(() => ({})); console.log(`${String(perintah.act).slice(0, 20)}: ${r.status} ${j.ok ? 'berhasil' : j.error || 'gagal'}`); process.exit(j.ok ? 0 : 1);
