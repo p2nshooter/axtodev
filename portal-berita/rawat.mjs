@@ -49,8 +49,8 @@ await langkah('berita', async () => {
   semua = (await objek('a/')).map(([k, m]) => ({ ...JSON.parse(typeof m === 'string' ? m : '{}'), slug: k.replace(/\.json$/, '') })).sort(terbaru);
   // catatan kode alamat (src/alamat.js) dan alamat setiap bahasa untuk berita yang belum punya
   const kodeAda = new Set((await objek('s/')).map(([k]) => k));
-  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg) || !kodeAda.has(kode(a.slug))).slice(0, 600);
-  await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, bh: a.bh || [], ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; if (c) a.c = c; } });
+  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg) || !Array.isArray(a.kw) || !kodeAda.has(kode(a.slug))).slice(0, 600);
+  await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, bh: a.bh || [], ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; a.kw = r.kw || a.kw; if (c) a.c = c; } });
   return `${semua.length} berita, ${semua.filter(tayang).length} tayang, ${perlu.length} dilengkapi`;
 });
 
@@ -80,10 +80,11 @@ await langkah('indeks', async () => {
   // judul dan ringkasan setiap bahasa: Inggris ada di berita induknya, bahasa lain di b/<bahasa>/
   const LAIN = ['zh', 'es', 'ar', 'hi'], judul = {}; let terjemahan = 0;
   for (const g of LAIN) { judul[g] = new Map((await objek(`b/${g}/`)).map(([k, m]) => { const x = JSON.parse(typeof m === 'string' ? m : '{}'); return [k.replace(/\.json$/, ''), x.tn?.length ? [x.t, x.e, x.tn] : [x.t, x.e]]; }).filter(([, x]) => x[0])); terjemahan += judul[g].size; }
-  const dalam = (a, bs) => { const j = !bs ? [a.t, a.e] : bs === 'en' ? [a.t_en, a.e_en, a.tn_en] : judul[bs].get(a.slug); if (!j?.[0]) return null; const x = { slug: a.slug, t: j[0], e: j[1] || '' }; for (const k of ['c', 'd', 'i', 'by', 's', 'tg', 'up', 'h', 'pn', 'ai', 'bh']) if (a[k]) x[k] = a[k]; if (j[2]?.length) x.tn = j[2]; if (!bs && a.t_en) x.t_en = 1; return x; };
+  const dalam = (a, bs) => { const j = !bs ? [a.t, a.e] : bs === 'en' ? [a.t_en, a.e_en, a.tn_en] : judul[bs].get(a.slug); if (!j?.[0]) return null; const x = { slug: a.slug, t: j[0], e: j[1] || '' }; for (const k of ['c', 'd', 'i', 'by', 's', 'tg', 'up', 'h', 'pn', 'ai', 'bh', 'kw']) if (a[k]) x[k] = a[k]; if (j[2]?.length) x.tn = j[2]; if (!bs && a.t_en) x.t_en = 1; return x; };
   for (const bs of ['', 'en', ...LAIN]) {
     const lg = bs || 'id', l = live.map((a) => dalam(a, bs)).filter(Boolean); if (!l.length) continue;
     for (const [c, x] of grup(l, (a) => [a.c])) kerja.push([`idx/${lg}/kanal/${slugify(c)}.json`, { a: x.slice(0, 360) }]);
+    for (const [k, x] of grup(l, (a) => a.kw || [])) kerja.push([`idx/${lg}/kawasan/${k}.json`, { a: x.slice(0, 360) }]);
     for (const [h, x] of grup(l, (a) => [hari(a)])) kerja.push([`idx/${lg}/hari/${h}.json`, { a: x }]);
     kerja.push([`idx/${lg}/cari.json`, { a: l.slice(0, 1200).map(({ by, bh, pn, h, ai, ...x }) => ({ ...x, e: x.e.slice(0, 140) })) }]);
   }
@@ -167,6 +168,17 @@ await langkah('kurs', async () => {
   const bulat = (n) => Math.round(n * 100) / 100, usd = e.IDR / e.USD, a = [['USD', bulat(usd)], ['EUR', bulat(e.IDR)], ...['SGD', 'MYR', 'JPY', 'CNY', 'AUD', 'GBP'].filter((k) => e[k]).map((k) => [k, bulat(e.IDR / e[k])]), ['SAR', bulat(usd / 3.75)]];
   await taruh('info/kurs.json', JSON.stringify({ d, a })); return `${a.length} mata uang, tanggal ${d}`;
 });
+
+/* ── mutu: berita kembar dan yang kurang lengkap, untuk halaman Tim berita di portal ── */
+await langkah('mutu', async () => {
+  const live = semua.filter(tayang), dekat = live.filter((a) => MULAI - Date.parse(a.d) < 4 * HARI), kata = (a) => new Set(String(a.t_en || a.t).toLowerCase().match(/[a-z]{4,}/g) || []), k = dekat.map(kata), kembar = [];
+  for (let i = 0; i < dekat.length; i += 1) for (let j = i + 1; j < dekat.length; j += 1) { const irisan = [...k[i]].filter((w) => k[j].has(w)).length, sama = irisan / Math.max(1, k[i].size + k[j].size - irisan); if ((irisan >= 4 && sama >= 0.45) || (dekat[i].u && dekat[i].u === dekat[j].u && irisan >= 3)) kembar.push([dekat[i], dekat[j]].map((a) => ({ slug: a.slug, t: a.t, d: a.d }))); }
+  const kurang = live.filter((a) => a.ai && (!a.i || !a.t_en || (a.bh || []).length < 4 || !a.u)).map((a) => ({ slug: a.slug, t: a.t, k: [!a.i && 'gambar', !a.t_en && 'Inggris', (a.bh || []).length < 4 && 'terjemahan', !a.u && 'sumber'].filter(Boolean) }));
+  await taruh('idx/mutu.json', JSON.stringify({ at: MULAI, n: live.length, kembar: kembar.slice(0, 40), kurang: kurang.slice(0, 60) })); return `${kembar.length} pasang mungkin kembar, ${kurang.length} kurang lengkap`;
+});
+
+/* ── notifikasi berita penting kepada pembaca yang menyalakannya ── */
+await langkah('notifikasi', async () => { let r = await api({ act: 'notifikasi' }), n = r.n || 0; const s = r.slug; for (let i = 0; r.sisa && i < 60; i += 1) { r = await api({ act: 'notifikasi', lanjut: 1 }); n += r.n || 0; } return s || n ? `${n} terkirim` : 'belum ada yang perlu dikirim'; });
 
 /* ── IndexNow: berita terjadwal yang baru saja tayang ── */
 await langkah('kabar', async () => { const l = semua.filter((a) => tayang(a) && MULAI - Date.parse(a.d) < 3.3 * JAM).slice(0, 40).map((a) => a.slug); if (l.length) await api({ act: 'kabari', slug: l }); return `${l.length} berita baru dikabarkan ke mesin pencari`; });
