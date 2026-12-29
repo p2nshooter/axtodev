@@ -19,6 +19,8 @@ export async function tanda(env, v) {
 /** Tanda tangan dengan kunci acak situs: PIN dan kata sandi dari portal tetap berlaku walau kata sandi utama di GitHub diganti. */
 export const tandaTetap = async (env, v) => tanda({ ADMIN_PASSWORD: await rahasia(env) }, v);
 export const siap = (env) => sandiUtama(env).length >= 6;
+/** Kunci sandi untuk data rahasia di R2 (kunci AI, sambungan media sosial): secret KUNCI_DATA dari pemasangan, bukan berkas di R2. */
+export const sandiData = async (env) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`data|${env.KUNCI_DATA || await rahasia(env)}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 /**
  * Alamat ruang redaksi terenkripsi dan selalu berganti (pemilik, 28 Des 2026: „masuk loginya di sembunyikan, make 5x ketuk di
  * hari tgl bln thn paling atas … di encryption jgn /admin“). Lima ketukan pada tanggal meminta /<sandi>: AES-256-GCM berisi batas
