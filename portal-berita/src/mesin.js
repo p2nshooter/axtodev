@@ -8,7 +8,7 @@
  *   owner     ganti nama akun Owner; namanya datang dari masukan tertutup (atur.mjs), tidak pernah ada di repositori
  *   terbit    satu berita lengkap enam bahasa; kurang satu bahasa pun, tidak terbit (pemilik, 28 Des 2026)
  *   karya     karya 1/1 baru dari perawat · karya-pasang (alamat pencipta, masukan tertutup) · karya-cek · karya-pesanan
- *   tulis     satu permintaan ke model bahasa (pena.js) · kunci-ai   simpan kunci AI, terenkripsi · kunci-cek   ada berapa kunci yang bekerja
+ *   tulis     satu permintaan ke model bahasa (pena.js) · kunci-ai   simpan semua kunci dari satu teks atau berkas · kunci-cek   jumlahnya, dan uji satu penyedia
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
 import { cut, slugify, topik, json } from './alat.js';
@@ -19,7 +19,7 @@ import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 import { tambah, pasang, periksaJanji, pesanan } from './karya.js';
 import { gantiNama } from './redaksi.js';
-import { tulis, simpanKunci, daftarKunci } from './pena.js';
+import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci } from './pena.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
 const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
@@ -112,8 +112,8 @@ export async function mesin(req, env, ctx, u, asal) {
     return json({ ok: await simpanBahasa(env, b.bs, s, m, isi) });
   }
   if (b.act === 'tulis') return tulis(env, b);
-  if (b.act === 'kunci-ai') return json(await simpanKunci(env, b.k, b.asal));
-  if (b.act === 'kunci-cek') return json({ ok: true, n: (await daftarKunci(env)).filter((x) => !x.m).length });
+  if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal));
+  if (b.act === 'kunci-cek') { const d = await daftarKunci(env), uji = b.uji ? await ujiKunci(env, String(b.uji)) : undefined; return json({ ok: true, uji, kunci: Object.fromEntries(Object.entries(uji ? await daftarKunci(env) : d).map(([p, l]) => [p, { jumlah: l.length, ditolak: l.filter((x) => x.m).length, hidup: l.filter((x) => x.u && !x.m).length }])) }); }
   if (b.act === 'karya') return json(await tambah(env, b.l || []));
   if (b.act === 'karya-pasang') return json(await pasang(env, String(b.alamat || '')));
   if (b.act === 'karya-cek') return json(await periksaJanji(env, ctx));
