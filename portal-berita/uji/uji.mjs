@@ -84,8 +84,29 @@ await g(`${R}/hapus`, F({ slug: s })); ok('hapus dengan cadangan', (await g(`/be
 
 // ── semua pengaturan dinamis ──
 const atur = async (o) => { const h = await (await g(`${R}?t=pengaturan`)).text(), b = new URLSearchParams({ etag: /name="etag" value="([^"]*)"/.exec(h)[1] }); for (const m of h.matchAll(/<input[^>]*name="(\w+)"[^>]*value="([^"]*)"/g)) if (m[1] !== 'etag') b.append(m[1], m[2].replace(/&amp;/g, '&')); for (const [k, v] of Object.entries(o)) b.set(k, v); return g(`${R}/pengaturan`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: b.toString() }); };
-r = await atur({ name: 'Kabar Laut', email: 'redaksi@contoh.id', ig: 'https://www.instagram.com/contoh', adsense: '', adstxt: 'contoh.com, 123, DIRECT', target: '5' }); ok('simpan pengaturan', r.status === 303, r.status);
+r = await atur({ name: 'Kabar Laut', email: 'redaksi@contoh.id', ig: 'https://www.instagram.com/contoh', adsense: '', adstxt: 'contoh.com, 123, DIRECT', target_hari: '50' }); ok('simpan pengaturan', r.status === 303, r.status);
 t = await (await g('/kontak')).text(); ok('nama, email, dan akun ikut berubah', t.includes('Kabar Laut') && t.includes('redaksi@contoh.id') && t.includes('instagram.com/contoh') && !t.includes('Media Bahari</b>')); t = await (await g('/ads.txt')).text(); ok('AdSense tidak terhapus, baris tambahan ikut', t.includes('pub-1234567890123456') && t.includes('contoh.com, 123, DIRECT'));
+ok('target sehari dibagi ke semua menu', /dari 50 berita/.test(await (await g(R)).text()));
+
+// ── nama Owner, PIN, dan kata sandi admin utama ──
+{
+  const akun = async () => JSON.parse(await (await DATA.get('users.json')).text()), owner = R;
+  await g(`${R}/simpan`, fd({ ...B, title: 'Tulisan Owner sebelum namanya diganti di portal' }));
+  r = await g(`${R}/akun`, F({ act: 'simpan', id: 'pemilik-uji', nama: 'NAMA BARU Owner', pin: '24680' })); ok('nama dan PIN Owner diganti', r.status === 303 && /__Host-mb=nama-baru-owner\./.test(r.headers.get('set-cookie') || ''));
+  let x = await akun(); ok('akun pindah ke kunci baru', !x['pemilik-uji'] && x['nama-baru-owner']?.n === 'NAMA BARU Owner' && x['nama-baru-owner'].ku.includes('pemilik-uji'));
+  t = await (await g(owner)).text(); ok('dasbor menyapa dengan nama baru', t.includes('<b>NAMA BARU Owner</b>'), t.slice(0, 80));
+  r = await g(`${R}/akun`, F({ act: 'simpan', id: 'nama-baru-owner', nama: 'Penulis Uji', pin: '24680' })); ok('nama yang sudah dipakai ditolak', r.status === 400 && Object.keys(await akun()).length === 2);
+  r = await g(`${R}/akun`, F({ act: 'utama', sandi: 'pendek' })); ok('kata sandi pendek ditolak', r.status === 400);
+  r = await g(`${R}/akun`, F({ act: 'utama', sandi: 'sandi-baru-dari-portal' })); ok('kata sandi admin utama diganti', r.status === 303 && !(await (await DATA.get('kunci/utama.json')).text()).includes('sandi-baru'));
+  kuki = ''; const D = await (await g('/api/pintu', { method: 'POST' })).text(), masuk = (sandi, ip) => g(`${D}/masuk`, F({ sandi }, { 'cf-connecting-ip': ip }));
+  ok('masuk dengan kata sandi baru', (await masuk('sandi-baru-dari-portal', '10.0.0.7')).status === 303); kuki = ''; ok('kata sandi cadangan tetap berlaku', (await masuk(env.ADMIN_PASSWORD, '10.0.0.8')).status === 303); kuki = ''; ok('kata sandi lain ditolak', (await masuk('sandi-asal-asalan', '10.0.0.9')).status === 401);
+  r = await g(`${D}/masuk`, F({ peran: 'owner', nama_owner: 'nama-baru-owner', sandi: '24680' })); ok('masuk dengan PIN baru', r.status === 303); R = r.headers.get('location');
+  const pw = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), new TextEncoder().encode('mesin')))));
+  const mesin = (isi, k = pw) => situs.fetch(new Request(`${S}/api/mesin`, { method: 'POST', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json' }, body: JSON.stringify(isi) }), env, { waitUntil() {} });
+  ok('ganti nama lewat masukan tertutup', (await (await mesin({ act: 'owner', nama: 'Nama Kedua' })).json()).ok && (await akun())['nama-kedua']?.p === '24680'); ok('tanpa tanda tangan ditolak', (await mesin({ act: 'owner', nama: 'Peretas' }, 'x')).status === 401);
+  kuki = ''; r = await g(`${D}/masuk`, F({ peran: 'owner', nama_owner: 'nama-kedua', sandi: '24680' })); R = r.headers.get('location'); ok('masuk sesudah diganti mesin', r.status === 303);
+  const kunci = Object.keys(await akun()).length; ok('tidak ada akun ganda', kunci === 2);
+}
 r = await g(`${R}/halaman`, F({ slug: 'baru', menu: 'Karier', title: 'Karier di sini', body: 'Lowongan.' })); ok('halaman baru', (await g('/karier')).status === 200 && (await (await g('/')).text()).includes('/karier')); await g(`${R}/halaman`, F({ slug: 'karier', act: 'hapus' })); ok('halaman dihapus', (await g('/karier')).status === 404);
 kuki = ''; r = await g(`${P}/masuk`, F({ peran: 'writer', nama_writer: 'penulis-uji', sandi: '54321' })); const W = r.headers.get('location'); r = await g(`${W}?t=pengaturan`); ok('penulis tidak bisa membuka pengaturan', r.status === 303); r = await g(`${W}/simpan`, fd({ ...B, title: 'Tulisan penulis menunggu tinjauan redaksi dulu' })); ok('tulisan penulis menunggu tinjauan', (await g('/berita/tulisan-penulis-menunggu-tinjauan-redaksi-dulu')).status === 404);
 kuki = ''; ok('tanpa kuki kembali ke formulir', (await g(R)).status === 401);

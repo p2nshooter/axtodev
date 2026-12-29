@@ -1,0 +1,20 @@
+name: Atur Media Bahari
+# Mengirim pengaturan tertutup ke mediabahari.id (portal-berita/atur.mjs). Masukannya sudah terenkripsi; kosong = tampilkan kunci publiknya.
+on:
+  workflow_dispatch:
+    inputs: {isi: {description: 'Masukan terenkripsi', required: false, default: ''}}
+permissions: {contents: read}
+concurrency: {group: atur-bahari, cancel-in-progress: false}
+jobs:
+  atur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node portal-berita/atur.mjs
+        env:
+          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          ISI: ${{ inputs.isi }}

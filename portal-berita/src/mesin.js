@@ -5,6 +5,7 @@
  *   indeks    daftar objek a/ v/ m/ c/ per lembar                 baca      isi satu objek
  *   lengkapi  ganti kanal, topik, atau komentar satu berita       bersih    rapikan indeks depan dan catatan lama sesudah rawat
  *   kabari    IndexNow untuk berita yang baru tayang               bahasa    simpan satu terjemahan (es, ar, zh, hi)
+ *   owner     ganti nama akun Owner; namanya datang dari masukan tertutup (atur.mjs), tidak pernah ada di repositori
  *   terbit    satu berita lengkap enam bahasa; kurang satu bahasa pun, tidak terbit (pemilik, 28 Des 2026)
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
@@ -13,6 +14,7 @@ import { KODE } from './bahasa.js';
 import { depan, daftar, tayang, simpan, simpanBahasa, satu, pisah, key, lupakan, CATS, LAIN } from './data.js';
 import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
+import { gantiNama } from './redaksi.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
 const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
@@ -95,6 +97,10 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'bahasa' && LAIN.includes(b.bs)) {
     const s = slugify(b.slug), m = { t: cut(b.t, 160), e: cut(b.e, 260), ...(Array.isArray(b.tn) && b.tn.length ? { tn: b.tn.slice(0, 4).map((x) => cut(x, 60)) } : {}) }, isi = cut(b.body, 6e4); if (!s || m.t.length < 4 || isi.length < 300) return json({ error: 'isi kurang' }, 400);
     return json({ ok: await simpanBahasa(env, b.bs, s, m, isi) });
+  }
+  if (b.act === 'owner') {
+    const o = await env.DATA.get('users.json'), akun = o ? await o.json() : {}, k = Object.keys(akun).filter((x) => akun[x].r === 'owner'), n = cut(b.nama, 60); if (k.length !== 1 || !n) return json({ error: `akun owner: ${k.length}` }, 409);
+    return json({ ok: !!(await gantiNama(env, akun, k[0], n) && await env.DATA.put('users.json', JSON.stringify(akun), { onlyIf: { etagMatches: o.etag } })) });
   }
   if (b.act === 'kabari') { // berita yang baru tayang (termasuk yang terjadwal) ke IndexNow
     const l = (await depan(env)).a.filter((x) => tayang(x) && (b.slug || []).includes(x.slug)); if (!l.length) return json({ ok: true, n: 0 });

@@ -3,7 +3,7 @@
  * Penulis hanya menulis dan menyunting tulisannya sendiri; Admin menerbitkan dan mengatur situs; Owner juga mengelola akun.
  */
 import { esc, slugify, cut, ikon, tgl, waktu, varian, topik, topikDari, json } from './alat.js';
-import { CATS, depan, daftarSemua, baca, lupakan, satu, simpan, buang, pisah, match, catat, tayang, terbaru, pengaturan, halTambahan } from './data.js';
+import { CATS, depan, daftarSemua, baca, lupakan, satu, simpan, buang, pisah, match, catat, tayang, terbaru, pengaturan, halTambahan, targetMenu } from './data.js';
 import { ASET, keamanan, buatNonce, tema } from './tata.js';
 import { kanalEn, uraianKanal } from './kanal.js';
 import { SPRITE, MB } from './ikon.js';
@@ -40,6 +40,16 @@ async function simpanGambar(env, b) {
 /** Catatan kerja redaksi: kunci terbalik, sehingga list() selalu mulai dari yang terbaru. */
 const jejak = (env, ctx, n, a, t) => ctx.waitUntil(env.DATA.put(`log/${1e13 - Date.now()}-${crypto.randomUUID().slice(0, 6)}`, '', { customMetadata: { m: JSON.stringify({ n, a, t: cut(t, 120), d: new Date().toISOString() }) } }).catch(() => null));
 
+const hashPin = (env, k, pin) => tanda(env, `pw|${k}|${pin}`);
+/** Ganti nama akun. Kuncinya ikut berganti; tulisan lamanya tetap dikenali lewat ku (kunci lama) dan lama (nama lama). Hasil: kunci baru, atau kosong bila namanya tidak bisa dipakai. */
+export async function gantiNama(env, akun, k, n) {
+  const x = akun[k], b = slugify(n); if (!x || !b || (b !== k && Object.hasOwn(akun, b))) return '';
+  if (n !== x.n) x.lama = [...new Set([...(x.lama || []), x.n])].filter((y) => y !== n).slice(-10);
+  x.n = n; if (b === k || !x.p) return k;
+  x.ku = [...new Set([...(x.ku || []), k])].filter((y) => y !== b).slice(-10); x.h = await hashPin(env, b, x.p); delete akun[k]; akun[b] = x;
+  return b;
+}
+const UTAMA = 'kunci/utama.json';
 /** Syarat mutu dan SEO satu berita: [terpenuhi, keterangan]. */
 export function periksa(a) {
   const kata = String(a.body || '').split(/\s+/).filter(Boolean).length, t = String(a.t || '').length, e = String(a.e || '').length;
@@ -63,7 +73,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   env.cfgEtag = (await env.DATA.head('cfg.json'))?.etag || '';
   const kirim = req.method === 'POST', form = kirim && jalan !== '/unggah' ? await req.formData() : null, f = (k, n = 1e5) => cut(form?.get(k), n), q = u.searchParams;
   const U = await env.DATA.get('users.json'), akun = U ? await U.json() : {}, punya = (k) => Object.hasOwn(akun, k) && akun[k];
-  const hash = (k, pw) => tanda(env, `pw|${k}|${pw}`), simpanAkun = () => env.DATA.put('users.json', JSON.stringify(akun), { onlyIf: match(U?.etag) }).catch(() => null);
+  const hash = (k, pw) => hashPin(env, k, pw), simpanAkun = () => env.DATA.put('users.json', JSON.stringify(akun), { onlyIf: match(U?.etag) }).catch(() => null);
 
   /* ── masuk ── */
   let terkunci = false;
@@ -71,7 +81,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
     const k = form.has('peran') ? f(`nama_${f('peran')}`, 80) : '', x = punya(k); let h = '';
     if (!k && !form.has('peran')) { // admin utama: lima kali salah, tunggu 15 menit
       const kk = `kunci/${slugify(await tanda(env, `ip${req.headers.get('cf-connecting-ip')}`))}`, { n = 0, d = 0 } = (await env.DATA.head(kk))?.customMetadata || {}, salah = Date.now() - d < 9e5 ? +n : 0;
-      if (salah < 5 && await tanda(env, f('sandi')) === await tanda(env, env.ADMIN_PASSWORD)) h = 'master';
+      if (salah < 5 && (await tanda(env, f('sandi')) === await tanda(env, env.ADMIN_PASSWORD) || (await (await env.DATA.get(UTAMA))?.json())?.h === await tanda(env, `utama|${f('sandi')}`))) h = 'master';
       else if (salah < 5) await env.DATA.put(kk, '', { customMetadata: { n: String(salah + 1), d: String(Date.now()) } }).catch(() => null);
       else terkunci = true;
     }
@@ -89,7 +99,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   const aku = id ? punya(id) : { n: 'Redaksi', r: 'admin', h: 'master', master: true };
   if (!(exp > Date.now() && aku && !aku.off && sig === await tanda(env, `${id}|${exp}|${aku.h}`))) return halMasuk(env, { form, f, q, akun, punya, terkunci });
 
-  const bos = aku.r !== 'writer', kelola = aku.r === 'owner' || aku.master, milik = (a) => a.u ? a.u === id : a.by === aku.n;
+  const bos = aku.r !== 'writer', kelola = aku.r === 'owner' || aku.master, milik = (a) => a.u ? a.u === id || !!aku.ku?.includes(a.u) : a.by === aku.n || !!aku.lama?.includes(a.by);
   if (bos) env.kiriman = (await env.DATA.list({ prefix: 'k/', limit: 99 })).objects.length;
   const lihat = (o) => bingkai(env, { aku, ...o }), kabar = (teks, status = 400, aktif) => lihat({ judul: 'Belum tersimpan', status, aktif, isi: `<div class="kartu kosong">${ikon('awas')}<p>${teks}</p><p><button class="t" type="button" data-kembali>Kembali</button></p></div>` });
   const bentrok = () => kabar('Datanya baru saja diubah dari tempat lain. Kembali, muat ulang, lalu coba lagi.', 409), tidak = () => ke(P);
@@ -156,11 +166,11 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   /* ── dasbor ── */
   async function dasbor() {
     const [d, pop, log] = await Promise.all([depan(env, 0), baca(env, 'populer.json', 60), bos ? env.DATA.list({ prefix: 'log/', limit: 8, include: ['customMetadata'] }) : { objects: [] }]), hari = tgl(0, 'iso'), semua = bos ? d.a : d.a.filter(milik), live = semua.filter(tayang), kini = live.filter((a) => tgl(a.d, 'iso') === hari), nanti = semua.filter((a) => a.s === 'review'), jam = tgl(0, 'jam');
-    const per = env.cfg.cats.map((c) => [c, d.a.filter((a) => a.c === c && tayang(a) && tgl(a.d, 'iso') === hari).length]), penuh = per.filter(([, n]) => n >= env.cfg.target).length, sapa = +jam.slice(0, 2) < 11 ? 'Selamat pagi' : +jam.slice(0, 2) < 15 ? 'Selamat siang' : +jam.slice(0, 2) < 19 ? 'Selamat sore' : 'Selamat malam';
+    const per = env.cfg.cats.map((c) => [c, d.a.filter((a) => a.c === c && tayang(a) && tgl(a.d, 'iso') === hari).length]), sasar = targetMenu(env.cfg), sasaran = env.cfg.target_hari, sapa = +jam.slice(0, 2) < 11 ? 'Selamat pagi' : +jam.slice(0, 2) < 15 ? 'Selamat siang' : +jam.slice(0, 2) < 19 ? 'Selamat sore' : 'Selamat malam';
     const kotak = (i, n, l, h) => `<a class="angka" href="${P}${h}">${ikon(i)}<b>${n}</b><span>${l}</span></a>`, baris = (a) => `<li><a href="${P}?v=${a.slug}">${kecil(a)}<span><b>${esc(a.t)}</b><small>${esc(a.c)}, ${waktu(a.d, 'lengkap')}</small></span></a>${lencana(a)}</li>`;
     return lihat({ judul: 'Dasbor', aktif: '', isi: `<p class="sapa">${sapa}, <b>${esc(aku.n)}</b>. ${tgl(0, 'penuh')}, ${jam} WIB</p>
 <div class="angka4">${kotak('pena', kini.length, 'Tayang hari ini', '?t=berita&s=published')}${kotak('jam', nanti.length, 'Menunggu review', '?t=berita&s=review')}${bos ? kotak('lonceng', env.kiriman, 'Kiriman pembaca', '?t=kiriman') + kotak('grafik', angka(pop?.jumlah?.hari), 'Dibaca hari ini', '?t=statistik') : kotak('indeks', semua.length, 'Tulisan saya', '?t=berita')}</div>
-${bos ? `<section class="kartu"><header><h2>Target hari ini</h2><span class="lb ${penuh === per.length ? 'published' : 'review'}">${penuh} dari ${per.length} menu terpenuhi</span></header><p class="redup">Minimal ${env.cfg.target} berita per menu setiap hari. Mesin artikel berjalan pukul ${MESIN.slice(0, 2).join(', ')}, dan ${MESIN[2]} WIB.</p><div class="target">${per.map(([c, n]) => `<a href="${P}?t=berita&c=${encodeURIComponent(c)}" class="${n >= env.cfg.target ? 'ok' : ''}"><span>${esc(c)}</span><b>${n}/${env.cfg.target}</b><i style="--p:${Math.min(100, n * 100 / env.cfg.target)}%"></i></a>`).join('')}</div></section>` : ''}
+${bos ? `<section class="kartu"><header><h2>Target hari ini</h2><span class="lb ${kini.length >= sasaran ? 'published' : 'review'}">${kini.length} dari ${sasaran} berita</span></header><p class="redup">Target ${sasaran} berita setiap hari, ${sasar} per menu. Mesin artikel berjalan pukul ${MESIN.slice(0, 2).join(', ')}, dan ${MESIN[2]} WIB.</p><div class="target">${per.map(([c, n]) => `<a href="${P}?t=berita&c=${encodeURIComponent(c)}" class="${n >= sasar ? 'ok' : ''}"><span>${esc(c)}</span><b>${n}/${sasar}</b><i style="--p:${Math.min(100, n * 100 / sasar)}%"></i></a>`).join('')}</div></section>` : ''}
 <div class="kolom2"><section class="kartu"><header><h2>${nanti.length ? 'Menunggu review' : 'Terbaru'}</h2><a href="${P}?t=berita${nanti.length ? '&s=review' : ''}">Semua</a></header><ul class="daftar">${(nanti.length ? nanti : semua).slice(0, 6).map(baris).join('') || '<li class="redup">Belum ada berita. Mulai dari tombol Tulis berita.</li>'}</ul></section>
 ${bos ? `<section class="kartu"><header><h2>Terpopuler sepekan</h2><a href="${P}?t=statistik">Statistik</a></header><ol class="top">${(pop?.pekan || []).slice(0, 6).map((a) => `<li><a href="${P}?v=${a.slug}">${esc(a.t)}</a><small>${angka(a.n)} kali dibaca</small></li>`).join('') || '<li class="redup">Hitungan pembaca sedang dikumpulkan.</li>'}</ol></section>` : ''}</div>
 ${log.objects.length ? `<section class="kartu"><header><h2>Aktivitas terakhir</h2></header><ul class="jejak">${log.objects.map((o) => JSON.parse(o.customMetadata?.m || '{}')).map((x) => `<li><b>${esc(x.n)}</b> ${esc(x.a)}${x.t ? ` <span>${esc(x.t)}</span>` : ''} ${waktu(x.d, 'lengkap')}</li>`).join('')}</ul></section>` : ''}` });
@@ -264,7 +274,7 @@ ${bos && a.kom?.length ? `<section class="kartu"><h2>Komentar tayang</h2>${a.kom
   function halPengaturan() {
     const c = env.cfg, kunci = kelola ? '' : ' disabled', baris = [...c.cats, '', ''];
     return lihat({ judul: 'Pengaturan', aktif: 'pengaturan', isi: `<form class="borang" method="post" action="${P}/pengaturan"><input type="hidden" name="etag" value="${esc(env.cfgEtag)}"><section class="kartu"><h2>Identitas</h2>${TEKS.map(([k, l, n]) => `<label>${l}<input name="${k}" maxlength="${n}" value="${esc(c[k])}"></label>`).join('')}</section>
-<section class="kartu"><h2>Menu berita</h2><p class="redup">Mesin artikel otomatis mengikuti daftar ini. Kosongkan nama untuk menghapus menu. Bila namanya diganti, berita lamanya ikut pindah dalam beberapa jam.</p><label>Target berita per menu setiap hari<input name="target" type="number" min="1" max="60" value="${c.target}"></label>${baris.map((x, i) => { const s = slugify(x); return `<fieldset class="mn"><legend>${x ? esc(x) : 'Menu baru'}</legend><input type="hidden" name="kl" value="${esc(x)}"><label>Nama<input name="kn" maxlength="40" value="${esc(x)}"></label><label>Nama Inggris<input name="ke" maxlength="40" value="${x ? esc(kanalEn(s, x)) : ''}"></label><label>Uraian untuk pembaca dan mesin pencari<input name="kd" maxlength="200" value="${x ? esc(uraianKanal(s, x)) : ''}"></label></fieldset>`; }).join('')}</section>
+<section class="kartu"><h2>Menu berita</h2><p class="redup">Mesin artikel otomatis mengikuti daftar ini. Kosongkan nama untuk menghapus menu. Bila namanya diganti, berita lamanya ikut pindah dalam beberapa jam.</p><label>Target berita setiap hari, semua menu<input name="target_hari" type="number" min="1" max="600" value="${c.target_hari}"></label>${baris.map((x, i) => { const s = slugify(x); return `<fieldset class="mn"><legend>${x ? esc(x) : 'Menu baru'}</legend><input type="hidden" name="kl" value="${esc(x)}"><label>Nama<input name="kn" maxlength="40" value="${esc(x)}"></label><label>Nama Inggris<input name="ke" maxlength="40" value="${x ? esc(kanalEn(s, x)) : ''}"></label><label>Uraian untuk pembaca dan mesin pencari<input name="kd" maxlength="200" value="${x ? esc(uraianKanal(s, x)) : ''}"></label></fieldset>`; }).join('')}</section>
 <section class="kartu"><h2>Media sosial</h2>${SOSIAL.map(([k, l]) => `<label>${l}<input name="${k}" maxlength="200" inputmode="url" placeholder="https://" value="${esc(c[k])}"></label>`).join('')}</section>
 <section class="kartu"><h2>Iklan AdSense</h2>${kelola ? '' : '<p class="redup">Hanya Owner yang dapat mengubah bagian ini.</p>'}<label>Kode penayang<input name="adsense" maxlength="24" value="${esc(c.adsense)}" placeholder="pub-1234567890123456"${kunci}></label><p class="redup">Dipakai di ads.txt, tag meta, dan cuplikan kode setiap halaman. Kolom yang dikosongkan tidak menghapus kode yang terpasang.</p><label>Baris ads.txt tambahan, satu per baris<textarea name="adstxt" rows="3"${kunci}>${esc(c.adstxt)}</textarea></label></section>
 <section class="kartu"><h2>Mesin pencari</h2><label>Judul beranda<input name="seo_t" maxlength="90" value="${esc(c.seo_t)}" placeholder="${esc(`${c.name}: Berita Bahari, Nasional, dan Daerah Terkini`)}"></label><label>Uraian beranda<textarea name="seo_d" rows="3" maxlength="200">${esc(c.seo_d)}</textarea></label><label>Judul beranda (Inggris)<input name="seo_t_en" maxlength="90" value="${esc(c.seo_t_en)}"></label><label>Uraian beranda (Inggris)<textarea name="seo_d_en" rows="3" maxlength="200">${esc(c.seo_d_en)}</textarea></label></section>
@@ -282,7 +292,7 @@ ${bos && a.kom?.length ? `<section class="kartu"><h2>Komentar tayang</h2>${a.kom
       for (const [k, , n] of TEKS) c[k] = f(k, n); c.name ||= env.SITE_NAME;
       const kn = form.getAll('kn'), kl = form.getAll('kl'), en = form.getAll('ke'), kd = form.getAll('kd'), info = {}, cats = []; c.ganti ||= {};
       kn.forEach((x, i) => { const n = cut(x, 40), s = slugify(n); if (!s || cats.some((y) => slugify(y) === s)) return; cats.push(n); info[s] = { en: cut(en[i], 40), d: cut(kd[i], 200) }; delete c.ganti[n]; if (kl[i] && kl[i] !== n) c.ganti[cut(kl[i], 40)] = n; });
-      c.cats = cats.length ? cats.slice(0, 16) : CATS; c.kanal_info = info; c.target = Math.min(20, Math.max(1, parseInt(f('target'), 10) || 2));
+      c.cats = cats.length ? cats.slice(0, 16) : CATS; c.kanal_info = info; c.target_hari = Math.min(600, Math.max(1, parseInt(f('target_hari'), 10) || 100)); delete c.target;
       for (const [k] of SOSIAL) c[k] = /^https:\/\/[\w.-]+\/\S*$/.test(f(k, 200)) ? f(k, 200) : '';
       if (kelola) { const p = /^(?:ca-)?(pub-\d{16})$/.exec(f('adsense', 24)); if (p) c.adsense = p[1]; c.adstxt = f('adstxt', 2000).split('\n').map((x) => x.trim()).filter((x) => /^[\w.-]+,\s*[\w-]+,\s*(?:DIRECT|RESELLER)(?:,\s*\w+)?$/i.test(x)).join('\n'); }
       const pel = f('pelabuhan', 4000).split('\n').map((x) => x.split('|').map((y) => y.trim())).filter((x) => x.length === 3 && x[0] && /^\d\d\.\d\d\.\d\d\.\d{4}$/.test(x[2])).slice(0, 24); if (pel.length) c.pelabuhan = pel; else delete c.pelabuhan;
@@ -293,19 +303,26 @@ ${bos && a.kom?.length ? `<section class="kartu"><h2>Komentar tayang</h2>${a.kom
   }
 
   /* ── akun ── */
-  function halAkun() {
-    const bisa = [...(aku.master && !Object.values(akun).some((x) => x.r === 'owner') ? [['owner', 'Owner']] : []), ['writer', 'Penulis'], ['admin', 'Admin']], lima = 'inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off"';
-    return lihat({ judul: 'Akun', aktif: 'akun', isi: `<form class="kartu borang" method="post" action="${P}/akun"><h2>Tambah akun</h2><div class="deret"><label>Nama<input name="name" maxlength="60" required></label><label>Peran<select name="role">${pilihan(bisa, 'writer')}</select></label><label>PIN 5 angka<input name="pin" value="${acakPin()}" ${lima} required></label></div><button class="t" name="act" value="baru">Buat akun</button></form>${Object.entries(akun).map(([k, x]) => `<form class="kartu borang orang" method="post" action="${P}/akun"><header><span class="av">${esc(x.n.slice(0, 1).toUpperCase())}</span><h2>${esc(x.n)}</h2><span class="lb ${x.off ? 'bahaya' : 'published'}">${PERAN[x.r]}${x.off ? ', diblokir' : ''}</span></header><input type="hidden" name="id" value="${k}">${x.lock > Date.now() ? '<p class="redup">Terkunci karena salah PIN. Simpan atau acak PIN untuk membukanya.</p>' : ''}<label>PIN<span class="pw"><input type="password" name="pin" value="${esc(x.p)}" ${lima}><button type="button" data-lihat>Lihat</button></span></label><div class="deret"><button class="t" name="act" value="pin">Simpan PIN</button><button class="t garis" name="act" value="acak">Acak PIN</button>${aku.master || x.r !== 'owner' ? `<button class="t garis" name="act" value="blokir">${x.off ? 'Aktifkan' : 'Blokir'}</button><button class="t bahaya" name="act" value="hapus" data-yakin="Hapus akun ${esc(x.n)}?">Hapus</button>` : ''}</div></form>`).join('')}` });
+  async function halAkun() {
+    const kini = await (await env.DATA.get(UTAMA))?.json(), bisa = [...(aku.master && !Object.values(akun).some((x) => x.r === 'owner') ? [['owner', 'Owner']] : []), ['writer', 'Penulis'], ['admin', 'Admin']], lima = 'inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off"';
+    return lihat({ judul: 'Akun', aktif: 'akun', isi: `<form class="kartu borang" method="post" action="${P}/akun"><h2>Tambah akun</h2><div class="deret"><label>Nama<input name="name" maxlength="60" required></label><label>Peran<select name="role">${pilihan(bisa, 'writer')}</select></label><label>PIN 5 angka<input name="pin" value="${acakPin()}" ${lima} required></label></div><button class="t" name="act" value="baru">Buat akun</button></form>${Object.entries(akun).map(([k, x]) => `<form class="kartu borang orang" method="post" action="${P}/akun"><header><span class="av">${esc(x.n.slice(0, 1).toUpperCase())}</span><h2>${esc(x.n)}</h2><span class="lb ${x.off ? 'bahaya' : 'published'}">${PERAN[x.r]}${x.off ? ', diblokir' : ''}</span></header><input type="hidden" name="id" value="${k}">${x.lock > Date.now() ? '<p class="redup">Terkunci karena salah PIN. Simpan atau acak PIN untuk membukanya.</p>' : ''}<label>Nama<input name="nama" maxlength="60" value="${esc(x.n)}" autocomplete="off" required></label><label>PIN<span class="pw"><input type="password" name="pin" value="${esc(x.p)}" ${lima}><button type="button" data-lihat>Lihat</button></span></label><div class="deret"><button class="t" name="act" value="simpan">Simpan</button><button class="t garis" name="act" value="acak">Acak PIN</button>${aku.master || x.r !== 'owner' ? `<button class="t garis" name="act" value="blokir">${x.off ? 'Aktifkan' : 'Blokir'}</button><button class="t bahaya" name="act" value="hapus" data-yakin="Hapus akun ${esc(x.n)}?">Hapus</button>` : ''}</div></form>`).join('')}<form class="kartu borang" method="post" action="${P}/akun"><h2>Kata sandi admin utama</h2><p class="redup">Untuk tautan Masuk sebagai admin utama di halaman masuk. ${kini?.d ? `Terakhir diganti di sini ${tgl(kini.d, 'lengkap')}.` : 'Belum pernah diganti dari portal.'} Lupa kata sandinya? Buat yang baru di sini. Kata sandi yang tersimpan di GitHub tetap berlaku sebagai cadangan.</p><label>Kata sandi baru, sedikitnya 10 huruf atau angka<span class="pw"><input type="password" name="sandi" minlength="10" maxlength="100" autocomplete="new-password" required><button type="button" data-lihat>Lihat</button></span></label><button class="t" name="act" value="utama">Simpan kata sandi</button></form>` });
   }
   async function simpanAkunBaru() {
-    const act = f('act'); if (act === 'baru') {
+    const act = f('act'); if (act === 'utama') {
+      const s = f('sandi', 100); if (s.length < 10) return kabar('Kata sandi admin utama sedikitnya 10 huruf atau angka.');
+      await env.DATA.put(UTAMA, JSON.stringify({ h: await tanda(env, `utama|${s}`), d: new Date().toISOString() })); jejak(env, ctx, aku.n, 'mengganti kata sandi admin utama', ''); return ke(`${P}?t=akun`);
+    }
+    if (act === 'baru') {
       const n = f('name', 60), k = slugify(n), r = f('role'); if (!k || punya(k) || !/^\d{5}$/.test(f('pin')) || !['writer', 'admin', ...(aku.master ? ['owner'] : [])].includes(r)) return kabar('Nama sudah dipakai atau PIN bukan 5 angka.');
       akun[k] = { n, r, p: f('pin'), h: await hash(k, f('pin')) }; jejak(env, ctx, aku.n, 'membuat akun', n); return await simpanAkun() ? ke(`${P}?t=akun`) : bentrok();
     }
-    const k = f('id', 80), x = punya(k); if (!x || !(aku.master || x.r !== 'owner' || (k === id && ['pin', 'acak'].includes(act)))) return ke(`${P}?t=akun`);
-    const p = act === 'acak' ? acakPin() : f('pin'); if (act === 'pin' || act === 'acak') { if (!/^\d{5}$/.test(p)) return kabar('PIN harus 5 angka.'); Object.assign(x, { p, h: await hash(k, p), fail: 0, lock: 0 }); }
-    if (act === 'blokir') x.off = !x.off; if (act === 'hapus') delete akun[k]; jejak(env, ctx, aku.n, { pin: 'mengganti PIN', acak: 'mengacak PIN', blokir: x.off ? 'memblokir' : 'mengaktifkan', hapus: 'menghapus akun' }[act] || 'mengubah akun', x.n);
-    return await simpanAkun() ? ke(`${P}?t=akun`) : bentrok();
+    const k = f('id', 80), x = punya(k); if (!x || !(aku.master || x.r !== 'owner' || (k === id && ['simpan', 'pin', 'acak'].includes(act)))) return ke(`${P}?t=akun`);
+    const p = act === 'acak' ? acakPin() : f('pin'); if (['simpan', 'pin', 'acak'].includes(act)) { if (!/^\d{5}$/.test(p)) return kabar('PIN harus 5 angka.'); Object.assign(x, { p, h: await hash(k, p), fail: 0, lock: 0 }); }
+    if (act === 'blokir') x.off = !x.off; if (act === 'hapus') delete akun[k]; const kb = act === 'simpan' ? await gantiNama(env, akun, k, f('nama', 60)) : k; if (!kb) return kabar('Nama kosong atau sudah dipakai akun lain.');
+    jejak(env, ctx, aku.n, { simpan: 'memperbarui akun', pin: 'mengganti PIN', acak: 'mengacak PIN', blokir: x.off ? 'memblokir' : 'mengaktifkan', hapus: 'menghapus akun' }[act] || 'mengubah akun', x.n);
+    if (!await simpanAkun()) return bentrok();
+    if (k !== id || !akun[kb]) return ke(`${P}?t=akun`); // akun sendiri: sesinya mengikuti kunci dan PIN yang baru
+    const sampai = Date.now() + 432e5; return ke(`${P}?t=akun`, { 'set-cookie': kuki(`${kb}.${sampai}.${await tanda(env, `${kb}|${sampai}|${x.h}`)}`) });
   }
 }
 const acakPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e5).padStart(5, '0');
