@@ -6,6 +6,8 @@
  *   lengkapi  ganti kanal, topik, bahasa, atau komentar berita    bersih    rapikan indeks depan dan catatan lama sesudah rawat
  *   kabari    IndexNow untuk berita yang baru tayang               bahasa    simpan satu terjemahan (es, ar, zh, hi)
  *   owner     ganti nama akun Owner; namanya datang dari masukan tertutup (atur.mjs), tidak pernah ada di repositori
+ *   notifikasi  pilih berita terpenting dan kirim satu lembar notifikasi (kabar.js); { lanjut } hanya meneruskan
+ *   koreksi   catatan koreksi di bawah berita dan di halaman Koreksi
  *   terbit    satu berita lengkap enam bahasa; kurang satu bahasa pun, tidak terbit (pemilik, 28 Des 2026)
  *   karya     karya 1/1 baru dari perawat · karya-pasang (alamat pencipta, masukan tertutup) · karya-cek · karya-pesanan
  *   sambung   simpan token sebuah kanal autopost · denyut   satu denyut autopost (sosial.js), cadangan bila jam Cloudflare diam
@@ -15,13 +17,15 @@
 import { cut, slugify, topik, json } from './alat.js';
 import { KODE } from './bahasa.js';
 import { kode, slugU } from './alamat.js';
-import { depan, daftar, tayang, simpan, simpanBahasa, satu, pisah, key, lupakan, judulLain, CATS, LAIN } from './data.js';
+import { depan, daftar, tayang, pengaturan, koreksi, simpan, simpanBahasa, satu, pisah, key, lupakan, judulLain, CATS, LAIN } from './data.js';
 import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 import { tambah, pasang, periksaJanji, pesanan } from './karya.js';
 import { gantiNama } from './redaksi.js';
 import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci, daftarModel } from './pena.js';
 import { tempelToken, tik } from './sosial.js';
+import { kawasan } from './kawasan.js';
+import { kabarOtomatis, lanjutKabar } from './kabar.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
 const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|film\/[\w-]{11}\.mp4|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
@@ -67,7 +71,8 @@ export async function mesin(req, env, ctx, u, asal) {
     const lengkap = (x, k) => cut(x?.t, 160).length > (k === 'zh' ? 5 : 11) && cut(x?.e, 260).length > (k === 'zh' ? 9 : 24) && String(x?.body || '').length > (k === 'zh' ? 700 : 2000) && nama(x).length === tg.length;
     const kurang = [...(lengkap({ ...a, tn: tg }, '') ? [] : ['id']), ...KODE.filter((k) => !lengkap(B[k], k))]; if (kurang.length) return json({ error: 'belum lengkap', kurang }, 400);
     for (const [n, data] of Object.entries(b.images || {})) if (/^[\w-]+\.(?:webp|jpg)$/.test(n)) await env.DATA.put(`m/${n}`, unb64(data), { httpMetadata: { contentType: TIPE[n.split('.').pop()] } });
-    const m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'review' ? 'review' : 'published', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(B.en.t, 150), e_en: cut(B.en.e, 250), tg, tn_en: nama(B.en), bh: [...LAIN], u: cut(a.refs?.[0]?.u, 300), ai: 1, ...(a.pn > 0 ? { pn: Math.round(a.pn) } : {}) }, dasar = slugify(m.t).slice(0, 74);
+    const m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'review' ? 'review' : 'published', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(B.en.t, 150), e_en: cut(B.en.e, 250), tg, tn_en: nama(B.en), bh: [...LAIN], u: cut(a.refs?.[0]?.u, 300), ai: 1, ...(a.pn > 0 ? { pn: Math.round(a.pn) } : {}) }, dasar = slugify(m.t).slice(0, 74); m.kw = kawasan(m);
+    const ada = await satu(env, dasar); if (ada && ada.s === 'published' && !ada.tarik) return json({ error: 'berita dengan judul ini sudah tayang' }, 409); // dulu menjadi salinan berakhiran -2
     for (let n = 1; n < 6; n += 1) {
       const slug = n === 1 ? dasar : `${dasar}-${n}`; if (await env.DATA.head(key(slug))) continue;
       // terjemahan dulu, induknya terakhir: begitu beritanya terlihat, keenam bahasanya sudah ada
@@ -80,7 +85,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'publish') {
     for (const [nama, data] of Object.entries(b.images || {})) if (/^[\w-]+\.(?:webp|jpg)$/.test(nama)) await env.DATA.put(`m/${nama}`, unb64(data), { httpMetadata: { contentType: TIPE[nama.split('.').pop()] } });
     const a = b.article, m = { t: cut(a.t, 150), c: cut(a.c, 40) || CATS[0], e: cut(a.e, 250), i: /^\/media\/[\w.-]+$/.test(a.i) ? a.i : '', s: a.s === 'published' ? 'published' : 'review', by: 'Redaksi AI', d: new Date().toISOString(), t_en: cut(a.t_en, 150), e_en: cut(a.e_en, 250), u: cut(a.refs?.[0]?.u, 300), ai: 1, ...(a.pn > 0 ? { pn: Math.round(a.pn) } : {}) };
-    m.tg = topik(m, String(a.body || ''));
+    m.tg = topik(m, String(a.body || '')); m.kw = kawasan(m);
     const dasar = slugify(m.t).slice(0, 74);
     for (let n = 1; n < 6; n += 1) {
       const slug = n === 1 ? dasar : `${dasar}-${n}`;
@@ -98,6 +103,7 @@ export async function mesin(req, env, ctx, u, asal) {
     const [m, isi] = pisah(a);
     if (Array.isArray(b.tg)) m.tg = b.tg.map((x) => cut(x, 60)).filter(Boolean).slice(0, 4); else if (!Array.isArray(m.tg)) m.tg = topik(m, String(a.body || ''));
     if (b.c) m.c = cut(b.c, 40);
+    m.kw = kawasan(m);
     if (Array.isArray(b.bh)) {
       m.bh = [...new Set([...(m.bh || []), ...b.bh])].filter((k) => LAIN.includes(k));
       // judul setiap bahasa menjadi alamatnya; kode beritanya dicatat untuk berita dari sebelum alamat berbahasa ada
@@ -107,12 +113,14 @@ export async function mesin(req, env, ctx, u, asal) {
     if (Number.isFinite(b.pn)) m.pn = Math.round(b.pn);
     if (b.t_en && b.body_en && !a.body_en) { m.t_en = cut(b.t_en, 150); m.e_en = cut(b.e_en, 250); isi.body_en = cut(b.body_en, 6e4); }
     if (Array.isArray(b.kom)) isi.kom = b.kom.slice(0, 200).map((x) => ({ name: cut(x.name, 60), text: cut(x.text, 1000), d: cut(x.d, 30) }));
-    return json({ ok: !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }), tg: m.tg });
+    return json({ ok: !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }), tg: m.tg, kw: m.kw });
   }
   if (b.act === 'bahasa' && LAIN.includes(b.bs)) {
     const s = slugify(b.slug), m = { t: cut(b.t, 160), e: cut(b.e, 260), ...(Array.isArray(b.tn) && b.tn.length ? { tn: b.tn.slice(0, 4).map((x) => cut(x, 60)) } : {}) }, isi = cut(b.body, 6e4); if (!s || m.t.length < 4 || isi.length < 300) return json({ error: 'isi kurang' }, 400);
     return json({ ok: await simpanBahasa(env, b.bs, s, m, isi) });
   }
+  if (b.act === 'notifikasi') return json({ ok: true, slug: b.lanjut ? '' : await kabarOtomatis({ ...env, cfg: await pengaturan(env) }), ...await lanjutKabar(env, asal) });
+  if (b.act === 'koreksi') return json({ ok: await koreksi(env, String(b.slug || ''), { j: cut(b.j, 10), b: Array.isArray(b.b) ? b.b : [], t: cut(b.t, 400), t_en: cut(b.t_en, 400) }) });
   if (b.act === 'tulis') return tulis(env, b);
   if (b.act === 'sambung') { const r = await tempelToken(env, String(b.k || ''), b.token); return json(r.galat ? { error: r.galat } : { ok: true }, r.galat ? 400 : 200); }
   if (b.act === 'denyut') return json({ ok: true, ...await tik(env, asal) });

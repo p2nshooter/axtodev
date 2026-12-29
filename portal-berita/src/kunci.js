@@ -27,7 +27,7 @@ export const siap = (env) => sandiUtama(env).length >= 6;
 const INDUK = 'kunci/induk.json';
 let induk;
 export async function sandiData(env) {
-  if (induk?.untuk === env.KUNCI_DATA) return induk.k;
+  if (induk && induk.untuk === env.KUNCI_DATA) return induk.k;
   const sidik = (t) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)), aes = (r) => crypto.subtle.importKey('raw', r, 'AES-GCM', false, ['encrypt', 'decrypt']), dari = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const kek = await Promise.all([env.KUNCI_DATA, env.KUNCI_DATA2].map(async (x) => (x ? aes(await sidik(`induk|${x}`)) : null))), o = kek[0] || kek[1] ? await env.DATA.get(INDUK) : null, v = o ? (await o.json()).b || [] : []; let isi = null; const usang = [];
   for (const [i, k] of kek.entries()) if (k) { const [iv, c] = String(v[i] || '').split('.'), r = c ? await crypto.subtle.decrypt({ name: 'AES-GCM', iv: dari(iv) }, k, dari(c)).catch(() => null) : null; if (r) isi ||= new Uint8Array(r); else usang.push(i); }

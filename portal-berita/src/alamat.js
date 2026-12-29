@@ -17,17 +17,21 @@ const KATA = {
   indeks: ['news-index', '新闻目录', 'indice-de-noticias', 'فهرس-الأخبار', 'समाचार-सूची'], video: ['videos', '视频', 'videos', 'فيديو', 'वीडियो'], terpopuler: ['most-read', '热门阅读', 'mas-leidas', 'الأكثر-قراءة', 'सबसे-ज़्यादा-पढ़ी-गई'],
   'info-bahari': ['sea-info', '海洋信息', 'info-del-mar', 'معلومات-البحر', 'समुद्री-जानकारी'], 'info-harian': ['daily-info', '每日信息', 'info-diaria', 'معلومات-يومية', 'दैनिक-जानकारी'], cari: ['search', '搜索', 'buscar', 'بحث', 'खोजें'],
   galeri: ['gallery', '图库', 'galeria', 'معرض-الصور', 'गैलरी'], aplikasi: ['app', '应用', 'aplicacion', 'التطبيق', 'ऐप'], tersimpan: ['for-you', '为您推荐', 'para-usted', 'لك', 'आपके-लिए'],
+  dunia: ['world-regions', '全球地区', 'mundo-por-regiones', 'مناطق-العالم', 'दुनिया-के-क्षेत्र'],
   rangkuman: ['briefing', '今日要闻', 'resumen', 'الموجز', 'सारांश'], lapor: ['send-a-story', '投稿', 'enviar-una-noticia', 'أرسل-خبرا', 'खबर-भेजें'], karya: ['art', '艺术品', 'obras', 'أعمال-فنية', 'कलाकृतियाँ'],
   tentang: ['about-us', '关于我们', 'quienes-somos', 'من-نحن', 'हमारे-बारे-में'], redaksi: ['newsroom', '编辑部', 'redaccion', 'هيئة-التحرير', 'संपादकीय'], kontak: ['contact', '联系我们', 'contacto', 'اتصل-بنا', 'संपर्क'],
   'pedoman-media-siber': ['cyber-media-guidelines', '网络媒体准则', 'directrices-para-medios-digitales', 'إرشادات-الإعلام-الرقمي', 'डिजिटल-मीडिया-दिशानिर्देश'], koreksi: ['corrections', '更正与答复权', 'correcciones', 'التصحيح-وحق-الرد', 'सुधार'],
   'kecerdasan-buatan': ['how-we-use-ai', '我们如何使用人工智能', 'como-usamos-la-ia', 'كيف-نستخدم-الذكاء-الاصطناعي', 'हम-ai-का-उपयोग-कैसे-करते-हैं'], disclaimer: ['disclaimer', '免责声明', 'aviso-legal', 'إخلاء-المسؤولية', 'अस्वीकरण'],
   syarat: ['terms-of-use', '使用条款', 'condiciones-de-uso', 'شروط-الاستخدام', 'उपयोग-की-शर्तें'], privasi: ['privacy-policy', '隐私政策', 'politica-de-privacidad', 'سياسة-الخصوصية', 'गोपनीयता-नीति'],
 };
+/** Kawasan dunia (kawasan.js), kata kedua di alamat /dunia/…. */
+const WILAYAH = { asia: ['asia', '亚洲', 'asia', 'آسيا', 'एशिया'], 'timur-tengah': ['middle-east', '中东', 'oriente-medio', 'الشرق-الأوسط', 'मध्य-पूर्व'], eropa: ['europe', '欧洲', 'europa', 'أوروبا', 'यूरोप'], amerika: ['americas', '美洲', 'america', 'الأمريكتان', 'अमेरिका-महाद्वीप'], afrika: ['africa', '非洲', 'africa', 'أفريقيا', 'अफ़्रीका'], oseania: ['oceania', '大洋洲', 'oceania', 'أوقيانوسيا', 'ओशिनिया'] };
 /** Jangkar di dalam halaman; id elemennya ditulis dengan jk(). */
-const JANGKAR = { gempa: ['earthquakes', '地震', 'terremotos', 'الزلازل', 'भूकंप'], peringatan: ['warnings', '预警', 'alertas', 'التحذيرات', 'चेतावनी'], jajak: ['poll', '投票', 'encuesta', 'استطلاع', 'मतदान'], komentar: ['comments', '评论', 'comentarios', 'التعليقات', 'टिप्पणियाँ'] };
+const JANGKAR = { gempa: ['earthquakes', '地震', 'terremotos', 'الزلازل', 'भूकंप'], peringatan: ['warnings', '预警', 'alertas', 'التحذيرات', 'चेतावनी'], jajak: ['poll', '投票', 'encuesta', 'استطلاع', 'मतदान'], komentar: ['comments', '评论', 'comentarios', 'التعليقات', 'टिप्पणियाँ'], ralat: ['corrections-log', '更正记录', 'registro-de-correcciones', 'سجل-التصحيحات', 'सुधार-सूची'] };
 const NO = Object.fromEntries(KODE.map((k) => [k, ['en', 'zh', 'es', 'ar', 'hi'].indexOf(k)])), baku = (x) => x.normalize('NFC');
-for (const l of [...Object.values(KATA), ...Object.values(JANGKAR)]) l.forEach((x, i) => { l[i] = baku(x); });
+for (const l of [...Object.values(KATA), ...Object.values(JANGKAR), ...Object.values(WILAYAH)]) l.forEach((x, i) => { l[i] = baku(x); });
 const DARI = Object.fromEntries(KODE.map((k) => [k, new Map(Object.entries(KATA).map(([id, l]) => [l[NO[k]], id]))]));
+const wilayahDari = (bs, x) => Object.keys(WILAYAH).find((k) => k === x || WILAYAH[k][NO[bs]] === x) || x;
 export const kata = (k, bs) => (bs ? KATA[k][NO[bs]] : k);
 export const jk = (k, bs) => (bs ? JANGKAR[k][NO[bs]] : k);
 export const URUTAN = KODE.map((k) => [k, KATA.berita[NO[k]]]);
@@ -63,7 +67,7 @@ export function al(bs, j) {
   if (jalan === '/') r = `/${bs}`;
   else if (jalan.includes('.')) { const f = /^\/feed\/([\w-]+)\.xml$/.exec(jalan); r = f ? encodeURI(`/${bs}/feed/${petaKanal(bs).ke.get(f[1]) || f[1]}.xml`) : `/${bs}${jalan}`; } else if (a === 'berita' && b) r = alBerita(bs, b);
   else if (a === 'topik' && b) r = alTopik(bs, b);
-  else r = encodeURI(`/${bs}/${KATA[a]?.[NO[bs]] || petaKanal(bs).ke.get(a) || a}${b ? `/${a === 'penulis' ? penulisKe(bs, b) : b}` : ''}`);
+  else r = encodeURI(`/${bs}/${KATA[a]?.[NO[bs]] || petaKanal(bs).ke.get(a) || a}${b ? `/${a === 'penulis' ? penulisKe(bs, b) : a === 'dunia' ? WILAYAH[b]?.[NO[bs]] || b : b}` : ''}`);
   r += ekor; if (ingat.size > 3000) ingat.clear(); ingat.set(k, r); return r;
 }
 /** Alamat dari teks redaksi atau catatan lama, apa pun awalan bahasanya, menjadi bentuk Indonesianya. */
@@ -83,5 +87,5 @@ export function indo(bs, p) {
   const w = DARI[bs].get(a) || (KATA[a] ? a : kanal(a)); if (b === undefined) return { j: `/${w}` };
   if (w === 'berita' && a !== 'berita') return { j: `/berita/${b}`, kode: (/(?:^|-)([0-9a-z]{8})$/.exec(b) || [])[1] || '-' };
   if (w === 'topik' && a !== 'topik') return { j: `/topik/${b}`, topik: b };
-  return { j: `/${w}/${w === 'penulis' ? penulisDari(bs, b) : b}` };
+  return { j: `/${w}/${w === 'penulis' ? penulisDari(bs, b) : w === 'dunia' ? wilayahDari(bs, b) : b}` };
 }

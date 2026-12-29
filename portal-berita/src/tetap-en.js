@@ -195,6 +195,8 @@ These terms may be updated. The latest version is always on this page.`],
 - Your language, saved stories, reading history, the sections and topics you follow, text size, dark mode, and the city for prayer times are kept only on your device.
 - If you tap Nearest city, the location is used only on your device and is never sent to us.
 - Our network provider, Cloudflare, processes IP addresses to deliver pages and to stop attacks.
+- If you switch on alerts, we store the delivery address your browser gives us and your language, without a name. That address is deleted as soon as you switch the alerts off.
+- For advertisements we place ourselves, we only count how often they are shown and tapped each day, without cookies and without reader data.
 
 ## Advertising and third-party cookies
 

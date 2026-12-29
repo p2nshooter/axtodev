@@ -159,6 +159,8 @@ const zh = {
 - 语言、收藏、阅读历史、关注的频道与话题、字号、深色模式以及礼拜时间的城市只保存在您的设备上。
 - 点击“最近的城市”时，位置只在您的设备上使用，不会发送给我们。
 - 我们的网络服务商 Cloudflare 会处理 IP 地址，以便传送页面并阻止攻击。
+- 如果您开启通知，我们会保存浏览器提供的推送地址和您的语言，不含姓名。您关闭通知后，该地址会立即删除。
+- 对于我们自行投放的广告，我们只统计每天的展示和点击次数，不使用 Cookie，也不收集读者数据。
 
 ## 广告与第三方 Cookie
 
@@ -354,6 +356,8 @@ Estas condiciones pueden actualizarse. La última versión está siempre en esta
 - El idioma, las noticias guardadas, el historial de lectura, las secciones y temas que sigue, el tamaño del texto, el modo oscuro y la ciudad de los horarios de oración se guardan solo en su dispositivo.
 - Si toca Ciudad más cercana, la ubicación se usa solo en su dispositivo y no se nos envía.
 - Nuestro proveedor de red, Cloudflare, trata direcciones IP para entregar las páginas y frenar ataques.
+- Si activa los avisos, guardamos la dirección de envío que facilita su navegador y su idioma, sin ningún nombre. Esa dirección se borra en cuanto desactiva los avisos.
+- De los anuncios que colocamos nosotros mismos solo contamos cuántas veces se muestran y se tocan al día, sin cookies y sin datos de los lectores.
 
 ## Publicidad y cookies de terceros
 
@@ -549,6 +553,8 @@ const ar = {
 - تُحفظ اللغة والأخبار المحفوظة وسجل القراءة والأقسام والموضوعات التي تتابعها وحجم الخط والوضع الداكن ومدينة مواقيت الصلاة على جهازك فقط.
 - عند الضغط على «أقرب مدينة» يُستخدم الموقع على جهازك فقط ولا يُرسل إلينا.
 - يعالج مزود الشبكة لدينا، Cloudflare، عناوين IP لإيصال الصفحات وصد الهجمات.
+- إذا شغّلت الإشعارات، فإننا نحفظ عنوان الإرسال الذي يقدمه متصفحك ولغتك من دون أي اسم. ويُحذف هذا العنوان فور إيقافك الإشعارات.
+- أما الإعلانات التي نضعها بأنفسنا فنحصي فقط عدد مرات ظهورها والنقر عليها يوميًا، من دون ملفات تعريف ارتباط ومن دون بيانات القراء.
 
 ## الإعلانات وملفات تعريف الارتباط من أطراف ثالثة
 
@@ -744,6 +750,8 @@ const hi = {
 - भाषा, सहेजी खबरें, पढ़ने का इतिहास, फ़ॉलो किए अनुभाग और विषय, अक्षरों का आकार, डार्क मोड और नमाज़ के समय का शहर केवल आपके डिवाइस पर रहते हैं।
 - “निकटतम शहर” दबाने पर स्थान केवल आपके डिवाइस पर उपयोग होता है और हमें नहीं भेजा जाता।
 - हमारा नेटवर्क प्रदाता Cloudflare पृष्ठ पहुँचाने और हमले रोकने के लिए IP पते संसाधित करता है।
+- यदि आप सूचनाएँ चालू करते हैं, तो हम आपके ब्राउज़र से मिला भेजने का पता और आपकी भाषा रखते हैं, बिना किसी नाम के। सूचनाएँ बंद करते ही वह पता हटा दिया जाता है।
+- जो विज्ञापन हम स्वयं लगाते हैं, उनके लिए हम केवल यह गिनते हैं कि वे रोज़ कितनी बार दिखे और कितनी बार छुए गए, बिना कुकी और बिना पाठकों के डेटा के।
 
 ## विज्ञापन और तीसरे पक्ष की कुकी
 
