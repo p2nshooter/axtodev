@@ -1,0 +1,176 @@
+"""Juru video Media Bahari: memilih berita yang sedang hangat, menulis naskah, membacakannya, merakit video, mengunggahnya ke YouTube
+@mediabahari, lalu mencatatnya di mediabahari.id. Berjalan sendiri di GitHub Actions, terpisah dari mesin berita.
+
+  python3 video.py kabar          edisi panjang (16:9): tujuh berita, cuaca pelabuhan
+  python3 video.py pendek 2       dua video tegak (9:16) dari berita terhangat yang belum punya video
+  python3 video.py bersih <id>    versi tanpa tanda air dari video yang sudah tayang, untuk pembeli karyanya
+UNGGAH=0 merakit tanpa mengunggah."""
+import concurrent.futures as cf, datetime as dt, json, os, pathlib, re, sys, time, traceback, urllib.error, urllib.parse, urllib.request
+SINI = pathlib.Path(__file__).resolve().parent; sys.path[:0] = [str(SINI), str(SINI.parent / "mesin-berita")]
+import film, naskah, portal, unggah
+from naskah import BULAN, HARI, WIB, tanggal
+
+ASAL = "https://mediabahari.id"; KERJA = pathlib.Path(os.environ.get("KERJA") or "kerja-video").resolve(); KIRIM = os.environ.get("UNGGAH", "1") != "0"
+DUNIA = {"Internasional", "Teknologi", "Olahraga", "Ekonomi", "Politik"}
+B = {  # kalimat baku uraian video per bahasa: nama acara, bulan, pengantar edisi, pengantar video pendek, baca lengkap, catatan AI, tagar
+    "en": ("Kabar Bahari News", "January February March April May June July August September October November December".split(), "{n} stories of the day from Indonesia and around the world, with the port weather from BMKG. Narrated in Indonesian.", "News from Media Bahari, narrated in Indonesian.", "Read the full stories", "Voice and illustrations are made with AI from stories already published on mediabahari.id.", "#News #Indonesia #WorldNews"),
+    "zh": ("海讯 Kabar Bahari", list(range(1, 13)), "来自印尼和世界各地的{n}条当日要闻，附印尼气象局（BMKG）港口天气。印尼语播报。", "Media Bahari 新闻，印尼语播报。", "阅读全文", "配音和插图由人工智能根据 mediabahari.id 已发布的新闻制作。", "#新闻 #印尼 #国际新闻"),
+    "es": ("Kabar Bahari Noticias", "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(), "{n} noticias del día de Indonesia y del mundo, con el tiempo en los puertos según BMKG. Narrado en indonesio.", "Noticias de Media Bahari, narradas en indonesio.", "Lea las noticias completas", "La voz y las ilustraciones se han creado con IA a partir de noticias ya publicadas en mediabahari.id.", "#Noticias #Indonesia #Mundo"),
+    "ar": ("أخبار Kabar Bahari", "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split(), "{n} من أهم أخبار اليوم من إندونيسيا والعالم، مع طقس الموانئ من هيئة BMKG. التعليق باللغة الإندونيسية.", "أخبار من Media Bahari، والتعليق باللغة الإندونيسية.", "اقرأ الأخبار كاملة", "الصوت والرسوم من إنتاج الذكاء الاصطناعي استنادا إلى أخبار منشورة في mediabahari.id.", "#أخبار #إندونيسيا #العالم"),
+    "hi": ("Kabar Bahari समाचार", "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(), "इंडोनेशिया और दुनिया की दिन की {n} प्रमुख खबरें, साथ में BMKG से बंदरगाहों का मौसम। वाचन इंडोनेशियाई भाषा में।", "Media Bahari की खबर, वाचन इंडोनेशियाई भाषा में।", "पूरी खबरें पढ़ें", "आवाज़ और चित्र mediabahari.id पर प्रकाशित खबरों से AI द्वारा बनाए गए हैं।", "#समाचार #इंडोनेशिया #विश्व"),
+}
+YT = {"en": "en", "zh": "zh-CN", "es": "es", "ar": "ar", "hi": "hi"}
+tgl_bahasa = lambda d, bs: {"en": f"{d.day} {B['en'][1][d.month - 1]} {d.year}", "zh": f"{d.year}年{d.month}月{d.day}日", "es": f"{d.day} de {B['es'][1][d.month - 1]} de {d.year}", "ar": f"{d.day} {B['ar'][1][d.month - 1]} {d.year}", "hi": f"{d.day} {B['hi'][1][d.month - 1]} {d.year}"}[bs]
+tagar = lambda t: "#" + "".join(w[:1].upper() + w[1:] for w in re.findall(r"[^\W_]+", t))
+waktu = lambda s: f"{int(s) // 60:02d}:{int(s) % 60:02d}"
+
+
+def ambil(url, coba=3):
+    for i in range(coba):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"user-agent": "mesin-video-mediabahari"}), timeout=60) as r: return r.read()
+        except OSError:
+            if i == coba - 1: return None
+            time.sleep(3)
+
+
+class _Diam(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a): return None
+
+
+def alamat(slug, bs):
+    """Alamat berita dalam bahasanya sendiri: situs mengalihkan bentuk Indonesianya ke alamat yang sudah diterjemahkan."""
+    u = f"{portal.SITUS if 'localhost' in portal.SITUS else ASAL}/{bs}/berita/{slug}"
+    try: urllib.request.build_opener(_Diam).open(urllib.request.Request(u, headers={"user-agent": "mesin-video-mediabahari"}), timeout=30); return u
+    except urllib.error.HTTPError as e: l = e.headers.get("location") if e.code in (301, 308) else None; return urllib.parse.unquote(urllib.parse.urljoin(u, l)).replace(portal.SITUS, ASAL) if l else None
+    except OSError: return None
+
+
+def gambar(a, map_g):
+    """Gambar induk tanpa tanda air bila tersimpan, kalau tidak gambar yang tayang."""
+    nama = list(dict.fromkeys(re.findall(r"/media/([\w.-]+\.webp)", (a.get("i") or "") + " " + (a.get("body") or "")))); jadi = []
+    for n in nama[:3]:
+        n = re.sub(r"-k\.webp$", ".webp", n); p = map_g / n
+        if not p.exists():
+            d = portal.berkas(f"asli/{n}") or ambil(f"{portal.SITUS}/media/{n}")
+            if not d or len(d) < 4000: continue
+            p.write_bytes(d)
+        jadi.append(str(p))
+    return jadi
+
+
+def lengkapi(a, map_g):
+    x = {**a, **(portal.baca(f"a/{a['slug']}.json") or {})}; x["gambar"] = gambar(x, map_g); x["refs"] = x.get("refs") or []; return x
+
+
+def pilih(semua, sudah, n, dunia, umur):
+    """Terhangat dulu; paling banyak dua per menu; edisi dunia didahulukan beritanya dari luar negeri."""
+    kini = time.time(); calon = []
+    for a in semua:
+        if a.get("s") != "published" or a.get("tarik") or not a.get("i") or a["slug"] in sudah: continue
+        jam = (kini - dt.datetime.fromisoformat(a["d"].replace("Z", "+00:00")).timestamp()) / 3600
+        if not 0 <= jam <= umur: continue
+        calon.append((float(a.get("pn") or 45) + max(0, 18 - jam) + 4 * (len(a.get("bh") or []) >= 4) + (9 if dunia and a["c"] in DUNIA else 0), a))
+    calon.sort(key=lambda x: -x[0]); l, per = [], {}
+    for _, a in calon:
+        if per.get(a["c"], 0) < 2 and not any(naskah.mirip(a["t"], b["t"]) > 0.6 for b in l): l.append(a); per[a["c"]] = per.get(a["c"], 0) + 1
+        if len(l) == n: break
+    return l
+
+
+def tagar_berita(berita, n):
+    l = [t for a in berita for t in (a.get("tg") or [])[:2]]; return list(dict.fromkeys(x for x in (tagar(t) for t in l) if 3 < len(x) <= 28))[:n]
+
+
+def keterangan(jenis, berita, kini, lama, mulai, kait):
+    """Judul, uraian, tag, dan terjemahannya untuk YouTube, serta kartu video di situs."""
+    utama = berita[0]; bhs = {bs: (portal.baca(f"idx/bhs/{bs}.json") or {}).get("a", {}) for bs in ("zh", "es", "ar", "hi")}; T = {}
+    for bs in B:
+        t = [(a.get("t_en") if bs == "en" else (bhs[bs].get(a["slug"]) or [None])[0]) for a in berita]
+        if all(t): T[bs] = t
+    with cf.ThreadPoolExecutor(8) as ex: U = {bs: list(ex.map(lambda a, bs=bs: alamat(a["slug"], bs), berita)) for bs in T}
+    url = [f"{ASAL}/berita/{a['slug']}" for a in berita]; smb = ", ".join(dict.fromkeys(str(r.get("n") or "") for a in berita for r in a["refs"] if isinstance(r, dict) and r.get("n"))); tg = tagar_berita(berita, 9 if jenis == "kabar" else 6); d = tanggal(kini)
+    if jenis == "kabar":
+        nama = "Kabar Dunia" if kini.hour >= 14 else "Kabar Bahari"; judul = f"{naskah.judul_pendek(kait or utama['t'], 100 - len(nama) - len(d) - 4)} | {nama} {d}"; bab = [f"{waktu(0)} Cuplikan"] + [f"{waktu(s)} {naskah.judul_pendek(a['t'], 86)}" for a, s in zip(berita, mulai)]
+        uraian = "\n".join([f"{naskah.salam(kini.hour)}. {nama} edisi {HARI[kini.weekday()]}, {d}: {len(berita)} berita terhangat dari Indonesia dan dunia dalam {round(lama / 60)} menit.", "", *bab, *([f"{waktu(mulai[len(berita)])} Cuaca pelabuhan"] if len(mulai) > len(berita) + 1 else []), "", "Baca berita lengkapnya:", *[f"{i + 1}. {a['t']}\n{u}" for i, (a, u) in enumerate(zip(berita, url))], "", *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join(["#MediaBahari", tagar(nama), "#BeritaHariIni", *tg])])
+        L = {bs: {"judul": f"{t[0][:100 - len(B[bs][0]) - len(tgl_bahasa(kini, bs)) - 4]} | {B[bs][0]} {tgl_bahasa(kini, bs)}", "uraian": "\n".join([B[bs][2].format(n=len(berita)), "", B[bs][4] + ":", *[f"{i + 1}. {x}\n{u or url[i]}" for i, (x, u) in enumerate(zip(t, U[bs]))], "", B[bs][5], "", f"#MediaBahari {B[bs][6]}"])} for bs, t in T.items()}
+    else:
+        ekor = " #Shorts"; judul = naskah.judul_pendek(kait or utama["t"], 100 - len(ekor)); judul += next((f" {x}" for x in tg if len(judul) + len(x) + 1 + len(ekor) <= 100), "") + ekor
+        uraian = "\n".join([utama["e"], "", f"Baca lengkap: {url[0]}", "", *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join(["#MediaBahari", "#Berita", *tg, "#Shorts"])])
+        e = {bs: (utama.get("e_en") if bs == "en" else (bhs[bs].get(utama["slug"]) or [None, ""])[1]) or "" for bs in T}
+        L = {bs: {"judul": f"{t[0][:91]} #Shorts", "uraian": "\n".join([e[bs], "", f"{B[bs][4]}: {U[bs][0] or url[0]}", "", B[bs][3], B[bs][5], "", f"#MediaBahari {B[bs][6]} #Shorts"])} for bs, t in T.items()}
+    tag, p = [], 0
+    for x in ["Media Bahari", "mediabahari", "berita hari ini", "berita terbaru", "berita Indonesia", *(["kabar bahari", "berita dunia"] if jenis == "kabar" else ["shorts berita"]), *dict.fromkeys(t for a in berita for t in (a.get("tg") or [])[:3]), *dict.fromkeys(a["c"] for a in berita)]:
+        x = re.sub(r'[<>",]', "", x)[:60]
+        if x and x.lower() not in [y.lower() for y in tag] and p + len(x) + 3 < 460: tag.append(x); p += len(x) + 3
+    kartu = {"t": re.sub(r"\s#\w+", "", judul).strip(), "e": naskah.judul_pendek(utama["e"], 230) if jenis == "pendek" else f"{len(berita)} berita terhangat {d}: " + "; ".join(naskah.judul_pendek(a["t"], 70) for a in berita[:4]) + "."}
+    for bs in L: kartu[f"t_{bs}"] = re.sub(r"\s#\w+", "", L[bs]["judul"]).strip(); kartu[f"e_{bs}"] = (L[bs]["uraian"].split("\n")[0])[:260]
+    return {"judul": judul, "uraian": uraian, "tag": tag, "bahasa": {YT[bs]: v for bs, v in L.items()}}, kartu
+
+
+def catat(riwayat, **k): portal.taruh("mesin/video.json", {"at": int(time.time() * 1000), "riwayat": riwayat[:60], **k})
+
+
+def terbitkan(n, berita, jenis, kini, daftar, riwayat, no=0):
+    """Rakit, unggah, catat. Mengembalikan True bila tayang."""
+    k = KERJA / f"{jenis}{no}"; mp4 = KERJA / f"{jenis}{no}.mp4"; lama, mulai = film.rakit(n, mp4, k); awal = [m for m, a in zip(mulai, n["adegan"]) if a["j"] in ("berita", "cuaca", "tutup")]
+    kait = n["adegan"][0].get("kait"); kait = kait[0]["t"] if isinstance(kait, list) else kait; m, kartu = keterangan(jenis, berita, kini, lama, awal, kait); (KERJA / f"{jenis}{no}.json").write_text(json.dumps({"meta": m, "kartu": kartu, "naskah": film.resep(n)}, ensure_ascii=False, indent=1))
+    print(f"judul: {m['judul']}\nbahasa: {', '.join(m['bahasa']) or '-'} · naskah: {', '.join(sorted({a.get('oleh', '') for a in n['adegan'] if a.get('oleh')}))}", flush=True)
+    if jenis == "kabar": n["edisi"] = f"{kini.day} {BULAN[kini.month - 1][:3]}"; film.sampul(n, berita[0], naskah.judul_pendek(kait or berita[0]["t"], 70), KERJA / f"{jenis}{no}.jpg", k)
+    if not KIRIM: print("UNGGAH=0: tidak diunggah"); return False
+    id = unggah.unggah(mp4, m); print(f"terunggah: https://youtu.be/{id}", flush=True); gbr = pathlib.Path(berita[0]["gambar"][0]).name
+    if jenis == "kabar":
+        unggah.sampul(id, KERJA / f"{jenis}{no}.jpg"); import cv2; s = KERJA / "sampul.webp"; cv2.imwrite(str(s), cv2.resize(cv2.imread(str(KERJA / f"{jenis}{no}.jpg")), (960, 540), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 84])
+        if not (portal.taruh(f"m/video-{id}.webp", s.read_bytes()) or {}).get("error"): gbr = f"video-{id}.webp"
+    r = unggah.keadaan(id); print(f"YouTube: {r['privasi']}, {r['unggahan']} {r['alasan'] or ''}", flush=True)
+    portal.taruh(f"asli/video/{id}.json", {**film.resep(n), "slug": [a["slug"] for a in berita]}); portal.taruh(f"asli/video/{id}.ogg", (k / "suara.ogg").read_bytes())
+    if r["privasi"] == "public" and r["unggahan"] not in ("failed", "rejected"):
+        x = {"id": id, "d": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "s": round(lama), "i": f"/media/{gbr}", "b": [a["slug"] for a in berita], **({"p": 1, "satu": berita[0]["slug"]} if jenis == "pendek" else {}), **kartu}
+        baru = portal.baca("video/daftar.json") or {"a": []}; baru["a"] = [x, *[v for v in baru["a"] if v["id"] != id]][:400]; print("situs:", portal.taruh("video/daftar.json", baru)); daftar["a"] = baru["a"]
+    riwayat.insert(0, {"at": int(time.time() * 1000), "id": id, "t": kartu["t"], "jenis": jenis, "s": round(lama), "st": r["privasi"] or "?", "n": len(berita)}); return r["privasi"] == "public"
+
+
+def jalan(perintah):
+    kini = dt.datetime.now(WIB); jenis = perintah[0]; KERJA.mkdir(parents=True, exist_ok=True); map_g = KERJA / "gambar"; map_g.mkdir(exist_ok=True)
+    if jenis == "bersih": return bersih(perintah[1])
+    d = portal.baca("idx/depan.json") or {"a": []}; daftar = portal.baca("video/daftar.json") or {"a": []}; riwayat = (portal.baca("mesin/video.json") or {}).get("riwayat", []); jadi = 0
+    if KIRIM: unggah.periksa_kanal()
+    if jenis == "kabar":
+        batas = time.time() - 30 * 3600; sudah = {s for v in daftar["a"] if not v.get("p") and dt.datetime.fromisoformat(v["d"].replace("Z", "+00:00")).timestamp() > batas for s in v["b"]}; dunia = kini.hour >= 14; L = []
+        for umur in (20, 34, 60):
+            L = [x for x in (lengkapi(a, map_g) for a in pilih(d["a"], sudah, 8, dunia, umur)) if x["gambar"] and x.get("body")][:7]
+            if len(L) >= 5: break
+        if len(L) < 4: print(f"baru {len(L)} berita baru yang siap, edisi ini dilewati"); return 0
+        n = naskah.naskah_kabar(L, kini, naskah.adegan_cuaca(portal.baca("info/laut.json"), kini), "Kabar Dunia" if dunia else "Kabar Bahari"); n["adegan"][1]["nama"] = "KABAR DUNIA" if dunia else "KABAR BAHARI"; jadi += terbitkan(n, L, jenis, kini, daftar, riwayat)
+    else:
+        sudah = {v.get("satu") for v in daftar["a"]}; mau = int(perintah[1]) if len(perintah) > 1 else 1
+        for i, a in enumerate(pilih(d["a"], sudah, mau + 2, False, 40)):
+            if jadi >= mau or (not KIRIM and i >= mau): break
+            x = lengkapi(a, map_g)
+            if not x["gambar"] or not x.get("body"): continue
+            try: jadi += terbitkan(naskah.naskah_pendek(x), [x], jenis, kini, daftar, riwayat, i)
+            except unggah.Gagal: raise
+            except Exception: traceback.print_exc()
+    if KIRIM: catat(riwayat)
+    print(f"selesai: {jadi} video tayang"); return 0 if jadi or not KIRIM else 1
+
+
+def bersih(id):
+    """Rakit ulang karya yang sudah dibeli, tanpa tanda air, dari naskah dan rekaman suaranya sendiri."""
+    n = portal.baca(f"asli/video/{id}.json"); ogg = portal.berkas(f"asli/video/{id}.ogg")
+    if not n or not ogg: print("resep video tidak ditemukan"); return 1
+    (KERJA / "suara.ogg").write_bytes(ogg); map_g = KERJA / "gambar"
+
+    def isi(nama):
+        p = map_g / nama
+        if not p.exists(): p.write_bytes(portal.berkas(f"asli/{nama}") or ambil(f"{portal.SITUS}/media/{nama}"))
+        return str(p)
+    for a in n["adegan"]:
+        if a.get("i"): a["i"] = [isi(x) for x in a["i"]]
+        if isinstance(a.get("kait"), list): a["kait"] = [{**k, "i": isi(k["i"])} for k in a["kait"]]
+    film.rakit(n, KERJA / "bersih.mp4", KERJA / "bersih", True, KERJA / "suara.ogg"); print("tersimpan:", portal.taruh(f"asli/video/{id}.mp4", (KERJA / "bersih.mp4").read_bytes())); return 0
+
+
+if __name__ == "__main__":
+    try: sys.exit(jalan(sys.argv[1:] or ["pendek"]))
+    except unggah.Gagal as e: print(f"::error::{e}"); sys.exit(1)
