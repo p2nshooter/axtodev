@@ -7,6 +7,7 @@
  *
  * Satu jadwal dianggap terpenuhi bila mesinnya sudah berjalan sejak waktu itu. Jalan yang macet tanpa pekerjaan („hantu“) tidak dihitung,
  * dan yang gagal diulang sekali. Mesin sekelompok bergantian. Log hanya berisi nama mesin dan waktunya.
+ * Meja pembaca tidak berjadwal: ia dinyalakan begitu ada koreksi atau hak jawab yang menunggu.
  */
 import { createHmac } from 'node:crypto';
 const { GITHUB_REPOSITORY: REPO, GH_TOKEN: T, PW = '', TANDA_PINTU = '' } = process.env, CABANG = 'main', MENIT = 6e4, JAM = 36e5, mulai = Date.now();
@@ -17,7 +18,7 @@ export const JADWAL = [
   { alur: 'juru-bahasa.yml', nama: 'Juru bahasa', grup: 'berita', jam: ['02:20', '08:15', '14:20', '20:10'] },
   { alur: 'mesin-video.yml', nama: 'Kabar harian di YouTube', grup: 'video', jam: ['11:10', '22:10'], jenis: 'kabar' },
   { alur: 'mesin-video.yml', nama: 'Video pendek di YouTube', grup: 'video', jam: ['01:40', '05:40', '09:40', '13:40'], jenis: 'pendek' },
-  { alur: 'rawat-berita.yml', nama: 'Perawat situs', grup: 'rawat', jam: tiap(3, 1, '20') },
+  { alur: 'rawat-berita.yml', nama: 'Perawat situs', grup: 'rawat', jam: tiap(1, 0, '20') },
   { alur: 'penjaga.yml', nama: 'Penjaga mesin', grup: 'jaga', jam: ['05:18', '11:34', '17:18', '23:18'] },
   { alur: 'portal-berita.yml', nama: 'Salinan cadangan situs', grup: 'situs', jam: ['18:40'] },
 ];
@@ -66,13 +67,21 @@ async function autopost() {
   let s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); if (s?.at && Date.now() - s.at > 12 * MENIT) { console.log(`autopost diam sejak ${jam(s.at)}: ${(await minta({ act: 'denyut' }, 120_000))?.ket || 'tidak menjawab'}`); s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); }
   console.log(`autopost: denyut ${s?.at ? jam(s.at) : 'belum ada'}${Object.entries(s?.k || {}).map(([k, x]) => ` · ${k} ${x.n || 0} terkirim, terakhir ${x.at ? jam(x.at) : '-'}${x.g ? `, ${String(x.g).replace(/[\w-]{24,}/g, '…').slice(0, 140)}` : ''}`).join('')}`);
 }
+/** Koreksi atau hak jawab dari pembaca yang menunggu sumbernya dibaca ulang (mesin-berita/meja.py). */
+async function meja() {
+  if (!TANDA_PINTU) return; const { n = 0 } = await fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify({ act: 'meja-daftar', hitung: true }), signal: AbortSignal.timeout(30_000) }).then((r) => r.json()).catch(() => ({})) || {}; if (!n) return;
+  const l = await jalanDari('meja-pembaca.yml'); if (!perluMeja(n, l)) { console.log(`meja pembaca: ${n} menunggu, sudah ditangani`); return; }
+  await gh('POST', 'workflows/meja-pembaca.yml/dispatches', { ref: CABANG }); console.log(`meja pembaca: ${n} menunggu, dinyalakan`);
+}
+/** Satu jalan saja sekaligus, dan paling cepat sepuluh menit sesudah yang sebelumnya. */
+export const perluMeja = (n, jalan, kini = Date.now()) => n > 0 && !jalan.some((r) => !r.hantu && (r.status !== 'completed' || kini - r.at < 10 * MENIT));
 /** Pastikan yang baru dinyalakan benar-benar mendapat pekerjaan; bila hantu, nyalakan lagi. */
 async function pastikan(l) { for (let i = 0; i < 3 && l.length; i += 1) { await tidur(80_000); const lagi = []; for (const j of l) { const r = (await jalanDari(j.alur))[0]; if (r && !r.hantu && (r.status !== 'queued' || Date.now() - r.at < 2 * MENIT)) continue; await nyalakan(j); lagi.push(j); console.log(`${j.nama}: macet sebelum mulai, dinyalakan lagi`); } l = lagi; } }
 /** Jam Cloudflare sedang bekerja? Jalan pengatur yang dinyalakan pemilik token, bukan oleh GitHub sendiri, dalam 25 menit terakhir. */
 async function jamLuar() { const l = (await gh('GET', 'workflows/jam.yml/runs?per_page=10&event=workflow_dispatch')).workflow_runs || []; return l.filter((r) => r.triggering_actor?.type === 'User' && Date.now() - Date.parse(r.created_at) < 25 * MENIT).length >= 2; }
 
 if (process.argv[1]?.endsWith('/ops/jam.mjs')) {
-  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); await autopost(); let galat = 0, bekerja = 0;
+  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); await autopost(); await meja().catch(() => {}); let galat = 0, bekerja = 0;
   for (;;) {
     try {
       const { dinyalakan, sibuk } = await putaran(); galat = 0; if (dinyalakan.length) await pastikan(dinyalakan);
@@ -82,6 +91,6 @@ if (process.argv[1]?.endsWith('/ops/jam.mjs')) {
     // selama ada mesin yang bekerja, keadaannya dilihat lagi setiap sepuluh menit: giliran kelompok lain tetap berangkat tepat waktu
     const nanti = Math.min(...JADWAL.map((j) => waktu(j.jam).nanti)) - Date.now() + 5e3, jeda = galat ? MENIT : bekerja ? Math.min(nanti, 10 * MENIT) : nanti;
     if (jeda > 60 * MENIT || Date.now() - mulai > 55 * MENIT) { console.log(bekerja ? 'waktu tunggu habis; mesin yang selesai membangunkan pengatur ini lagi' : 'giliran berikutnya masih lama'); break; }
-    console.log(`menunggu sampai ${jam(Date.now() + jeda)}`); for (let sisa = jeda; sisa > 0; sisa -= 13 * MENIT) { await tidur(Math.min(sisa, 13 * MENIT)); await autopost().catch(() => {}); }
+    console.log(`menunggu sampai ${jam(Date.now() + jeda)}`); for (let sisa = jeda; sisa > 0; sisa -= 13 * MENIT) { await tidur(Math.min(sisa, 13 * MENIT)); await autopost().catch(() => {}); await meja().catch(() => {}); }
   }
 }

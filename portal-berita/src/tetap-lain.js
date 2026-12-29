@@ -98,6 +98,7 @@ const zh = {
 
 - 错别字立即改正。
 - 事实错误在原报道中更正，并显示更新时间。
+- 读者的每条反馈都会重新与来源核对。如反馈属实，报道会在所有语言版本中更正并附更正说明，发送者可以查看结果。
 - 报道不会被悄悄删除。只有出现[网络媒体报道准则](/zh/pedoman-media-siber)所列理由时才会撤稿。
 
 ## 答复权
@@ -114,7 +115,8 @@ const zh = {
 - 署名“AI 编辑部”的报道由人工智能根据文末列出的来源整理而成。
 - 人工智能不得添加来源中没有的事实、引语或数字。
 - 报道发布前，每个包含事实的句子都会自动与来源核对，没有依据的句子会被删除。通过核对的报道标有“已自动与来源核对”。
-- 篇幅、来源或图片不符合要求的报道会留待审核。
+- 篇幅、来源或图片不符合要求的报道会被暂缓，不予发布。
+- 读者的评论和更正反馈会借助人工智能审核。只有来源支持该更正时，报道才会修改。
 - 译文由人工智能根据印度尼西亚语原文翻译。如有出入，以印度尼西亚语版本为准。
 
 ## 图片
@@ -139,7 +141,7 @@ const zh = {
 
 ## 评论与投稿
 
-评论和投稿经编辑审核后发布，不得：
+评论经自动审核，符合规定即发布。您提供的消息将作为编辑部的报道素材，不会直接发布。两者均不得：
 
 1. 含有谎言、诽谤、残虐或色情内容；
 2. 含有针对族群、宗教、种族或群体的仇恨，或煽动暴力；
@@ -177,7 +179,9 @@ const zh = {
 
 ## 投稿、评论或投票时
 
-您发送的姓名、联系方式、文字和照片会被保存，供编辑核对并与您联系。联系方式绝不会公布。未采用的投稿由编辑部删除。
+您发送的姓名、联系方式、文字和照片会被保存，供编辑核对并与您联系。联系方式绝不会公布。
+
+评论和投稿会先借助第三方人工智能服务（包括 Google Gemini 和 Groq）自动审核，您的联系方式不会发送给它们。违反规定的投稿会立即删除。值得报道的消息由编辑部最多保存一年，其他已处理的投稿在 60 天后删除。
 
 为防止过量投稿和重复投票，IP 地址会被转换为无法还原的随机代码。我们不保存原始地址。
 
@@ -296,6 +300,7 @@ La valoración final de las controversias corresponde al Consejo de Prensa.
 
 - Las erratas se corrigen de inmediato.
 - Los errores de hecho se corrigen en la misma noticia y se muestra la hora de la actualización.
+- Cada aviso de un lector se coteja de nuevo con las fuentes. Si tiene razón, la noticia se corrige en todos los idiomas con una nota de corrección, y quien lo envió puede ver el resultado.
 - Las noticias no se borran en silencio. Solo se retiran por los motivos previstos en las [directrices para medios digitales](/es/pedoman-media-siber).
 
 ## Derecho de réplica
@@ -312,7 +317,8 @@ Abra la [página de envíos](/es/lapor), elija Corrección o Derecho de réplica
 - Las noticias firmadas por Redacción IA se preparan con IA a partir de las fuentes citadas al final.
 - La IA no puede añadir hechos, citas ni cifras que no estén en esas fuentes.
 - Antes de publicarse, cada frase con datos se coteja automáticamente con las fuentes y se eliminan las que no tienen respaldo. Las noticias que superan esta comprobación llevan la nota «Cotejada automáticamente con sus fuentes».
-- Las noticias que no cumplen nuestros requisitos de extensión, fuentes o imágenes quedan en revisión.
+- Las noticias que no cumplen nuestros requisitos de extensión, fuentes o imágenes se retienen y no se publican.
+- Los comentarios y los avisos de corrección de los lectores se revisan con ayuda de IA. Una noticia solo se cambia si las fuentes respaldan la corrección.
 - Las traducciones se hacen con IA a partir de la noticia original en indonesio. Si hay diferencias, prevalece la versión indonesia.
 
 ## Imágenes
@@ -337,7 +343,7 @@ Todas las noticias se pueden leer gratis. Puede citar una parte si menciona a Me
 
 ## Comentarios y envíos
 
-Los comentarios y envíos se publican tras la revisión de nuestros editores. No pueden:
+Los comentarios se revisan automáticamente y se publican si cumplen las normas. La información que nos envía sirve de material para la redacción y no se publica directamente. Ninguno puede:
 
 1. contener mentiras, difamación, sadismo ni pornografía;
 2. contener odio por etnia, religión, raza o grupo, ni incitar a la violencia;
@@ -375,7 +381,9 @@ También puede borrar o bloquear las cookies en su navegador. Todas las noticias
 
 ## Cuando envía una noticia, un comentario o un voto
 
-El nombre, el contacto, el texto y las fotos que envía se guardan para que nuestros editores los comprueben y puedan responderle. Los datos de contacto nunca se publican. La redacción borra los envíos que no utiliza.
+El nombre, el contacto, el texto y las fotos que envía se guardan para que nuestros editores los comprueben y puedan responderle. Los datos de contacto nunca se publican.
+
+Los comentarios y envíos se revisan primero de forma automática con ayuda de servicios de IA de terceros, entre ellos Google Gemini y Groq. Sus datos de contacto no se les envían. Los envíos que incumplen las normas se eliminan de inmediato. La información de interés se guarda en la redacción un año como máximo y los demás envíos ya resueltos se borran a los 60 días.
 
 Para evitar envíos excesivos y votos dobles, la dirección IP se convierte en un código aleatorio que no se puede revertir. No guardamos la dirección original.
 
@@ -494,6 +502,7 @@ const ar = {
 
 - تُصحَّح الأخطاء المطبعية فورًا.
 - تُصحَّح الأخطاء في الوقائع داخل الخبر نفسه مع إظهار وقت التحديث.
+- تُراجَع كل ملاحظة من القراء من جديد على ضوء المصادر. فإذا كانت صحيحة صُحح الخبر بجميع اللغات مع ملاحظة تصحيح، ويمكن للمرسل الاطلاع على النتيجة.
 - لا تُحذف الأخبار في صمت. ولا يُسحب خبر إلا للأسباب الواردة في [إرشادات الإعلام الرقمي](/ar/pedoman-media-siber).
 
 ## حق الرد
@@ -510,7 +519,8 @@ const ar = {
 - الأخبار الموقعة باسم «هيئة التحرير بالذكاء الاصطناعي» يُعدّها الذكاء الاصطناعي من المصادر المذكورة في نهاية الخبر.
 - لا يجوز للذكاء الاصطناعي إضافة وقائع أو اقتباسات أو أرقام لا ترد في تلك المصادر.
 - قبل النشر تُطابَق كل جملة تتضمن وقائع آليًا مع مصادرها، وتُحذف الجمل التي لا سند لها. وتحمل الأخبار التي تجتاز هذا الفحص عبارة «طوبق آليًا مع مصادره».
-- الأخبار التي لا تستوفي شروط الطول أو المصادر أو الصور تبقى قيد المراجعة.
+- الأخبار التي لا تستوفي شروط الطول أو المصادر أو الصور تُحجب ولا تُنشر.
+- تُراجَع تعليقات القراء وبلاغات التصحيح بمساعدة الذكاء الاصطناعي. ولا يُعدَّل خبر إلا إذا دعمت مصادره ذلك التصحيح.
 - تُترجم الأخبار بالذكاء الاصطناعي من النص الإندونيسي الأصلي. وعند الاختلاف يُعتمد النص الإندونيسي.
 
 ## الصور
@@ -535,7 +545,7 @@ const ar = {
 
 ## التعليقات والمشاركات
 
-تُنشر التعليقات والمشاركات بعد مراجعة محررينا. ولا يجوز أن:
+تُراجَع التعليقات آليًا وتُنشر إذا استوفت الشروط. أما الأخبار التي ترسلها فتصبح مادة لعمل هيئة التحرير ولا تُنشر مباشرة. ولا يجوز في الحالتين أن:
 
 1. تتضمن كذبًا أو تشهيرًا أو سادية أو محتوى إباحيًا؛
 2. تتضمن كراهية بسبب العرق أو الدين أو الأصل أو الجماعة، أو تحريضًا على العنف؛
@@ -573,7 +583,9 @@ const ar = {
 
 ## عند إرسال خبر أو تعليق أو تصويت
 
-يُحفظ الاسم وبيانات الاتصال والنص والصور التي ترسلها ليراجعها محررونا ويتواصلوا معك. ولا تُنشر بيانات الاتصال أبدًا. وتحذف هيئة التحرير المشاركات غير المستخدمة.
+يُحفظ الاسم وبيانات الاتصال والنص والصور التي ترسلها ليراجعها محررونا ويتواصلوا معك. ولا تُنشر بيانات الاتصال أبدًا.
+
+تُراجَع التعليقات والمشاركات أولًا بصورة آلية بمساعدة خدمات ذكاء اصطناعي خارجية، منها Google Gemini وGroq، ولا تُرسل إليها بيانات الاتصال الخاصة بك. وتُحذف المشاركات المخالفة للشروط فورًا. وتحتفظ هيئة التحرير بالأخبار الجديرة بالتغطية مدة أقصاها سنة، وتُحذف المشاركات الأخرى المنتهية بعد 60 يومًا.
 
 لمنع الإرسال المفرط والتصويت المكرر يُحوَّل عنوان IP إلى رمز عشوائي لا يمكن عكسه، ولا نحتفظ بالعنوان الأصلي.
 
@@ -692,6 +704,7 @@ const hi = {
 
 - टाइपिंग की गलतियाँ तुरंत ठीक की जाती हैं।
 - तथ्य की गलतियाँ उसी खबर में सुधारी जाती हैं और अपडेट का समय दिखाया जाता है।
+- पाठकों की हर सूचना को स्रोतों से दोबारा मिलाया जाता है। सूचना सही होने पर खबर सभी भाषाओं में सुधार की टिप्पणी के साथ ठीक की जाती है, और भेजने वाला नतीजा देख सकता है।
 - खबरें चुपचाप नहीं हटाई जातीं। खबर केवल [डिजिटल मीडिया दिशानिर्देशों](/hi/pedoman-media-siber) में दिए कारणों से वापस ली जाती है।
 
 ## जवाब का अधिकार
@@ -708,7 +721,8 @@ const hi = {
 - “एआई संपादकीय” नाम वाली खबरें AI अंत में दिए गए स्रोतों से तैयार करता है।
 - AI ऐसे तथ्य, उद्धरण या आँकड़े नहीं जोड़ सकता जो उन स्रोतों में न हों।
 - प्रकाशन से पहले तथ्य वाले हर वाक्य का स्रोतों से स्वचालित मिलान होता है और जिन वाक्यों का आधार नहीं मिलता, वे हटा दिए जाते हैं। इस जाँच में सफल खबरों पर “स्रोतों से स्वचालित मिलान किया गया” लिखा होता है।
-- लंबाई, स्रोत या चित्र की शर्तें पूरी न करने वाली खबरें समीक्षा के लिए रोकी जाती हैं।
+- लंबाई, स्रोत या चित्र की शर्तें पूरी न करने वाली खबरें रोक ली जाती हैं और प्रकाशित नहीं होतीं।
+- पाठकों की टिप्पणियों और सुधार की सूचनाओं की जाँच AI की मदद से होती है। खबर तभी बदली जाती है जब उसके स्रोत उस सुधार का समर्थन करते हों।
 - अनुवाद मूल इंडोनेशियाई खबर से AI द्वारा किए जाते हैं। अंतर होने पर इंडोनेशियाई संस्करण मान्य है।
 
 ## चित्र
@@ -733,7 +747,7 @@ const hi = {
 
 ## टिप्पणियाँ और भेजी गई सामग्री
 
-टिप्पणियाँ और सामग्री हमारे संपादकों की जाँच के बाद प्रकाशित होती हैं। उनमें ये नहीं होना चाहिए:
+टिप्पणियाँ अपने आप जाँची जाती हैं और नियमों पर खरी उतरने पर प्रकाशित होती हैं। आपकी भेजी खबर संपादकीय के लिए रिपोर्टिंग की सामग्री बनती है और सीधे प्रकाशित नहीं होती। दोनों में ये नहीं होना चाहिए:
 
 1. झूठ, मानहानि, क्रूरता या अश्लील सामग्री;
 2. जाति, धर्म, नस्ल या समूह के प्रति घृणा, या हिंसा के लिए उकसावा;
@@ -771,7 +785,9 @@ const hi = {
 
 ## खबर, टिप्पणी या वोट भेजते समय
 
-आपका भेजा नाम, संपर्क, लेख और तस्वीरें रखी जाती हैं ताकि हमारे संपादक उनकी जाँच कर सकें और आपसे संपर्क कर सकें। संपर्क विवरण कभी प्रकाशित नहीं होता। उपयोग न हुई सामग्री संपादकीय विभाग हटा देता है।
+आपका भेजा नाम, संपर्क, लेख और तस्वीरें रखी जाती हैं ताकि हमारे संपादक उनकी जाँच कर सकें और आपसे संपर्क कर सकें। संपर्क विवरण कभी प्रकाशित नहीं होता।
+
+टिप्पणियों और सामग्री की पहले तीसरे पक्ष की AI सेवाओं, जिनमें Google Gemini और Groq शामिल हैं, की मदद से अपने आप जाँच होती है। आपका संपर्क विवरण उन्हें नहीं भेजा जाता। नियम तोड़ने वाली सामग्री तुरंत हटा दी जाती है। रिपोर्टिंग लायक खबर संपादकीय के पास अधिकतम एक वर्ष रहती है और बाकी निपटाई गई सामग्री 60 दिन बाद हटा दी जाती है।
 
 अत्यधिक सामग्री और दोहरे वोट रोकने के लिए IP पता ऐसे यादृच्छिक कोड में बदला जाता है जिसे वापस नहीं पढ़ा जा सकता। हम मूल पता नहीं रखते।
 

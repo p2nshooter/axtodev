@@ -1,0 +1,23 @@
+name: Meja pembaca Media Bahari
+# Koreksi dan hak jawab dari pembaca mediabahari.id: sumbernya dibaca ulang, berita yang terbukti keliru diperbaiki di enam bahasa
+# (mesin-berita/meja.py). Dinyalakan ops/jam.mjs begitu ada yang menunggu. Log hanya berisi jumlah, tidak pernah tulisan pembaca.
+on:
+  workflow_dispatch:
+    inputs:
+      coba: {description: 'isi 1: uji dengan laporan buatan sendiri, tidak ada yang disimpan', default: ''}
+permissions: {contents: read, id-token: write}
+concurrency: {group: "meja-pembaca${{ github.ref_name != 'main' && '-uji' || '' }}", cancel-in-progress: false}
+jobs:
+  meja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: {run: {working-directory: mesin-berita}}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python3 meja.py
+        env: {COBA: '${{ inputs.coba }}'}

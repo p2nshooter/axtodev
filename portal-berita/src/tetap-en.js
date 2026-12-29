@@ -134,6 +134,7 @@ Our address and official accounts:`],
 
 - Typing errors are corrected at once.
 - Factual errors are corrected in the same story, and the time of the update is shown.
+- Every report from a reader is checked against the sources again. If it is right, the story is corrected in all languages with a correction note, and the sender can see the result.
 - Stories are not deleted silently. A story is withdrawn only for the reasons set out in the [Cyber Media Reporting Guidelines](/en/pedoman-media-siber).
 
 ## Right of reply
@@ -150,7 +151,8 @@ Open the [Send a story page](/en/lapor), choose Correction or Right of reply, an
 - Stories signed AI Newsroom are prepared with AI from the sources named at the end of the story.
 - AI may not add facts, quotes, or figures that are not in those sources.
 - Before a story is published, every factual sentence is checked automatically against its sources, and sentences without support are removed. Stories that pass this check carry the note “Checked automatically against its sources”.
-- Stories that do not meet our requirements for length, sources, or pictures are held for review.
+- Stories that do not meet our requirements for length, sources, or pictures are held back and not published.
+- Comments and correction reports from readers are checked with the help of AI. A story is changed only if its sources support the correction.
 - Translations are made with AI from the original Indonesian story. If a translation differs from it, the Indonesian version prevails.
 
 ## Pictures
@@ -175,7 +177,7 @@ All stories are free to read. You may quote part of a story if you name Media Ba
 
 ## Comments and submissions
 
-Comments and submissions are published after review by our editors. They may not:
+Comments are checked automatically and published if they meet our rules. News you send becomes material for our reporting and is not published directly. Neither may:
 
 1. contain lies, defamation, sadism, or pornography;
 2. contain hatred related to ethnicity, religion, race, or group, or encourage violence;
@@ -213,7 +215,9 @@ You can also delete or block cookies in your browser settings. Every story stays
 
 ## When you send a story, a comment, or a vote
 
-The name, contact, text, and photos you send are stored so that our editors can check them and reach you. Contact details are never published. Submissions that are not used are deleted by the newsroom.
+The name, contact, text, and photos you send are stored so that our editors can check them and reach you. Contact details are never published.
+
+Comments and submissions are first checked automatically with the help of third-party AI services, including Google Gemini and Groq. Your contact details are not sent to them. Submissions that break our rules are discarded at once. News worth covering is kept by the newsroom for up to one year, and other finished submissions are deleted after 60 days.
 
 To prevent excessive submissions and double votes in polls, the IP address is turned into a random code that cannot be read back. We do not store the original address.
 

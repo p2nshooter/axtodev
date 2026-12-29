@@ -99,3 +99,27 @@ export async function tulis(env, b, f = fetch) {
   if ([401, 403].includes(r.status) || (r.status === 400 && /API_KEY_INVALID|API key/i.test(t))) { await tandai(env, p, k.s, { m: new Date().toISOString() }); ingat = {}; return json({ error: 'kunci ditolak penyedia' }, 503); }
   const pesan = `${r.status} ${t.replace(/[\w-]{20,}/g, '…').replace(/\s+/g, ' ').slice(0, 160)}`; return json(r.status >= 500 ? { error: 'sibuk', pesan } : { error: `ditolak ${pesan}` }, r.status >= 500 ? 503 : 422);
 }
+
+/* ── jawaban pendek untuk situs sendiri ── */
+/** Model untuk satu jawaban pendek, yang paling cepat di depan. Setiap model punya batas gratisnya sendiri; yang penuh dilewati sampai waktunya lewat. */
+const SINGKAT = ['gemini-3.5-flash-lite', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'qwen/qwen3.8-27b', 'openai/gpt-oss-120b'], lewati = new Map();
+/** Teks dari jawaban yang mengalir (SSE) Google maupun Groq, tanpa catatan pikirannya. */
+export function bacaAlir(t) {
+  let s = ''; for (const b of t.split('\n')) {
+    if (!b.startsWith('data:') || b.includes('[DONE]')) continue; let j; try { j = JSON.parse(b.slice(5)); } catch { continue; }
+    for (const p of j.candidates?.[0]?.content?.parts || []) if (!p.thought) s += p.text || ''; s += j.choices?.[0]?.delta?.content || '';
+  }
+  return s.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+}
+/** Objek JSON pertama di dalam jawaban model, atau null. */
+export function uraiJson(t) { const i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j <= i) return null; try { const x = JSON.parse(t.slice(i, j + 1)); return x && typeof x === 'object' && !Array.isArray(x) ? x : null; } catch { return null; } }
+/** Satu pertanyaan ke model gratis, dicoba berurutan sampai `sah(teks)` menghasilkan sesuatu. → hasil sah(), atau null bila semuanya sedang tidak bisa. */
+export async function tanyaAI(env, sistem, isi, sah, { n = 300, suhu = 0.2, model = SINGKAT, lama = 12e3, f = globalThis.fetch } = {}) {
+  for (const m of model) {
+    if ((lewati.get(m) || 0) > Date.now()) continue;
+    const r = await tulis(env, { system: sistem, prompt: isi, model: m, maxTokens: n, temperature: suhu }, (u, o) => f(u, { ...o, signal: AbortSignal.timeout(lama) })).catch(() => null); if (!r) continue;
+    if (!r.ok) { const j = r.status === 429 ? await r.json().catch(() => ({})) : null; if (j) lewati.set(m, Date.now() + (j.harian ? 18e5 : Math.min(120, j.detik || 30) * 1e3)); continue; }
+    const x = sah(bacaAlir(await r.text().catch(() => ''))); if (x) return x;
+  }
+  return null;
+}

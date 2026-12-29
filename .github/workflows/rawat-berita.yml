@@ -1,6 +1,6 @@
 name: Rawat berita
 # Perawat mediabahari.id (portal-berita/rawat.mjs): varian gambar JPEG dan kecil, daftar per menu/topik/bulan, terpopuler, statistik,
-# cuaca pelabuhan BMKG, IndexNow, karya asli 1/1 dan berkas untuk pembelinya. Setiap tiga jam, sesudah mesin berita selesai, dan sesudah situs dipasang.
+# cuaca pelabuhan BMKG, IndexNow, karya asli 1/1 dan berkas untuk pembelinya. Setiap jam (ops/jam.mjs), sesudah mesin berita selesai, dan sesudah situs dipasang.
 on:
   schedule: [{cron: '25 */3 * * *'}]
   workflow_run: {workflows: [Tim berita Media Bahari, Juru bahasa Media Bahari, Portal berita], types: [completed]}
