@@ -5,7 +5,7 @@
  *
  *   pos/atur.json      pengaturan setiap kanal dari portal        pos/keadaan.json   yang sudah diposting, jeda, dan galat terakhir
  *   pos/minta.json     „Kirim sekarang“ dari portal                pos/log.json       240 posting terakhir
- *   kunci/sosial.json  sambungan lewat tombol (Facebook, Threads, Pinterest, LinkedIn), terenkripsi; kunci tetap datang dari secret SOSIAL
+ *   kunci/sosial.json  sambungan lewat tombol atau token yang ditempel (Facebook, Instagram, Threads, Pinterest, LinkedIn), terenkripsi; kunci tetap datang dari secret SOSIAL
  *
  * Posting yang tidak pasti gagal dianggap sudah terbit, supaya tidak pernah ganda.
  */
@@ -22,6 +22,7 @@ const JAM = 36e5, HARI = 24 * JAM;
 /** maks = posting sehari, jeda = menit antarposting, dari dan sampai = jam WIB, v = video ikut dikirim, puncak = batas aman platformnya. */
 export const KANAL = {
   fb: { nama: 'Facebook', i: 'fb', akun: 'Halaman Media Bahari', on: 1, bs: '', maks: 60, jeda: 15, dari: 5, sampai: 24, v: 1, puncak: 120, tombol: 'facebook' },
+  ig3: { nama: 'Instagram', i: 'ig', akun: '@mediabahari', on: 1, bs: '', maks: 15, jeda: 60, dari: 5, sampai: 24, v: 1, puncak: 45, kunci: 'instagram' },
   ig: { nama: 'Instagram', i: 'ig', akun: '@jurnalseru2an', on: 1, bs: '', maks: 15, jeda: 60, dari: 6, sampai: 23, v: 1, puncak: 45 },
   ig2: { nama: 'Instagram', i: 'ig', akun: '@flagship_2026', on: 1, bs: 'en', maks: 15, jeda: 60, dari: 0, sampai: 24, v: 1, puncak: 45 },
   th: { nama: 'Threads', i: 'th', akun: '', on: 1, bs: 'en', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 1, puncak: 100, tombol: 'threads' },
@@ -30,7 +31,7 @@ export const KANAL = {
 };
 /** Izin lewat tombol. Alamat kembalinya sudah terdaftar di aplikasi pemilik; aisign.my.id hanya meneruskannya ke situs ini. */
 const IZIN = {
-  facebook: ['https://www.facebook.com/v26.0/dialog/oauth', `${G}/oauth/access_token`, 'pages_show_list,pages_read_engagement,pages_manage_posts', 'fbi', 'fbs'],
+  facebook: ['https://www.facebook.com/v26.0/dialog/oauth', `${G}/oauth/access_token`, 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish', 'fbi', 'fbs'],
   threads: ['https://threads.com/oauth/authorize', `${T}/oauth/access_token`, 'threads_basic,threads_content_publish', 'thi', 'ths'],
   linkedin: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii', 'lis'],
   pinterest: ['https://www.pinterest.com/oauth/', `${PIN}/oauth/token`, 'boards:read,boards:write,pins:read,pins:write,user_accounts:read', 'pni', 'pns'],
@@ -38,7 +39,9 @@ const IZIN = {
 /** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
 const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), 
   // alamat kembali yang terdaftar di aplikasi Meta (pemilik, 29 Des 2026); yang kedua dicoba lewat „Jalur lain“ bila yang pertama ditolak. Sambungan yang diminta diketahui dari state-nya
-  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], pinterest: ['pinterest'] }, alamatKembali = (j) => (j === 'pinterest' ? 'https://xaa.es/pinterest/callback' : `https://aisign.my.id/oauth/${j}/callback`);
+  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], pinterest: ['en', 'pinterest'] },
+  // aplikasi Pinterest pemilik mendaftarkan halaman Inggris situs ini sebagai alamat kembalinya (index.js menangkapnya)
+  alamatKembali = (j) => ({ en: 'https://mediabahari.id/en', pinterest: 'https://xaa.es/pinterest/callback' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
 export const kembaliDari = (p, r = 0) => alamatKembali(JALUR[p][r] || JALUR[p][0]);
 const LANJUT = { '': 'Baca selengkapnya di mediabahari.id', en: 'Read the full story at mediabahari.id', es: 'Lea la nota completa en mediabahari.id', zh: '阅读全文：mediabahari.id', ar: 'اقرأ الخبر كاملاً في mediabahari.id', hi: 'पूरी ख़बर पढ़ें: mediabahari.id' };
 const TONTON = { '': 'Tonton di mediabahari.id', en: 'Watch at mediabahari.id', es: 'Véalo en mediabahari.id', zh: '观看：mediabahari.id', ar: 'شاهد على mediabahari.id', hi: 'यहाँ देखें: mediabahari.id' };
@@ -77,7 +80,7 @@ const susun = (bagian, maks) => { const ekor = bagian.slice(1).filter(Boolean).j
 export function keterangan(k, x, bs) {
   const ajak = (x.video || x.j === 'v' ? TONTON : LANJUT)[bs] || LANJUT.en, isi = (n) => petik(x.isi, n) || x.e;
   if (k === 'fb') return susun([`${x.t}\n\n${isi(1500)}`, ajak, tagar(x.tag, 5)], 5000);
-  if (k === 'ig' || k === 'ig2') return susun([`${x.t}\n\n${isi(1300)}`, ajak, tagar(x.tag, 5)], 2150);
+  if (k.startsWith('ig')) return susun([`${x.t}\n\n${isi(1300)}`, ajak, tagar(x.tag, 5)], 2150);
   if (k === 'th') return susun([[...`${x.t}\n\n${x.e}`].length + [...x.url].length < 440 ? `${x.t}\n\n${x.e}` : x.t, x.url, tagar(x.tag.length ? [x.tag[0]] : [], 2).split(' ').at(-1)], 495);
   if (k === 'li') return susun([`${x.t}\n\n${isi(900)}`, x.url, tagar(x.tag, 5)], 2900);
   return susun([x.e, tagar(x.tag, 5)], 790);
@@ -99,7 +102,7 @@ const KIRIM = {
       : await kirimLah('Facebook', a.f, `${G}/${h.id}/feed`, isian({ message: teks, link: x.url, access_token: h.token }), 'memposting');
     const id = String(j.post_id || j.id); return { id, url: x.video ? `https://www.facebook.com/${h.id}/videos/${id}` : `https://www.facebook.com/${id}` };
   },
-  ig: (a, x, teks, w) => instagram(a, a.R.ig, x, teks, w), ig2: (a, x, teks, w) => instagram(a, a.R.ig2, x, teks, w),
+  ig: (a, x, teks, w) => instagram(a, a.R.ig, x, teks, w), ig2: (a, x, teks, w) => instagram(a, a.R.ig2, x, teks, w), ig3: (a, x, teks, w) => instagram({ ...a, R: { igt: a.S.instagram.token } }, a.S.instagram.id, x, teks, w),
   async th({ f, tidur, S }, x, teks, wadah) {
     const at = S.threads.token, w = wadah || (await jawab('Threads', await f(`${T}/v1.0/me/threads`, isian({ ...(x.video ? { media_type: 'VIDEO', video_url: x.video } : { media_type: 'IMAGE', image_url: x.gambar }), alt_text: x.t.slice(0, 900), text: teks, access_token: at })), 'media')).id;
     if (x.video && !wadah) return { wadah: w };
@@ -108,8 +111,8 @@ const KIRIM = {
     const { id } = await kirimLah('Threads', f, `${T}/v1.0/me/threads_publish`, isian({ creation_id: w, access_token: at }), 'menerbitkan');
     const l = await f(`${T}/v1.0/${id}?${new URLSearchParams({ fields: 'permalink', access_token: at })}`).then((r) => r.json()).catch(() => ({})); return { id: String(id), url: l.permalink || '' };
   },
-  async pin({ f, R, S, st }, x, teks) {
-    const headers = { authorization: `Bearer ${S.pinterest?.token || R.pin}`, 'content-type': 'application/json' };
+  async pin({ f, S, st }, x, teks) {
+    const headers = { authorization: `Bearer ${S.pinterest.token}`, 'content-type': 'application/json' };
     if (!st.papan) { const l = await jawab('Pinterest', await f(`${PIN}/boards?page_size=100`, { headers }), 'papan'); st.papan = l.items?.find((y) => /^media bahari$/i.test(String(y.name).trim()))?.id || (await jawab('Pinterest', await f(`${PIN}/boards`, { method: 'POST', headers, body: JSON.stringify({ name: 'Media Bahari', description: 'News from Indonesia and the world, mediabahari.id' }) }), 'papan baru')).id; }
     const p = await kirimLah('Pinterest', f, `${PIN}/pins`, { method: 'POST', headers, body: JSON.stringify({ board_id: st.papan, title: potong(x.t, 98), description: teks, alt_text: potong(x.t, 480), link: x.url, media_source: { source_type: 'image_url', url: x.gambar } }) }, 'membuat pin'); return { id: String(p.id), url: `https://www.pinterest.com/pin/${p.id}/` };
   },
@@ -130,7 +133,9 @@ const KIRIM = {
 };
 
 /* ── keadaan setiap kanal ── */
-export const tersambung = (k, R, S) => ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), th: !!S.threads?.token && !(S.threads.habis < Date.now()), pin: !!(R.pin || S.pinterest?.token), li: !!(S.linkedin?.token || R.buf) })[k];
+/** Nama sambungan sebuah kanal di kunci/sosial.json; kosong bila kuncinya dari pengaturan GitHub. */
+const laci = (a) => a?.tombol || a?.kunci || '';
+export const tersambung = (k, R, S) => ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), pin: !!S.pinterest?.token, li: !!(S.linkedin?.token || R.buf) })[k];
 /** Alasan sebuah kanal belum memposting sekarang; kosong = gilirannya tiba. minta = diminta dari portal: jarak, jam, dan jatah tidak dihitung. */
 export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta = false) {
   if (!tersambung(k, R, S)) return 'sambung'; if (st.w) return ''; if (minta) return '';
@@ -141,7 +146,7 @@ export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta
 /** Semua yang dibutuhkan halaman portal. */
 export async function ringkasan(env) {
   const [A, s, S, l] = await Promise.all([aturan(env, 0), baca(env, KEADAAN, 0), bacaSambungan(env), baca(env, LOG, 0)]), R = kunciTetap(env), hari = tgl(0, 'iso');
-  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && !(k === 'li' && R.buf) && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!(a.tombol && S[a.tombol]?.token), namaAkun: (a.tombol && S[a.tombol]?.nama) || a.akun }; }) };
+  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && !(k === 'li' && R.buf) && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!S[laci(a)]?.token, namaAkun: S[laci(a)]?.nama || a.akun, segarkan: S[laci(a)]?.data || 0 }; }) };
 }
 
 /* ── memilih bahan ── */
@@ -188,14 +193,16 @@ export async function tik(env, asal, { f = fetch, tidur = (ms) => new Promise((s
 }
 function selesai(st, x, hari) { st.at = Date.now(); if (x.j === 'v') st.vt = st.at; st.n = st.hari === hari ? (st.n || 0) + 1 : 1; st.hari = hari; st.sudah = [x.kode, ...(st.sudah || [])].slice(0, 500); st.c = [x.c, ...(st.c || [])].slice(0, 3); delete st.w; delete st.gk; }
 const kepalaPin = (R) => ({ authorization: `Basic ${btoa(`${R.pni}:${R.pns}`)}`, 'content-type': 'application/x-www-form-urlencoded' }), tokenPin = (t) => ({ token: t.access_token, ...(t.refresh_token && { segar: t.refresh_token }), habis: Date.now() + (+t.expires_in || 2592e3) * 1e3, at: Date.now() });
-/** Token Threads berlaku 60 hari dan diperbarui sendiri sepuluh hari sebelum habis. */
+/** Token Threads dan Instagram berlaku 60 hari dan diperpanjang sendiri setiap pekan. */
 async function segarkan(env, S, f) {
   const p = S.pinterest; if (p?.segar && p.habis - Date.now() < 5 * HARI && Date.now() - (p.coba || 0) > HARI) {   // Pinterest: 30 hari, diperbarui sendiri lima hari sebelum habis
     const j = await f(`${PIN}/oauth/token`, { ...isian({ grant_type: 'refresh_token', refresh_token: p.segar }), headers: kepalaPin(kunciTetap(env)) }).then((r) => r.json()).catch(() => ({})), baru = j.access_token ? { ...p, ...tokenPin(j) } : { ...p, coba: Date.now() }; await tulisSambungan(env, 'pinterest', baru); S = { ...S, pinterest: baru };
   }
-  const t = S.threads; if (!t?.token || t.habis - Date.now() > 10 * HARI || Date.now() - t.at < HARI) return S;
-  const j = await f(`${T}/refresh_access_token?${new URLSearchParams({ grant_type: 'th_refresh_token', access_token: t.token })}`).then((r) => r.json()).catch(() => ({})); if (!j.access_token) return S;
-  const baru = { ...t, token: j.access_token, habis: Date.now() + (+j.expires_in || 5184e3) * 1e3, at: Date.now() }; await tulisSambungan(env, 'threads', baru); return { ...S, threads: baru };
+  for (const [k, u, jenis] of [['threads', `${T}/refresh_access_token`, 'th_refresh_token'], ['instagram', 'https://graph.instagram.com/refresh_access_token', 'ig_refresh_token']]) {
+    const x = S[k], kini = Date.now(); if (!x?.token || !x.habis || kini - Math.max(x.at, x.coba || 0) < HARI || (kini - x.at < 7 * HARI && x.habis - kini > 10 * HARI)) continue;
+    const j = await f(`${u}?${new URLSearchParams({ grant_type: jenis, access_token: x.token })}`).then((r) => r.json()).catch(() => ({})), baru = j.access_token ? { ...x, token: j.access_token, habis: kini + (+j.expires_in || 5184e3) * 1e3, at: kini, coba: 0 } : { ...x, coba: kini }; await tulisSambungan(env, k, baru); S = { ...S, [k]: baru };
+  }
+  return S;
 }
 
 /* ── tombol portal ── */
@@ -211,21 +218,35 @@ export async function simpanAtur(env, k, isi) {
 export async function mintaKirim(env, k) { if (!Object.hasOwn(KANAL, k)) return false; const o = await env.DATA.get(MINTA), v = o ? await o.json() : {}; v[k] = Date.now(); await env.DATA.put(MINTA, JSON.stringify(v)); return true; }
 /** Kanal yang diistirahatkan karena galat boleh langsung dicoba lagi sesudah pemiliknya membereskan akunnya. */
 export async function lepasJeda(env, k) { const o = await env.DATA.get(KEADAAN); if (!o) return; const s = await o.json(); if (!s.k[k]) return; Object.assign(s.k[k], { jeda: 0, gagal: 0, g: '' }); delete s.k[k].papan; delete s.k[k].buf; await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: { etagMatches: o.etag } }); lupakan(KEADAAN); }
-export const putuskan = (env, k) => tulisSambungan(env, KANAL[k]?.tombol, null);
+export const putuskan = (env, k) => tulisSambungan(env, laci(KANAL[k]), null);
 /** Alamat halaman izin sebuah platform; state sekali pakai, berlaku 15 menit. */
 export async function mulaiSambung(env, k, balik, r = 0) {
   const p = KANAL[k]?.tombol, R = kunciTetap(env); if (!p || !R[IZIN[p][3]]) return ''; const state = `mb-${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/(?<!^mb)-/g, '');
   await env.DATA.put(`pos/izin/${state}.json`, JSON.stringify({ p, k, balik, u: kembaliDari(p, r), at: Date.now() })); return `${IZIN[p][0]}?${new URLSearchParams({ client_id: R[IZIN[p][3]], redirect_uri: kembaliDari(p, r), response_type: 'code', scope: IZIN[p][2], state })}`;
 }
 /** Token Halaman Media Bahari dari token pengguna, system user, atau Halaman itu sendiri. → {id, nama, token} atau {galat} */
-async function halamanDari(env, token, f) {
+async function halamanDari(env, token, f, izin = 'pages_manage_posts') {
   const R = kunciTetap(env), tanya = async (p, d) => (await f(`${G}/${p}?${new URLSearchParams(d)}`)).json().catch(() => ({})), d = (await tanya('debug_token', { input_token: token, access_token: `${R.fbi}|${R.fbs}` })).data || {};
   if (d.is_valid === false) return { galat: /logged out/i.test(d.error?.message || '') ? 'Tokennya sudah tidak berlaku karena akunnya keluar (logout). Buat token baru.' : 'Tokennya sudah tidak berlaku. Buat token baru.' };
-  if (d.scopes && !d.scopes.includes('pages_manage_posts')) return { galat: 'Token ini belum boleh memposting ke Halaman. Izin yang kurang: pages_manage_posts.' };
-  if (d.type === 'PAGE') { const h = await tanya('me', { fields: 'id,name', access_token: token }); return cariHalaman([h]) ? { id: String(h.id), nama: h.name, token, at: Date.now() } : { galat: `Token ini milik Halaman ${String(h.name || 'lain').slice(0, 60)}, bukan Media Bahari.` }; }
-  const pakai = d.type === 'SYSTEM_USER' ? token : (await tanya('oauth/access_token', { grant_type: 'fb_exchange_token', client_id: R.fbi, client_secret: R.fbs, fb_exchange_token: token })).access_token || token;
-  const j = await tanya('me/accounts', { fields: 'id,name,access_token', limit: '100', access_token: pakai }), l = j.data || [], h = cariHalaman(l); if (h?.access_token) return { id: String(h.id), nama: h.name, token: h.access_token, at: Date.now() };
+  if (d.scopes && !d.scopes.includes(izin)) return { galat: `Token ini belum boleh memposting. Izin yang kurang: ${izin}.` };
+  const data = (+d.data_access_expires_at || 0) * 1e3, perpanjang = async () => (await tanya('oauth/access_token', { grant_type: 'fb_exchange_token', client_id: R.fbi, client_secret: R.fbs, fb_exchange_token: token })).access_token || token;
+  if (d.type === 'PAGE') { const h = await tanya('me', { fields: 'id,name', access_token: token }); return cariHalaman([h]) ? { id: String(h.id), nama: h.name, token: await perpanjang(), at: Date.now(), data } : { galat: `Token ini milik Halaman ${String(h.name || 'lain').slice(0, 60)}, bukan Media Bahari.` }; }
+  const pakai = d.type === 'SYSTEM_USER' ? token : await perpanjang();
+  const j = await tanya('me/accounts', { fields: 'id,name,access_token', limit: '100', access_token: pakai }), l = j.data || [], h = cariHalaman(l); if (h?.access_token) return { id: String(h.id), nama: h.name, token: h.access_token, at: Date.now(), data };
   return { galat: j.error ? `Facebook menolak: ${String(j.error.message || '').slice(0, 140)}` : l.length ? 'Halaman Media Bahari belum dicentang. Ulangi, lalu pilih Halaman Media Bahari.' : 'Belum ada Halaman yang dipilih. Ulangi, lalu centang Halaman Media Bahari.' };
+}
+/** Akun Instagram yang terhubung ke Halaman Media Bahari, atau akun Instagram pemilik token IG itu sendiri. → {token, id, nama} atau {galat} */
+async function instagramDari(env, token, f) {
+  const nama = (u) => (u && !Object.values(KANAL).some((x) => x.i === 'ig' && x.kunci !== 'instagram' && x.akun === `@${u}`) ? `@${u}` : '');
+  if (token.startsWith('IG')) {
+    const j = await (await f(`https://graph.instagram.com/v26.0/me?${new URLSearchParams({ fields: 'user_id,username', access_token: token })}`)).json().catch(() => ({})), u = Array.isArray(j.data) ? j.data[0] : j;
+    if (!u?.user_id) return { galat: `Instagram menolak tokennya${j.error?.message ? `: ${String(j.error.message).slice(0, 140)}` : ''}.` };
+    return nama(u.username) ? { token, id: String(u.user_id), nama: nama(u.username), habis: Date.now() + 5184e6, at: Date.now() } : { galat: `Akun @${u.username} sudah berjalan di kartu lain.` };
+  }
+  const h = await halamanDari(env, token, f, 'instagram_content_publish'); if (h.galat) return h;
+  const j = await (await f(`${G}/${h.id}?${new URLSearchParams({ fields: 'instagram_business_account{id,username}', access_token: h.token })}`)).json().catch(() => ({})), i = j.instagram_business_account;
+  if (!i?.id) return { galat: j.error ? `Instagram menolak: ${String(j.error.message || '').slice(0, 140)}` : 'Halaman Media Bahari belum terhubung ke akun Instagram.' };
+  return nama(i.username) ? { token: h.token, id: String(i.id), nama: nama(i.username), at: Date.now(), data: h.data } : { galat: `Akun @${i.username} sudah berjalan di kartu lain.` };
 }
 /** Token Threads 60 hari dari token pendek atau panjang. → {token, nama, habis} atau {galat} */
 async function threadsDari(env, token, f) {
@@ -234,8 +255,8 @@ async function threadsDari(env, token, f) {
 }
 /** Token yang ditempel pemilik di portal; diperiksa dulu ke platformnya, lalu disimpan terenkripsi. */
 export async function tempelToken(env, k, token, f = fetch) {
-  const p = KANAL[k]?.tombol, t = String(token || '').trim(); if (!['facebook', 'threads'].includes(p) || !/^[\w|.-]{40,600}$/.test(t)) return { galat: 'Itu bukan token. Salin seluruh tokennya, tanpa spasi.' };
-  const s = await (p === 'facebook' ? halamanDari : threadsDari)(env, t, f); if (s.galat) return s; if (!await tulisSambungan(env, p, s)) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' }; await lepasJeda(env, k); await mintaKirim(env, k); return { nama: s.nama };
+  const p = laci(KANAL[k]), t = String(token || '').trim(); if (!['facebook', 'threads', 'instagram'].includes(p) || !/^[\w|.-]{40,600}$/.test(t)) return { galat: 'Itu bukan token. Salin seluruh tokennya, tanpa spasi.' };
+  const s = await ({ facebook: halamanDari, threads: threadsDari, instagram: instagramDari })[p](env, t, f); if (s.galat) return s; if (!await tulisSambungan(env, p, s)) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' }; await lepasJeda(env, k); await mintaKirim(env, k); return { nama: s.nama };
 }
 /** Kembali dari halaman izin: tukar kodenya, simpan sambungannya terenkripsi. → {balik, teks, ok} */
 export async function terimaSambung(env, p, q, f = fetch) {
@@ -246,6 +267,7 @@ export async function terimaSambung(env, p, q, f = fetch) {
     const pin = p === 'pinterest', t = await jawab(KANAL[v.k].nama, await f(tukar, { ...isian({ grant_type: 'authorization_code', code: q.get('code').replace(/#_$/, ''), redirect_uri: v.u, ...(pin ? { continuous_refresh: 'true' } : { client_id: id, client_secret: rahasia }) }), ...(pin && { headers: kepalaPin(R) }) }), 'menukar izin'); let s;
     if (p === 'facebook') {
       s = await halamanDari(env, t.access_token, f); if (s.galat) return gagal(s.galat);
+      const ig = await instagramDari(env, t.access_token, f).catch(() => null); if (ig?.token && await tulisSambungan(env, 'instagram', ig)) { await lepasJeda(env, 'ig3'); s.nama = `${s.nama} dan Instagram ${ig.nama}`; }   // izin yang sama membuka akun Instagram Halamannya
     } else if (p === 'threads') {
       s = await threadsDari(env, t.access_token, f); if (s.galat) return gagal(s.galat);
     } else if (pin) {
