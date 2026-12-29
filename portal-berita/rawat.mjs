@@ -13,7 +13,7 @@
  * Token = HMAC-SHA256('mesin') dari kata sandi admin (PW). Repository publik: yang dicetak hanya jumlah.
  */
 import { createHash, createHmac } from 'node:crypto';
-import { slugify, tgl, topikDari } from './src/alat.js';
+import { slugify, terpotong, tgl, topikDari } from './src/alat.js';
 import { kode, slugU } from './src/alamat.js';
 import { karyaAsli } from './karya.mjs';
 
@@ -52,7 +52,7 @@ await langkah('berita', async () => {
   semua = (await objek('a/')).map(([k, m]) => ({ ...JSON.parse(typeof m === 'string' ? m : '{}'), slug: k.replace(/\.json$/, '') })).sort(terbaru);
   // catatan kode alamat (src/alamat.js) dan alamat setiap bahasa untuk berita yang belum punya
   const kodeAda = new Set((await objek('s/')).map(([k]) => k));
-  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg) || !Array.isArray(a.kw) || !kodeAda.has(kode(a.slug))).slice(0, 600);
+  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg) || !Array.isArray(a.kw) || terpotong(a.e, 250) || terpotong(a.e_en, 250) || !kodeAda.has(kode(a.slug))).slice(0, 600);
   await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, bh: a.bh || [], ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; a.kw = r.kw || a.kw; if (c) a.c = c; } });
   return `${semua.length} berita, ${semua.filter(tayang).length} tayang, ${perlu.length} dilengkapi`;
 });
@@ -87,6 +87,9 @@ await langkah('indeks', async () => {
   // judul dan ringkasan setiap bahasa: Inggris ada di berita induknya, bahasa lain di b/<bahasa>/
   const LAIN = ['zh', 'es', 'ar', 'hi'], judul = {}; let terjemahan = 0;
   for (const g of LAIN) { judul[g] = new Map((await objek(`b/${g}/`)).map(([k, m]) => { const x = JSON.parse(typeof m === 'string' ? m : '{}'); return [k.replace(/\.json$/, ''), x.tn?.length ? [x.t, x.e, x.tn] : [x.t, x.e]]; }).filter(([, x]) => x[0])); terjemahan += judul[g].size; }
+  // ringkasan terjemahan yang dulu terpotong di tengah kata: dirapikan sekali di sumbernya, daftarnya ikut pada putaran berikutnya
+  const potong = new Map(); for (const g of LAIN) for (const [s, x] of judul[g]) if (terpotong(x[1], 260)) potong.set(s, [...(potong.get(s) || []), g]);
+  await antre([...potong].slice(0, 200), 4, async ([slug, e]) => { await api({ act: 'lengkapi', slug, e }).catch(() => null); });
   const dalam = (a, bs) => { const j = !bs ? [a.t, a.e] : bs === 'en' ? [a.t_en, a.e_en, a.tn_en] : judul[bs].get(a.slug); if (!j?.[0]) return null; const x = { slug: a.slug, t: j[0], e: j[1] || '' }; for (const k of ['c', 'd', 'i', 'by', 's', 'tg', 'up', 'h', 'pn', 'ai', 'bh', 'kw']) if (a[k]) x[k] = a[k]; if (j[2]?.length) x.tn = j[2]; if (!bs && a.t_en) x.t_en = 1; return x; };
   for (const bs of ['', 'en', ...LAIN]) {
     const lg = bs || 'id', l = live.map((a) => dalam(a, bs)).filter(Boolean); if (!l.length) continue;
@@ -121,7 +124,7 @@ await langkah('indeks', async () => {
   if (!d || (d.at < MULAI - 6e4 && ringkas(d.a.slice(0, 200)) !== ringkas(benar.slice(0, 200)))) { await taruh('idx/depan.json', JSON.stringify({ at: Date.now(), a: benar, u: {}, x: {} })); depanBaru = ', indeks depan disusun ulang'; }
   await taruh('idx/cap.json', JSON.stringify(baru));
   await api({ act: 'bersih', at: MULAI });
-  return `${kerja.length} daftar, ${tulis} berubah, ${topik.size} topik, ${terjemahan} terjemahan${depanBaru}`;
+  return `${kerja.length} daftar, ${tulis} berubah, ${topik.size} topik, ${terjemahan} terjemahan${potong.size ? `, ${potong.size} ringkasan dirapikan` : ''}${depanBaru}`;
 });
 
 /* ── terpopuler dan statistik ── */
