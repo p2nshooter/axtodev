@@ -35,7 +35,10 @@ const IZIN = {
   linkedin: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii', 'lis'],
 };
 /** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
-const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), kembaliDari = (p) => `https://aisign.my.id/oauth/${p}/callback`;
+const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), 
+  // satu-satunya alamat kembali yang terdaftar di aplikasi Meta (pemilik, 29 Des 2026) dipakai bersama; sambungan mana yang diminta diketahui dari state-nya
+  jalurKembali = (p) => (p === 'linkedin' ? p : 'instagram');
+export const kembaliDari = (p) => `https://aisign.my.id/oauth/${jalurKembali(p)}/callback`;
 const LANJUT = { '': 'Baca selengkapnya di mediabahari.id', en: 'Read the full story at mediabahari.id', es: 'Lea la nota completa en mediabahari.id', zh: '阅读全文：mediabahari.id', ar: 'اقرأ الخبر كاملاً في mediabahari.id', hi: 'पूरी ख़बर पढ़ें: mediabahari.id' };
 const TONTON = { '': 'Tonton di mediabahari.id', en: 'Watch at mediabahari.id', es: 'Véalo en mediabahari.id', zh: '观看：mediabahari.id', ar: 'شاهد على mediabahari.id', hi: 'यहाँ देखें: mediabahari.id' };
 
@@ -231,9 +234,9 @@ export async function tempelToken(env, k, token, f = fetch) {
 }
 /** Kembali dari halaman izin: tukar kodenya, simpan sambungannya terenkripsi. → {balik, teks, ok} */
 export async function terimaSambung(env, p, q, f = fetch) {
-  const state = q.get('state') || '', kn = `pos/izin/${state}.json`, o = /^mb-[0-9a-f]{40,80}$/.test(state) && await env.DATA.get(kn), v = o && await o.json(); if (!v) return { teks: 'Tautan izinnya tidak dikenal atau sudah dipakai. Ulangi dari portal.' };
-  await env.DATA.delete(kn); const gagal = (teks) => ({ balik: v.balik, teks }); if (v.p !== p || Date.now() - v.at > 9e5) return gagal('Tautan izinnya sudah lewat 15 menit. Ulangi dari portal.');
-  if (!q.get('code')) return gagal('Izinnya dibatalkan.'); const R = kunciTetap(env), [, tukar, , a, b] = IZIN[p], id = R[a], rahasia = R[b], ambil = async (u, d) => jawab(KANAL[v.k].nama, await f(`${u}?${new URLSearchParams(d)}`), 'menukar izin');
+  const jalur = p, state = q.get('state') || '', kn = `pos/izin/${state}.json`, o = /^mb-[0-9a-f]{40,80}$/.test(state) && await env.DATA.get(kn), v = o && await o.json(); if (!v) return { teks: 'Tautan izinnya tidak dikenal atau sudah dipakai. Ulangi dari portal.' };
+  await env.DATA.delete(kn); const gagal = (teks) => ({ balik: v.balik, teks }); p = v.p; if (!IZIN[p] || jalurKembali(p) !== jalur || Date.now() - v.at > 9e5) return gagal('Tautan izinnya sudah lewat 15 menit. Ulangi dari portal.');
+  if (!q.get('code')) return gagal(`Izinnya belum diberikan${q.get('error_description') || q.get('error_message') ? `: ${(q.get('error_description') || q.get('error_message')).slice(0, 160)}` : ''}.`); const R = kunciTetap(env), [, tukar, , a, b] = IZIN[p], id = R[a], rahasia = R[b], ambil = async (u, d) => jawab(KANAL[v.k].nama, await f(`${u}?${new URLSearchParams(d)}`), 'menukar izin');
   try {
     const t = await jawab(KANAL[v.k].nama, await f(tukar, isian({ grant_type: 'authorization_code', code: q.get('code').replace(/#_$/, ''), redirect_uri: kembaliDari(p), client_id: id, client_secret: rahasia })), 'menukar izin'); let s;
     if (p === 'facebook') {
