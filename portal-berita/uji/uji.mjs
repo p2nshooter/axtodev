@@ -144,6 +144,13 @@ ok('target sehari dibagi ke semua menu', /dari 50 berita/.test(await (await g(R)
     let l = al(k, `/berita/${ds}`); x = await g(l); if (x.status === 301) x = await g(l = x.headers.get('location')); const h = await x.text(); ok(`${k || 'id'} daftar isi`, x.status === 200 && h.includes('<details class="bab">') && (h.match(/<h2 id="b\d"/g) || []).length === 5 && h.includes('href="#b5"'));
   }
   const cj = await (await g('/es/cari.json')).json(); ok('kawasan ikut di pencarian', cj.w.length === 6 && cj.a.some((a) => a[7]?.includes('asia')));
+  // salinan ganda yang ditarik mengantar pembaca ke berita yang dipertahankan, dalam bahasa halamannya
+  { const gd = (await (await mesin({ act: 'publish', article: { t: 'Salinan kedua peristiwa yang sama untuk uji', e: 'Berita kedua tentang peristiwa yang sudah diberitakan sebelumnya.', c: 'Daerah', tg: ['Uji'], body: isi, body_en: isi, t_en: 'Second copy of the same event', e_en: 'A second story about the same event.', refs: [{ n: 'Antara', u: 'https://www.antaranews.com/berita/99' }], s: 'published' } })).json()).slug;
+    ok('pengganti yang tidak tayang ditolak', (await mesin({ act: 'tarik', slug: gd, ke: 'tidak-pernah-ada' })).status === 409 && (await g(`/berita/${gd}`)).status === 200);
+    const r = await (await mesin({ act: 'tarik', slug: gd, ke: ds })).json(); ok('salinan ganda ditarik', r.ok && r.koreksi && r.ke === ds, JSON.stringify(r));
+    let y = await g(`/berita/${gd}`); ok('alamat salinan menuju berita utama', y.status === 301 && y.headers.get('location').endsWith(`/berita/${ds}`), y.status);
+    for (const k of KODE) { y = await g(al(k, `/berita/${gd}`)); for (let i = 0; i < 3 && y.status === 301; i += 1) y = await g(y.headers.get('location')); ok(`${k} alamat salinan tidak buntu`, y.status === 200, y.status); }
+    y = await (await g(`/berita/${ds}`)).text(); ok('penarikan tercatat di berita utama', y.includes('Salinan kedua berita ini ditarik')); }
   // koreksi: dari mesin dan dari redaksi
   x = await mesin({ act: 'koreksi', slug: ds, j: 'bahasa', b: ['zh', 'hi'] }); ok('koreksi dicatat', (await x.json()).ok); await mesin({ act: 'koreksi', slug: ds, j: 'bahasa', b: ['zh', 'hi'] });
   let h = await (await g(`/berita/${ds}`)).text(); ok('catatan koreksi di bawah berita, sekali saja', (h.match(/sempat memuat isi berita lain/g) || []).length === 2 && h.includes('"@type":"CorrectionComment"') && h.includes('class="ralat"'));

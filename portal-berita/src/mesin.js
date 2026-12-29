@@ -1,7 +1,7 @@
 /**
  * Pintu mesin (mesin-berita/ dan rawat.mjs). Token = HMAC-SHA256('mesin') dari kata sandi admin.
  *   list      berita terakhir, untuk menolak judul ganda          publish   terbitkan satu berita
- *   tarik     berita mesin kembali ke draf                        purge     hapus berita, selalu dengan cadangan di backup/
+ *   tarik     berita mesin kembali ke draf (ke: berita yang dipertahankan)  purge     hapus berita, selalu dengan cadangan di backup/
  *   indeks    daftar objek a/ v/ m/ c/ per lembar                 baca      isi satu objek
  *   lengkapi  ganti kanal, topik, bahasa, atau komentar berita    bersih    rapikan indeks depan dan catatan lama sesudah rawat
  *   kabari    IndexNow untuk berita yang baru tayang               bahasa    simpan satu terjemahan (es, ar, zh, hi)
@@ -52,8 +52,10 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'tarik') { // berita mesin (ai) kembali ke draf, tidak dihapus
     const a = await satu(env, String(b.slug || '')); if (!a) return json({ error: 'tidak ada' }, 404);
     if (!a.ai) return json({ error: 'bukan berita mesin' }, 403);
-    const [m, isi] = pisah(a); m.s = 'draft'; m.tarik = 1; // ditandai: mesin boleh menulis ulang peristiwanya dengan benar
-    return json({ ok: !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }) });
+    const [m, isi] = pisah(a), g = b.ke && slugify(String(b.ke)) !== a.slug ? await satu(env, String(b.ke)) : null; if (b.ke && (!g || g.s !== 'published')) return json({ error: 'berita penggantinya tidak tayang' }, 409);
+    m.s = 'draft'; m.tarik = 1; // ditandai: mesin boleh menulis ulang peristiwanya dengan benar
+    if (g) m.ke = g.slug; // salinan ganda: alamatnya mengantar pembaca ke berita yang dipertahankan, dan di sana tercatat sebagai koreksi
+    const ok = !!await simpan(env, a.slug, m, isi, { etagMatches: a.etag }); return json({ ok, ...(ok && g ? { ke: g.slug, koreksi: await koreksi(env, g.slug, { j: 'tarik' }) } : {}) });
   }
   if (b.act === 'purge') {
     const tg = `backup/${new Date().toISOString().slice(0, 10)}/`;
