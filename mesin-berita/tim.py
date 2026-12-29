@@ -3,24 +3,24 @@
 sudah lengkap enam bahasa, sumbernya dicantumkan, semuanya otomatis dan gratis).
 
   Perancang     perancang.py, sebelum berkas ini: topik hangat per menu -> briefs.json, rencana.json
-  Juru tulis    sebagian di sini dengan Workers AI (jatah gratis), sisanya di GPU Colab dengan model terbuka -> juru_tulis.py
-  Pelukis       GPU Colab: dua ilustrasi per berita
-  Juru bahasa   GPU Colab: Mandarin, Spanyol, Arab, Hindi
-  Penerbit      di sini: setiap berita tayang begitu keenam bahasa dan gambarnya lengkap; yang belum sempat lengkap dilanjutkan giliran berikutnya
+  Juru tulis    Gemma 4 lewat pintu penulis (pena.py) -> juru_tulis.py
+  Juru bahasa   model yang sama: Mandarin, Spanyol, Arab, Hindi -> bahasa.py
+  Pelukis       jatah gratis Workers AI (lukis.py); yang belum kebagian dilukis di GPU Colab pada akhir giliran
+  Penerbit      setiap berita tayang begitu keenam bahasa dan gambarnya lengkap; yang belum lengkap dilanjutkan giliran berikutnya
 
-Kemajuan setiap anggota ditulis ke mesin/tim.json dan tampil di portal (menu Tim berita)."""
-import concurrent.futures as cf, datetime as dt, json, os, re, sys, threading, time
+Cadangan: bila pintu penulis tertutup, GPU Colab mengerjakan semuanya (pabrik.py); bila GPU juga tertutup, Workers AI menulis sebanyak
+jatah gratisnya. Kemajuan setiap anggota ditulis ke mesin/tim.json dan tampil di portal (menu Tim berita)."""
+import concurrent.futures as cf, json, os, re, subprocess, sys, threading, time
 
-import awan, gpu, juru_tulis, portal
+import awan, bahasa as juru, gpu, juru_tulis, lukis, pena, portal
 
-MENIT = float(os.environ.get("MENIT") or 100); T0 = time.time(); LAIN = ["zh", "es", "ar", "hi"]
-KET = {"id": "Ilustrasi AI bergaya animasi", "en": "AI illustration, anime style", "zh": "AI 插图，动画风格", "es": "Ilustración de IA, estilo anime", "ar": "رسم توضيحي بالذكاء الاصطناعي بأسلوب الأنمي", "hi": "एआई चित्रण, एनीमे शैली"}
+MENIT = float(os.environ.get("MENIT") or 100); T0 = time.time(); LAIN, KET = ["zh", "es", "ar", "hi"], juru.KET
 rencana, briefs = json.load(open("rencana.json")), json.load(open("briefs.json")); menurut = {b["id"]: b for b in briefs}
-naskah, gambar, bahasa, tolak, tayang, gagal, gembok = {}, {}, {}, {}, {}, {}, threading.RLock()
+naskah, gambar, bahasa, tolak, tayang, gagal, antre_terbit, gembok = {}, {}, {}, {}, {}, {}, {}, threading.RLock()
+penerbit = cf.ThreadPoolExecutor(1)
 tim = {"at": int(time.time() * 1000), "mulai": int(time.time() * 1000), "giliran": rencana["giliran"], "jalan": True, "target": sum(not b["cadangan"] for b in briefs), "anggota": {
     "perancang": {"st": "selesai", "jadi": sum(not b["cadangan"] for b in briefs), "ket": f"{rencana['sinyal']['judul']:,} judul dari {rencana['sinyal']['media']} media, {rencana['sinyal']['peristiwa']:,} peristiwa baru".replace(",", ".").replace(". ", ", ")},
-    "tulis_awan": {"st": "menunggu", "jadi": 0, "ket": ""}, "tulis_gpu": {"st": "menunggu", "jadi": 0, "ket": ""}, "pelukis": {"st": "menunggu", "jadi": 0, "ket": ""},
-    "bahasa": {"st": "menunggu", "jadi": 0, "ket": ""}, "penerbit": {"st": "menunggu", "jadi": 0, "ket": ""}}}
+    "tulis": {"st": "menunggu", "jadi": 0, "ket": ""}, "pelukis": {"st": "menunggu", "jadi": 0, "ket": ""}, "bahasa": {"st": "menunggu", "jadi": 0, "ket": ""}, "penerbit": {"st": "menunggu", "jadi": 0, "ket": ""}}}
 _akhir = [0.0]
 
 
@@ -35,6 +35,7 @@ def lapor(paksa=False, **ubah):
     portal.taruh("mesin/tim.json", isi)
 
 
+# ── penerbit ──
 def sisip(body, bs, nama):
     """Gambar kedua dipasang sebelum subjudul tengah; tempatnya sama di keenam bahasa karena susunan paragrafnya sama."""
     p = re.split(r"\n\s*\n", body); j = [i for i, x in enumerate(p) if x.startswith("## ")]
@@ -42,92 +43,155 @@ def sisip(body, bs, nama):
     return "\n\n".join(p)
 
 
+def simpan_gambar(i):
+    """Gambar bertanda air ke situs, lukisan aslinya ke berkas tertutup. False bila gambar utamanya tidak tersimpan."""
+    if naskah[i].get("terunggah"): return True
+    for n in gambar[i]:
+        lukis.rapikan(n)
+        for akhir, k in ((".webp", f"m/{n}.webp"), ("-k.webp", f"m/{n}-k.webp"), ("-og.jpg", f"m/{n}-og.jpg"), (".asli.webp", f"asli/{n}.webp")):
+            if not (portal.taruh(k, open(f"out/{n}{akhir}", "rb").read()) or {}).get("ok") and akhir in (".webp", ".asli.webp"): return False
+    naskah[i]["terunggah"] = True; return True
+
+
 def terbitkan(i):
-    h, foto, B = naskah[i], gambar[i], bahasa[i]
-    if not h.get("terunggah"):
-        for n in foto:
-            for akhir, k in ((".webp", f"m/{n}.webp"), ("-k.webp", f"m/{n}-k.webp"), ("-og.jpg", f"m/{n}-og.jpg"), (".asli.webp", f"asli/{n}.webp")):
-                p = f"out/{n}{akhir}"; r = portal.taruh(k, open(p, "rb").read()) if os.path.exists(p) else {"error": "berkas hilang"}
-                if not (r or {}).get("ok") and k.startswith("m/") and not k.endswith(("-k.webp", "-og.jpg")): gagal[i] = "gambar tidak tersimpan"; return
-        h["terunggah"] = True
-    dua = foto[1] if len(foto) > 1 else None; pas = lambda bs, body: sisip(body, bs, dua) if dua else body
-    en = h["kepala"].get("en") or {}
-    isi = {"en": {"t": en.get("t") or h["t"], "e": en.get("e") or h["e"], "tn": en.get("tn") or h["tg"], "body": pas("en", h["body_en"])}, **{b: {**B[b], "body": pas(b, B[b]["body"])} for b in LAIN}}
-    for b, x in isi.items(): x["tn"] = [(kamus.get(t) or {}).get(b) or n for t, n in zip(h["tg"], x["tn"])]  # nama topik yang sudah dipakai situs tidak berubah
-    r = portal.api("terbit", article={"t": h["t"], "e": h["e"], "c": h["c"], "body": pas("id", h["body"]), "i": f"/media/{foto[0]}.webp", "tg": h["tg"], "refs": h["refs"], "pn": h["pn"]}, bahasa=isi) or {}
-    if r.get("slug"): tayang[i] = r["slug"]; print(f"TAYANG {len(tayang)}: {h['c']} | {h['t'][:80]}", flush=True)
-    else: gagal[i] = str(r.get("error") or "ditolak") + " " + " ".join(r.get("kurang") or []); print("tidak terbit:", h["t"][:60], "·", gagal[i], flush=True)
-    lapor(penerbit={"st": "kerja", "jadi": len(tayang)})
+    try:
+        h, foto, B = naskah[i], gambar[i], bahasa[i]
+        if not simpan_gambar(i): gagal[i] = "gambar tidak tersimpan"; print("tidak terbit:", h["t"][:60], "· gambar tidak tersimpan", flush=True); return
+        dua = foto[1] if len(foto) > 1 else None; pas = lambda bs, body: sisip(body, bs, dua) if dua else body; en = h["kepala"].get("en") or {}
+        isi = {"en": {"t": en.get("t") or h["t"], "e": en.get("e") or h["e"], "tn": en.get("tn") or h["tg"], "body": pas("en", h["body_en"])}, **{b: {**B[b], "body": pas(b, B[b]["body"])} for b in LAIN}}
+        for b, x in isi.items(): x["tn"] = [(kamus.get(t) or {}).get(b) or n for t, n in zip(h["tg"], x["tn"])]  # nama topik yang sudah dipakai situs tidak berubah
+        r = portal.api("terbit", article={"t": h["t"], "e": h["e"], "c": h["c"], "body": pas("id", h["body"]), "i": f"/media/{foto[0]}.webp", "tg": h["tg"], "refs": h["refs"], "pn": h["pn"]}, bahasa=isi) or {}
+        if r.get("slug"): tayang[i] = r["slug"]; print(f"TAYANG {len(tayang)}: {h['c']} | {h['t'][:80]}", flush=True)
+        else: gagal[i] = str(r.get("error") or "ditolak") + " " + " ".join(r.get("kurang") or []); print("tidak terbit:", h["t"][:60], "·", gagal[i], flush=True)
+        lapor(penerbit={"st": "kerja", "jadi": len(tayang)})
+    except Exception as e: gagal[i] = type(e).__name__; print("penerbit:", type(e).__name__, gpu.sensor(str(e))[:120], flush=True)
 
 
 def cek(i):
     with gembok:
-        if i in naskah and i in gambar and i not in tayang and i not in gagal and all(b in bahasa.get(i, {}) for b in LAIN): terbitkan(i)
+        if i not in antre_terbit and i in naskah and gambar.get(i) and all(b in bahasa.get(i, {}) for b in LAIN): antre_terbit[i] = penerbit.submit(terbitkan, i)
+
+
+def dapat_gambar(i, foto):
+    with gembok: gambar[i] = foto
+    lapor(pelukis={"st": "kerja", "jadi": sum(map(len, gambar.values()))}); cek(i)
+
+
+def dapat_bahasa(i, b, h):
+    with gembok: bahasa.setdefault(i, {})[b] = h
+    lapor(bahasa={"st": "kerja", "jadi": sum(map(len, bahasa.values())), "ket": f"dari {len(naskah) * 4}"}); cek(i)
+
+
+def dapat_naskah(h):
+    with gembok: naskah[h["id"]] = h
+    lapor(tulis={"st": "kerja", "jadi": tim["anggota"]["tulis"]["jadi"] + 1})
+
+
+# ── di runner: menulis, menerjemahkan, dan melukis tanpa GPU ──
+def di_runner(f, Habis, utama, cadangan, penulis, penerjemah):
+    """Tiga kelompok bekerja bersamaan; setiap naskah langsung dilukis dan diterjemahkan begitu jadi."""
+    batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; antre, cad, habis = list(utama), list(cadangan), threading.Event()
+    P, L, B = cf.ThreadPoolExecutor(penulis), cf.ThreadPoolExecutor(2), cf.ThreadPoolExecutor(penerjemah); belum_hari_ini = lambda: max(0, rencana["target"] - sum(m["ada"] for m in rencana["menu"].values()) - len(gambar))
+
+    def melukis(i):
+        # dua gambar per berita selama jatahnya cukup untuk semua berita hari ini
+        try: foto = lukis.berita(naskah[i], lukis.sisa() > belum_hari_ini() + 1)
+        except Exception as e: foto = []; print("pelukis:", type(e).__name__, str(e)[:100], flush=True)
+        if foto: dapat_gambar(i, foto)
+
+    def mengalihkan(i, b, kali=1):
+        if habis.is_set() or time.time() > batas: return
+        h = naskah[i]; en = h["kepala"].get("en") or {}
+        try: x = juru.terjemah_berita(f, {"dari": "en", "dari_tn": "id", "t": en.get("t") or h["t"], "e": en.get("e") or h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]}, b)
+        except Habis: habis.set(); return
+        except Exception as e: x = None; print("juru bahasa:", type(e).__name__, str(e)[:100], flush=True)
+        if x: dapat_bahasa(i, b, x)
+        elif kali < 2: mengalihkan(i, b, kali + 1)
+        else: print("belum diterjemahkan:", b, "·", h["t"][:60], flush=True)
+
+    def menulis():
+        while not habis.is_set() and time.time() < batas_tulis:
+            with gembok:
+                if not antre: return
+                b = antre.pop(0)
+            try: h, sebab = juru_tulis.tulis(b, f, 2600, topik, lambda *a: print(*a, flush=True))
+            except Habis: habis.set(); return
+            except Exception as e: h, sebab = None, f"galat {type(e).__name__}: {str(e)[:100]}"
+            if h:
+                dapat_naskah(h); L.submit(melukis, h["id"])
+                for x in LAIN: B.submit(mengalihkan, h["id"], x)
+                continue
+            with gembok:
+                tolak[b["id"]] = sebab; g = next((c for c in cad if c["kategori"] == b["kategori"]), cad[0] if cad else None)
+                if g: cad.remove(g); antre.append(g)
+    for i in list(naskah):  # berita giliran lalu yang belum lengkap didahulukan
+        if not gambar.get(i): L.submit(melukis, i)
+        for x in LAIN:
+            if x not in bahasa.get(i, {}): B.submit(mengalihkan, i, x)
+    lapor(True, tulis={"st": "kerja" if utama else "selesai"})
+    for j in [P.submit(menulis) for _ in range(penulis)]: j.result()
+    lapor(True, tulis={"st": "selesai"}); L.shutdown(); lapor(True, pelukis={"st": "selesai", "ket": ""}); B.shutdown(); lapor(True, bahasa={"st": "selesai"})
+    print(pena.catatan(), "|", awan.catatan(), "|", lukis.catatan(), flush=True)
+
+
+# ── di GPU Colab ──
+def buka_gpu():
+    """Runtime GPU gratis dari Google Colab; False bila jatahnya hari ini sudah habis."""
+    if not os.environ.get("RT"): return False
+    sini = os.path.dirname(os.path.abspath(__file__))
+    for a in (["colab_masuk.py"], ["colab_runtime.py", "buka"]):
+        if subprocess.run([sys.executable, *a], cwd=sini).returncode: print("GPU Colab belum terbuka; giliran ini dikerjakan tanpa GPU", flush=True); return False
+    return True
 
 
 def terima(p):
+    """Hasil dari pabrik di GPU: naskah, gambar, dan terjemahan, satu berkas satu hasil."""
     f = os.path.basename(p)
     if not f.endswith(".json"): return
     i, jenis, _ = f.rsplit(".", 2); h = json.load(open(p))
-    with gembok:
-        if jenis == "naskah": naskah[i] = h; lapor(tulis_gpu={"st": "kerja", "jadi": tim["anggota"]["tulis_gpu"]["jadi"] + 1})
-        elif jenis == "tolak": tolak[i] = h["sebab"]
-        elif jenis == "gambar": gambar[i] = h["foto"]; lapor(tulis_gpu={"st": "selesai"}, pelukis={"st": "kerja", "jadi": sum(map(len, gambar.values()))})
-        elif jenis in LAIN: bahasa.setdefault(i, {})[jenis] = h; lapor(pelukis={"st": "selesai"}, bahasa={"st": "kerja", "jadi": sum(map(len, bahasa.values())), "ket": f"target {len(naskah) * 4}"})
-    cek(i)
+    if jenis == "naskah": dapat_naskah(h); cek(i)
+    elif jenis == "tolak": tolak[i] = h["sebab"]
+    elif jenis == "gambar": dapat_gambar(i, h["foto"])
+    elif jenis in LAIN: dapat_bahasa(i, jenis, h)
 
 
-def tulis_di_awan(bagian):
-    """Sebagian topik ditulis dengan jatah gratis Workers AI; yang tidak jadi dikembalikan ke GPU."""
-    f = lambda sistem, isi, n, js=False, suhu=0.5: awan.tanya([{"role": "system", "content": sistem}, {"role": "user", "content": isi}], n, js, suhu); balik = []
-    def satu(b):
-        try: h, sebab = juru_tulis.tulis(b, f, 2000, topik, lambda *a: print("awan:", *a, flush=True))
-        except awan.Habis: h, sebab = None, "habis"
-        except Exception as e: h, sebab = None, f"galat {type(e).__name__}: {str(e)[:100]}"
-        with gembok:
-            if h: naskah[b["id"]] = h; lapor(tulis_awan={"st": "kerja", "jadi": tim["anggota"]["tulis_awan"]["jadi"] + 1})
-            elif sebab == "habis" or sebab.startswith("galat"): balik.append(b); print("awan mengembalikan:", b["judul"][:60], "·", sebab, flush=True)
-            else:
-                tolak[b["id"]] = sebab; print("awan menolak:", b["judul"][:60], "·", sebab, flush=True)
-                g = next((c for c in cad_awan if c["kategori"] == b["kategori"]), cad_awan[0] if cad_awan else None)
-                if g: cad_awan.remove(g); balik.append({**g, "cadangan": False})
-    with cf.ThreadPoolExecutor(4) as ex: list(ex.map(satu, bagian))
-    with gembok: kirim = {"naskah": [naskah[b["id"]] for b in bagian if b["id"] in naskah], "briefs": balik}
-    lapor(True, tulis_awan={"st": "selesai", "ket": awan.catatan().split(": ", 1)[1]}); print(awan.catatan(), f"· {len(kirim['naskah'])} naskah, {len(balik)} dikembalikan", flush=True)
-    if not gpu.susulan(kirim): print("susulan gagal dikirim", flush=True)
+def di_gpu(tugas, menit):
+    try: gpu.mulai({**tugas, "menit": menit - 3, "paralel": int(os.environ.get("PARALEL") or 10)}); gpu.nyalakan(); print("pabrik", "tuntas" if gpu.pantau(terima, menit) else "berhenti sebelum tuntas", flush=True)
+    except SystemExit as e: print("GPU:", gpu.sensor(str(e))[:200], flush=True)
+    finally: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "colab_runtime.py"), "tutup"])
 
 
 # ── persiapan ──
 daftar = (portal.baca("idx/topik.json") or {}).get("a") or []; topik, kamus = [x["t"] for x in daftar[:60]], {x["t"]: x.get("b") or {} for x in daftar}
 sisa = (portal.baca("mesin/sisa.json") or {}).get("a") or []
-for x in sisa: i = x["naskah"]["id"]; naskah[i], gambar[i], bahasa[i] = {**x["naskah"], "terunggah": True}, x["foto"], x["bahasa"]
-if sisa: print(len(sisa), "berita giliran lalu dilanjutkan")
-lanjut = [{"id": i, "dari": "en", "ke": [b for b in LAIN if b not in bahasa[i]], "t": h["t"], "e": h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]} for i, h in naskah.items()]
-
+for x in sisa: i = x["naskah"]["id"]; naskah[i], gambar[i], bahasa[i] = {**x["naskah"], "terunggah": bool(x["foto"])}, x["foto"], x["bahasa"]
 utama, cadangan = sorted((b for b in briefs if not b["cadangan"]), key=lambda b: -b["s"]), [b for b in briefs if b["cadangan"]]
-n_awan = min(int(os.environ.get("AWAN") or 99), len(utama) * 2 // 3, max(0, int((awan.sisa() - 250 * max(0, 5 - rencana["giliran"])) // 470)))
-di_awan, di_gpu = utama[:n_awan], utama[n_awan:]; cad_awan = cadangan[:max(0, len(cadangan) * n_awan // max(1, len(utama)))]; cad_gpu = [b for b in cadangan if b not in cad_awan]
-print(f"dibagi: {len(di_awan)} topik ditulis di awan, {len(di_gpu)} di GPU, {len(cadangan)} cadangan, {len(lanjut)} lanjutan", flush=True)
-gpu.mulai({"menit": MENIT - 4, "paralel": int(os.environ.get("PARALEL") or 10), "berita": {"briefs": di_gpu + cad_gpu, "topik": topik, "susulan": bool(di_awan), "penulis": int(os.environ.get("PENULIS") or 4), "menit_tulis": MENIT * 0.45}, "terjemah": lanjut}); gpu.nyalakan()
-lapor(True, tulis_gpu={"st": "kerja" if di_gpu else "selesai"}, tulis_awan={"st": "kerja" if di_awan else "selesai"})
-if di_awan: threading.Thread(target=tulis_di_awan, args=(di_awan,), daemon=True).start()
-tuntas = gpu.pantau(terima, MENIT)
-for i in list(naskah): cek(i)
+print(f"{len(utama)} topik, {len(cadangan)} cadangan, {len(sisa)} berita giliran lalu dilanjutkan · gambar yang masih bisa dilukis tanpa GPU hari ini: {lukis.sisa()}", flush=True); lapor(True)
 
-# yang belum lengkap bahasanya disimpan supaya pekerjaannya tidak hilang
+if pena.siap(): di_runner(pena.tanya, pena.Habis, utama, cadangan, int(os.environ.get("PENULIS") or 5), int(os.environ.get("BAHASA") or 6))
+elif buka_gpu():
+    di_gpu({"berita": {"briefs": utama + cadangan, "topik": topik, "penulis": 4, "menit_tulis": MENIT * 0.45}, "terjemah": [{"id": i, "dari": "en", "ke": [b for b in LAIN if b not in bahasa[i]], "t": h["t"], "e": h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]} for i, h in naskah.items()]}, MENIT)
+else:
+    n = max(0, int(awan.sisa() // 1000)); print(f"cadangan terakhir: Workers AI menulis {min(n, len(utama))} berita", flush=True)
+    di_runner(lambda s, isi, n=1500, js=False, suhu=0.4: awan.tanya([{"role": "system", "content": s}, {"role": "user", "content": isi}], n, js, suhu), awan.Habis, utama[:n], cadangan[:n // 3], 3, 3)
+
+# gambar yang belum kebagian jatah Cloudflare dilukis sekaligus di GPU: cukup beberapa menit
+polos = [h for i, h in naskah.items() if not gambar.get(i)]
+if polos and time.time() - T0 < (MENIT - 25) * 60 and buka_gpu(): di_gpu({"lukis": polos}, min(45, MENIT - (time.time() - T0) / 60 - 5))
+for i in list(naskah): cek(i)
+for j in list(antre_terbit.values()): j.result()
+
+# yang belum lengkap disimpan supaya pekerjaannya tidak hilang
 belum = []
 for i, h in naskah.items():
-    if i in tayang or i not in gambar or i in gagal: continue
-    if not h.get("terunggah"):
-        for n in gambar[i]:
-            for akhir, k in ((".webp", f"m/{n}.webp"), ("-k.webp", f"m/{n}-k.webp"), ("-og.jpg", f"m/{n}-og.jpg"), (".asli.webp", f"asli/{n}.webp")):
-                if os.path.exists(f"out/{n}{akhir}"): portal.taruh(k, open(f"out/{n}{akhir}", "rb").read())
-    belum.append({"naskah": h, "foto": gambar[i], "bahasa": bahasa.get(i, {})})
-portal.taruh("mesin/sisa.json", {"at": int(time.time() * 1000), "a": belum[:30]})
+    if i in tayang or i in gagal: continue
+    if gambar.get(i) and not simpan_gambar(i): gambar[i] = []
+    belum.append({"naskah": {k: v for k, v in h.items() if k != "terunggah"}, "foto": gambar.get(i) or [], "bahasa": bahasa.get(i, {})})
+belum.sort(key=lambda x: -(bool(x["foto"]) * 2 + len(x["bahasa"]))); portal.taruh("mesin/sisa.json", {"at": int(time.time() * 1000), "a": belum[:40]})
 lama = portal.baca("mesin/tim.json") or {}; menit = round((time.time() - T0) / 60)
 tim["jalan"] = False; tim["riwayat"] = [{"at": tim["mulai"], "tayang": len(tayang), "ditolak": len(tolak), "sisa": len(belum), "menit": menit}, *(lama.get("riwayat") or [])][:40]
 lapor(True, **{k: {"st": "selesai"} for k in tim["anggota"]})
-print(f"giliran selesai dalam {menit} menit: {len(tayang)} tayang, {len(tolak)} ditolak juru tulis, {len(gagal)} gagal terbit, {len(belum)} dilanjutkan nanti; pabrik {'tuntas' if tuntas else 'berhenti sebelum tuntas'}")
+print(f"giliran selesai dalam {menit} menit: {len(tayang)} tayang, {len(tolak)} ditolak juru tulis, {len(gagal)} gagal terbit, {len(belum)} dilanjutkan nanti")
 for i, s in tolak.items(): print("  ditolak:", (menurut.get(i) or {}).get("judul", i)[:70], "·", s)
 if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(f"tayang={len(tayang)}\n")
 sys.exit(0 if tayang or not utama else 1)

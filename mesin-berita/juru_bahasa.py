@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """Juru bahasa: melengkapi berita yang sudah tayang sampai ada dalam enam bahasa (pemilik, 28 Des 2026: terjemahannya wajib lengkap).
 
-  python3 juru_bahasa.py cari    -> jumlah berita yang masih kurang bahasa, ditulis ke GITHUB_OUTPUT dan tugas.json
-  python3 juru_bahasa.py kerja   -> terjemahkan di GPU Colab, simpan setiap hasil ke situs begitu jadi"""
-import json, os, sys
+  python3 juru_bahasa.py cari    -> berita yang masih kurang bahasa, ditulis ke tugas.json; GITHUB_OUTPUT: jumlah, gpu
+  python3 juru_bahasa.py kerja   -> terjemahkan dengan model lewat pintu penulis (pena.py); bila pintunya tertutup, di GPU Colab.
+                                    Setiap hasil disimpan ke situs begitu jadi."""
+import concurrent.futures as cf, json, os, sys, time
 
-import gpu, portal
+import bahasa, gpu, pena, portal
 
 LAIN = ["zh", "es", "ar", "hi"]
 if sys.argv[1] == "cari":
     l = [(n[:-5], json.loads(m)) for n, m in portal.indeks("a/")]
-    l = sorted(((s, m, [b for b in LAIN if b not in (m.get("bh") or [])]) for s, m in l if m.get("s") == "published" and m.get("t_en")), key=lambda x: x[1]["d"], reverse=True)
-    kurang = [x for x in l if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
+    l = sorted(((s, m, [b for b in LAIN if b not in (m.get("bh") or [])]) for s, m in l if m.get("s") == "published"), key=lambda x: x[1]["d"], reverse=True)
+    ulang = {x for x in os.environ.get("ULANG", "").split(",") if x}  # bahasa yang dikerjakan ulang untuk semua berita, misalnya sesudah modelnya diganti
+    kurang = [(s, m, ke + [b for b in LAIN if b in ulang and b not in ke]) for s, m, ke in l]; kurang = [x for x in kurang if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
     for s, m, ke in kurang:
         a = portal.baca(f"a/{s}.json")
         if a and a.get("body_en"): tugas.append({"id": s, "dari": "en", "dari_tn": "id", "ke": ke, "t": a["t_en"], "e": a["e_en"], "tn": a.get("tg") or [], "body": a["body_en"], "nama": bool(a.get("tg")) and len(a.get("tn_en") or []) != len(a["tg"])})
-    json.dump(tugas, open("tugas.json", "w"), ensure_ascii=False)
-    print(f"berita tayang {len(l)}, kurang bahasa {sum(bool(x[2]) for x in l)}, dikerjakan sekarang {len(tugas)}")
-    with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as f: f.write(f"jumlah={len(tugas)}\n")
+        elif a and a.get("body"): tugas.append({"id": s, "dari": "id", "dari_tn": "id", "ke": ke, "t": a["t"], "e": a["e"], "tn": a.get("tg") or [], "body": a["body"], "nama": False})  # tulisan redaksi: edisi Inggrisnya dibuat dulu
+    json.dump(tugas, open("tugas.json", "w"), ensure_ascii=False); siap = bool(tugas) and pena.siap()
+    print(f"berita tayang {len(l)}, kurang bahasa {sum(any(b not in (m.get('bh') or []) for b in LAIN) for _, m, _ in l)}, dikerjakan sekarang {len(tugas)} {'lewat pintu penulis' if siap else 'di GPU'}")
+    with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as f: f.write(f"jumlah={len(tugas)}\ngpu={'ya' if tugas and not siap else 'tidak'}\n")
     sys.exit()
 
-tugas = json.load(open("tugas.json")); menit = float(os.environ.get("MENIT") or 100)
+tugas = json.load(open("tugas.json")); menit = float(os.environ.get("MENIT") or 100); T0 = time.time()
 perlu, jadi, nama, tersimpan = {a["id"]: set(a["ke"]) for a in tugas}, {a["id"]: set() for a in tugas}, {}, [0]
 
 
@@ -29,18 +32,46 @@ def catat(s):
     if not (r or {}).get("ok"): print("belum tercatat:", s[:50], (r or {}).get("error"))
 
 
-def terima(p):
-    s, bs, _ = os.path.basename(p).rsplit(".", 2); h = json.load(open(p))
-    if bs == "nama": nama[s] = h["tn"]; return
+def simpan(s, bs, h):
     r = portal.api("bahasa", bs=bs, slug=s, **{**h, "tn": h["tn"] or None})
-    if not (r or {}).get("ok"): print("ditolak situs:", bs, s[:50], (r or {}).get("error")); return
+    if not (r or {}).get("ok"): print("ditolak situs:", bs, s[:50], (r or {}).get("error"), flush=True); return
     jadi[s].add(bs); tersimpan[0] += 1
     if jadi[s] == perlu[s]: catat(s)
 
 
-gpu.mulai({"terjemah": tugas, "menit": menit - 6, "paralel": int(os.environ.get("PARALEL") or 10)}); gpu.nyalakan()
-tuntas = gpu.pantau(terima, menit)
+def terima(p):
+    s, bs, _ = os.path.basename(p).rsplit(".", 2); h = json.load(open(p))
+    if bs == "nama": nama[s] = h["tn"]
+    else: simpan(s, bs, h)
+
+
+def inggris(a):
+    """Edisi Inggris untuk tulisan redaksi; bahasa lainnya lalu diterjemahkan dari edisi ini."""
+    try: h = bahasa.terjemah_berita(pena.tanya, a, "en")
+    except Exception as e: h = None; print("galat:", type(e).__name__, str(e)[:100], flush=True)
+    if h and (portal.api("lengkapi", slug=a["id"], t_en=h["t"], e_en=h["e"], body_en=h["body"], **({"tn_en": h["tn"]} if len(h["tn"]) == len(a["tn"]) else {})) or {}).get("ok"): a.update(dari="en", t=h["t"], e=h["e"], body=h["body"]); print("  en ·", h["t"][:70], flush=True)
+
+
+def satu(a, ke):
+    if time.time() - T0 > menit * 60: return
+    try: h = bahasa.terjemah_berita(pena.tanya, a, ke) or bahasa.terjemah_berita(pena.tanya, a, ke, 3500)
+    except pena.Habis: return
+    except Exception as e: h = None; print("galat:", type(e).__name__, str(e)[:100], flush=True)
+    if h: simpan(a["id"], ke, h); print(f"  {ke} · {a['t'][:70]}", flush=True)
+    else: print("belum jadi:", ke, "·", a["t"][:60], flush=True)
+
+
+if os.environ.get("GPU") == "ya": gpu.mulai({"terjemah": tugas, "menit": menit - 6, "paralel": int(os.environ.get("PARALEL") or 10)}); gpu.nyalakan(); gpu.pantau(terima, menit)
+else:
+    with cf.ThreadPoolExecutor(4) as ex: list(ex.map(inggris, [a for a in tugas if a["dari"] == "id"]))
+    for a in tugas:  # nama topik dalam bahasa Inggris untuk berita lama yang belum punya
+        if a["nama"]:
+            try: n = [x.strip() for x in bahasa._alih(pena.tanya, [("", x) for x in a["tn"]], "id", "en") or []]
+            except Exception: n = []
+            if len(n) == len(a["tn"]): nama[a["id"]] = n
+    with cf.ThreadPoolExecutor(int(os.environ.get("BAHASA") or 6)) as ex: list(ex.map(lambda x: satu(*x), [(a, ke) for a in tugas for ke in a["ke"]]))
+    print(pena.catatan())
 for s in jadi:
     if jadi[s] and jadi[s] != perlu[s] or s in nama and not jadi[s]: catat(s)
-print(f"terjemahan tersimpan {tersimpan[0]} dari {sum(map(len, perlu.values()))}; berita lengkap {sum(jadi[s] == perlu[s] for s in jadi)} dari {len(jadi)}; pabrik {'tuntas' if tuntas else 'berhenti sebelum tuntas'}")
+print(f"terjemahan tersimpan {tersimpan[0]} dari {sum(map(len, perlu.values()))}; berita lengkap {sum(jadi[s] == perlu[s] for s in jadi)} dari {len(jadi)}")
 sys.exit(0 if tersimpan[0] else 1)

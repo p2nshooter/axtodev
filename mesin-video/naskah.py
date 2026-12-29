@@ -1,10 +1,10 @@
 """Naskah video dari berita yang sudah tayang di mediabahari.id: memilih berita, menulis narasi lisan, dan menyusun adegan.
 
-Narasi ditulis model gratis Workers AI (bila jatahnya masih ada) lalu diperiksa: angka dan nama harus ada di beritanya. Bila model tidak
+Narasi ditulis model gratis lewat pintu penulis (pena.py), atau Workers AI bila pintunya tertutup, lalu diperiksa: angka dan nama harus ada di beritanya. Bila model tidak
 tersedia atau hasilnya tidak lolos, narasi diambil langsung dari kalimat beritanya, jadi mesin tidak pernah berhenti."""
 import datetime as dt, json, re, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "mesin-berita"))
-import awan
+import awan, pena
 from suara import LELAKI, PEREMPUAN
 
 WIB = dt.timezone(dt.timedelta(hours=7)); HARI = "Senin Selasa Rabu Kamis Jumat Sabtu Minggu".split(); BULAN = "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split()
@@ -53,28 +53,36 @@ def ambil(a, kata):
     return {"kalimat": l, "kait": None, "fakta": f}
 
 
-def tulis_ai(a, kata):
+def tanya(s, isi):
+    """Satu jawaban model gratis: pintu penulis dulu, lalu jatah Workers AI."""
+    try: return pena.tanya(s, isi, 900, True, 0.4, coba=4)
+    except Exception as e: print("pintu penulis:", type(e).__name__, str(e)[:60], flush=True)
+    if awan.sisa() < 120: raise awan.Habis("jatah gratis hari ini habis")
+    return awan.tanya([{"role": "system", "content": s}, {"role": "user", "content": isi}], 700, True, 0.4)
+
+
+def tulis_ai(a, kata, catatan=""):
     par, poin = pilah(a); bahan = "\n".join([a["t"], a["e"], *par[:5], *poin])[:4200]
     s = ("Anda penulis naskah berita televisi berbahasa Indonesia. Dari berita yang diberikan, buat JSON: {\"narasi\": [kalimat, …], \"kait\": \"…\", \"fakta\": [\"…\", \"…\", \"…\"]}.\n"
          f"narasi: total {kata - 8}-{kata + 8} kata, tiap kalimat paling banyak 17 kata, enak didengar, kalimat pertama langsung inti beritanya (siapa, apa, di mana), sebut sumber keterangannya sekali bila ada di berita.\n"
          "kait: paling banyak 8 kata, inti beritanya dalam bentuk yang membuat orang ingin tahu, tanpa melebih-lebihkan dan tanpa tanda seru.\n"
          "fakta: tiga butir, masing-masing paling banyak 9 kata, bukan pengulangan kait.\n"
          "Aturan: hanya fakta yang tertulis di berita; angka persis sama dan ditulis dengan angka; tanpa pendapat, tanpa ajakan, tanpa salam, tanpa kutipan langsung.")
-    j = json.loads(re.search(r"(?s)\{.*\}", awan.tanya([{"role": "system", "content": s}, {"role": "user", "content": bahan}], 700, True, 0.4))[0]); n = [str(x).strip() for x in j["narasi"] if str(x).strip()]
+    j = json.loads(re.search(r"(?s)\{.*\}", tanya(s, bahan + (f"\n\nNaskah sebelumnya ditolak: {catatan}. Perbaiki." if catatan else "")))[0]); n = [str(x).strip() for x in j["narasi"] if str(x).strip()]
     n = [y for x in n for y in kalimat(x)]; semua = a["t"] + " " + a["e"] + " " + a["body"]; angka = set(re.findall(r"\d+(?:[.,]\d+)*", semua)); kecil = semua.lower()
     for k in [*n, j["kait"], *j["fakta"]]:
-        if any(x not in angka for x in re.findall(r"\d+(?:[.,]\d+)*", k)): raise ValueError("angka tidak ada di berita")
-        if any(w.lower() not in kecil for w in re.findall(r"(?<=[a-z,] )[A-Z][a-zA-Z]{3,}", k)): raise ValueError("nama tidak ada di berita")
+        if x := [x for x in re.findall(r"\d+(?:[.,]\d+)*", k) if x not in angka]: raise ValueError(f"angka {x[0]} tidak ada di berita")
+        if x := [w for w in re.findall(r"(?<=[a-z,] )[A-Z][a-zA-Z]{3,}", k) if w.lower() not in kecil]: raise ValueError(f"nama {x[0]} tidak ada di berita")
     if not kata * 0.6 <= sum(len(x.split()) for x in n) <= kata * 1.45: raise ValueError("panjang narasi")
     return {"kalimat": [x if x[-1] in ".?!" else x + "." for x in n], "kait": str(j["kait"]).strip().rstrip(".!"), "fakta": [x for x in (ringkas_poin(str(f)) for f in j["fakta"]) if x][:3]}
 
 
 def narasi(a, kata):
     try:
-        if awan.sisa() > 120:
-            for _ in range(2):
-                try: return {**tulis_ai(a, kata), "oleh": "model"}
-                except (ValueError, KeyError, TypeError) as e: print("naskah diulang:", str(e)[:60], flush=True)
+        sebab = ""
+        for _ in range(3):
+            try: return {**tulis_ai(a, kata, sebab), "oleh": "model"}
+            except (ValueError, KeyError, TypeError) as e: sebab = str(e)[:80]; print("naskah diulang:", sebab, flush=True)
     except awan.Habis: pass
     except Exception as e: print("model naskah tidak menjawab:", type(e).__name__, flush=True)
     return {**ambil(a, kata), "oleh": "kutipan berita"}

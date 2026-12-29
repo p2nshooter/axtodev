@@ -1,13 +1,14 @@
 name: Juru bahasa Media Bahari
-# Melengkapi berita mediabahari.id sampai ada dalam enam bahasa, di GPU gratis Google Colab (mesin-berita/juru_bahasa.py, pabrik.py).
+# Melengkapi berita mediabahari.id sampai ada dalam enam bahasa: Gemma 4 lewat pintu penulis (mesin-berita/juru_bahasa.py, bahasa.py), atau
+# GPU gratis Google Colab bila pintunya tertutup (pabrik.py).
 on:
   workflow_dispatch:
     inputs:
       jumlah: {description: 'paling banyak berita', default: '60'}
-      menit: {description: 'batas menit di Colab', default: '100'}
-      paralel: {description: 'permintaan bersamaan di GPU', default: '10'}
+      menit: {description: 'batas menit', default: '100'}
+      ulang: {description: 'bahasa yang dikerjakan ulang untuk semua berita, misalnya zh,ar', default: ''}
   schedule: [{cron: '40 2 * * *'}]   # 09.40 WIB: tulisan redaksi yang belum punya terjemahan
-permissions: {contents: read}
+permissions: {contents: read, id-token: write}
 concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan mesin berita
 jobs:
   bahasa:
@@ -20,17 +21,17 @@ jobs:
       COLAB_CLI_PUBLIC_API: '1'
       JUMLAH: ${{ inputs.jumlah || '60' }}
       MENIT: ${{ inputs.menit || '60' }}
-      PARALEL: ${{ inputs.paralel || '10' }}
+      ULANG: ${{ inputs.ulang }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - id: cari
         run: python3 juru_bahasa.py cari
-      - if: steps.cari.outputs.jumlah > 0
+      - if: steps.cari.outputs.gpu == 'ya'
         run: pip install -q google-colab-cli==0.8.1
       - name: Buka GPU Colab
-        if: steps.cari.outputs.jumlah > 0
+        if: steps.cari.outputs.gpu == 'ya'
         env:
           CID: ${{ secrets.COLAB_CLIENT_ID }}
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
@@ -38,8 +39,8 @@ jobs:
         run: python3 colab_masuk.py && python3 colab_runtime.py buka
       - name: Terjemahkan dan simpan
         if: steps.cari.outputs.jumlah > 0
-        env: {HF_TOKEN: '${{ secrets.HF_TOKEN }}'}
+        env: {HF_TOKEN: '${{ secrets.HF_TOKEN }}', GPU: '${{ steps.cari.outputs.gpu }}'}
         run: python3 juru_bahasa.py kerja
       - name: Matikan GPU Colab
-        if: ${{ always() && steps.cari.outputs.jumlah > 0 }}
+        if: ${{ always() && steps.cari.outputs.gpu == 'ya' }}
         run: python3 colab_runtime.py tutup || true

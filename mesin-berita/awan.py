@@ -4,6 +4,7 @@ Pemakaian NYATA akun dibaca dulu dari Cloudflare; pemakaian putaran ini ditambah
 Begitu mendekati batas, `Habis` dilempar dan pekerjaannya diteruskan GPU. Kunci dan nomor akun tidak pernah dicetak."""
 import datetime as dt, json, os, re, threading, time, urllib.error, urllib.request
 
+API = os.environ.get("CF_API") or "https://api.cloudflare.com/client/v4"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
 TARIF = (9091, 27273)  # neuron per sejuta token masuk dan keluar
 BATAS = 8800
@@ -25,7 +26,7 @@ def nyata():
     """Neuron yang sudah terpakai akun ini sejak pukul 00.00 UTC; None bila tidak terbaca (dianggap habis)."""
     q = "query($a:String!,$d:Date!){viewer{accounts(filter:{accountTag:$a}){aiInferenceAdaptiveGroups(limit:1000,filter:{date:$d}){sum{totalNeurons}}}}}"
     try:
-        j = _kirim("https://api.cloudflare.com/client/v4/graphql", {"query": q, "variables": {"a": AKUN, "d": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")}}, 30)
+        j = _kirim(API + "/graphql", {"query": q, "variables": {"a": AKUN, "d": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")}}, 30)
         return sum(float(g["sum"]["totalNeurons"] or 0) for g in j["data"]["viewer"]["accounts"][0]["aiInferenceAdaptiveGroups"])
     except Exception as e: print("jatah Workers AI tidak terbaca:", type(e).__name__); return None
 
@@ -46,7 +47,7 @@ def tanya(messages, n=1200, bentuk_json=False, suhu=0.4, coba=3):
         with _kunci: _p["kini"] += kira  # dipesan dulu: permintaan lain yang berjalan bersamaan ikut menghitungnya
         pakai = 0.0
         try:
-            j = _kirim(f"https://api.cloudflare.com/client/v4/accounts/{AKUN}/ai/run/{MODEL}",
+            j = _kirim(f"{API}/accounts/{AKUN}/ai/run/{MODEL}",
                        {"messages": messages, "max_tokens": n, "temperature": suhu, "chat_template_kwargs": {"enable_thinking": False}, **({"response_format": {"type": "json_object"}} if bentuk_json else {})}, 300)
             r = j.get("result") or {}; p = r.get("choices") or [{}]; t = r.get("response") or (p[0].get("message") or {}).get("content") or p[0].get("text") or ""; u = r.get("usage") or {}
             a, b = u.get("prompt_tokens") or masuk, u.get("completion_tokens") or len(str(t)) / 3
@@ -65,6 +66,17 @@ def tanya(messages, n=1200, bentuk_json=False, suhu=0.4, coba=3):
             with _kunci: _p["kini"] += pakai - kira
         time.sleep(4 * 2 ** i)
     raise RuntimeError("Workers AI tidak menjawab")
+
+
+def pesan(neuron):
+    """Memesan neuron untuk pekerjaan lain (gambar) sebelum dijalankan; False bila jatah gratis tidak cukup lagi."""
+    if sisa() < neuron: return False
+    with _kunci: _p["kini"] += neuron
+    return True
+
+
+def habis():
+    with _kunci: _p["nyata"] = BATAS
 
 
 def catatan(): return f"Workers AI: {_p['tanya']} permintaan, {_p['masuk']:.0f} token masuk, {_p['keluar']:.0f} token keluar, {_p['kini']:.0f} neuron"
