@@ -43,7 +43,7 @@ export const AWAL = (env) => ({
   name: env.SITE_NAME, tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', brand: 'Semangat Bahari', motto: 'Berani berlayar, jujur mengabarkan', tick: 'Terkini', find: 'Cari berita',
   tagline_en: 'Timely, Trusted, and Inspiring News', brand_en: 'Spirit of the Sea', motto_en: 'Sail bravely, report honestly', tick_en: 'Latest', find_en: 'Search the news',
   kaki: 'Portal berita umum Indonesia dengan perhatian khusus pada laut dan masyarakat pesisir.', kaki_en: 'News from Indonesia and the world, with a special eye on the sea and coastal communities.',
-  cats: CATS, c1: '#0b2a5b', c2: '#1f8fd1', target: 2, adsense: env.ADSENSE || '', adstxt: '',
+  cats: CATS, c1: '#0b2a5b', c2: '#1f8fd1', target_hari: 100, adsense: env.ADSENSE || '', adstxt: '',
   fb: 'https://www.facebook.com/media.bahari', yt: 'https://www.youtube.com/@mediabahari', ig: '', tt: '', ex: '', th: '',
 });
 export async function pengaturan(env, segar) {
@@ -53,6 +53,8 @@ export async function pengaturan(env, segar) {
   aturKanal(c.kanal_info);
   return c;
 }
+/** Bagian satu menu dari target berita sehari (pemilik, 29 Des 2026: 100 berita setiap hari). */
+export const targetMenu = (c) => Math.max(1, Math.ceil((c.target_hari || 100) / Math.max(1, c.cats.length)));
 /** Akun media sosial yang diisi di portal: [ikon, nama, alamat]. */
 export const sosial = (c) => [['fb', 'Facebook', c.fb], ['yt', 'YouTube', c.yt], ['ig', 'Instagram', c.ig], ['tt', 'TikTok', c.tt], ['ex', 'X', c.ex], ['th', 'Threads', c.th]].filter((x) => /^https:\/\//.test(x[2] || ''));
 /** Halaman tambahan buatan redaksi: [[slug, nama menu, nama Inggris], …]; di bahasa lain hanya yang sudah punya nama dalam bahasa itu. */
