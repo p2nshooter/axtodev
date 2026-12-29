@@ -113,6 +113,7 @@ const zh = {
 
 - 署名“AI 编辑部”的报道由人工智能根据文末列出的来源整理而成。
 - 人工智能不得添加来源中没有的事实、引语或数字。
+- 报道发布前，每个包含事实的句子都会自动与来源核对，没有依据的句子会被删除。通过核对的报道标有“已自动与来源核对”。
 - 篇幅、来源或图片不符合要求的报道会留待审核。
 - 译文由人工智能根据印度尼西亚语原文翻译。如有出入，以印度尼西亚语版本为准。
 
@@ -310,6 +311,7 @@ Abra la [página de envíos](/es/lapor), elija Corrección o Derecho de réplica
 
 - Las noticias firmadas por Redacción IA se preparan con IA a partir de las fuentes citadas al final.
 - La IA no puede añadir hechos, citas ni cifras que no estén en esas fuentes.
+- Antes de publicarse, cada frase con datos se coteja automáticamente con las fuentes y se eliminan las que no tienen respaldo. Las noticias que superan esta comprobación llevan la nota «Cotejada automáticamente con sus fuentes».
 - Las noticias que no cumplen nuestros requisitos de extensión, fuentes o imágenes quedan en revisión.
 - Las traducciones se hacen con IA a partir de la noticia original en indonesio. Si hay diferencias, prevalece la versión indonesia.
 
@@ -507,6 +509,7 @@ const ar = {
 
 - الأخبار الموقعة باسم «هيئة التحرير بالذكاء الاصطناعي» يُعدّها الذكاء الاصطناعي من المصادر المذكورة في نهاية الخبر.
 - لا يجوز للذكاء الاصطناعي إضافة وقائع أو اقتباسات أو أرقام لا ترد في تلك المصادر.
+- قبل النشر تُطابَق كل جملة تتضمن وقائع آليًا مع مصادرها، وتُحذف الجمل التي لا سند لها. وتحمل الأخبار التي تجتاز هذا الفحص عبارة «طوبق آليًا مع مصادره».
 - الأخبار التي لا تستوفي شروط الطول أو المصادر أو الصور تبقى قيد المراجعة.
 - تُترجم الأخبار بالذكاء الاصطناعي من النص الإندونيسي الأصلي. وعند الاختلاف يُعتمد النص الإندونيسي.
 
@@ -704,6 +707,7 @@ const hi = {
 
 - “एआई संपादकीय” नाम वाली खबरें AI अंत में दिए गए स्रोतों से तैयार करता है।
 - AI ऐसे तथ्य, उद्धरण या आँकड़े नहीं जोड़ सकता जो उन स्रोतों में न हों।
+- प्रकाशन से पहले तथ्य वाले हर वाक्य का स्रोतों से स्वचालित मिलान होता है और जिन वाक्यों का आधार नहीं मिलता, वे हटा दिए जाते हैं। इस जाँच में सफल खबरों पर “स्रोतों से स्वचालित मिलान किया गया” लिखा होता है।
 - लंबाई, स्रोत या चित्र की शर्तें पूरी न करने वाली खबरें समीक्षा के लिए रोकी जाती हैं।
 - अनुवाद मूल इंडोनेशियाई खबर से AI द्वारा किए जाते हैं। अंतर होने पर इंडोनेशियाई संस्करण मान्य है।
 

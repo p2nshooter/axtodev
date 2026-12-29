@@ -19,7 +19,9 @@ import awan, pena, portal
 WIB = dt.timezone(dt.timedelta(hours=7))
 KINI = dt.datetime.now(WIB)
 AGEN = "Mozilla/5.0 (compatible; MediaBahariBot/1.0; +https://mediabahari.id)"
-JAM = [(3, 0), (7, 0), (11, 0), (15, 0), (19, 0)]  # awal tiap giliran (WIB); setiap giliran menaikkan jatah harian, yang tertinggal ditambal giliran berikutnya
+JAM = [(1, 0), (4, 0), (7, 0), (10, 0), (13, 0), (16, 0), (19, 0)]  # awal tiap giliran (WIB, ops/jam.mjs); setiap giliran menaikkan jatah harian, yang tertinggal ditambal giliran berikutnya; pukul 22 hanya menambal
+MIN_BAHAN = 550  # kata dari media, belum termasuk latar Wikipedia; di bawah ini beritanya akan berisi pengisi
+LEBIH = 1.1  # rencana sedikit di atas target, karena sebagian topik gugur saat ditulis
 BAWAAN = ["Nasional", "Bahari", "Daerah", "Layanan Publik", "Suara Warga", "Politik", "Ekonomi", "Internasional", "Olahraga", "Teknologi", "Gaya Hidup"]
 RUBRIK = {"Nasional": "peristiwa dan kebijakan nasional Indonesia yang menyangkut orang banyak (bukan peristiwa luar negeri)",
           "Bahari": "laut, kapal, pelabuhan, pelayaran, nelayan, perikanan, pesisir, dan keselamatan di laut, di seluruh dunia",
@@ -293,11 +295,34 @@ def ganda(calon, sudah):
     """Topik yang peristiwanya sudah tayang, atau sama dengan calon lain walau bahasanya berbeda: {id(topik)} yang dilewati."""
     if not calon: return set()
     try:
-        d = tanya_json("Anda redaktur yang teliti. Jawab hanya JSON.", "SUDAH TAYANG:\n" + "\n".join("- " + x[:110] for x in sudah[:130]) + "\n\nCALON:\n" + "\n".join(f"{i}. {c['utama']['judul'][:130]}" for i, c in enumerate(calon))
+        d = tanya_json("Anda redaktur yang teliti. Jawab hanya JSON.", "SUDAH TAYANG:\n" + "\n".join("- " + x[:110] for x in sudah[:260]) + "\n\nCALON:\n" + "\n".join(f"{i}. {c['utama']['judul'][:130]}" for i, c in enumerate(calon))
                        + '\n\nSebutkan nomor CALON yang memberitakan peristiwa yang sama persis dengan yang SUDAH TAYANG, dan nomor CALON yang peristiwanya sama dengan CALON bernomor lebih kecil. Topik yang hanya berdekatan jangan disebut. Jawab {"sama":[nomor, …]}.', 400)
         n = {int(x) for x in d.get("sama") or [] if str(x).isdigit() and int(x) < len(calon)}
         return {id(calon[i]) for i in n} if len(n) < len(calon) * 0.6 else set()
     except Exception as e: print("pemeriksa ganda:", type(e).__name__, str(e)[:90]); return set()
+
+
+def serupa(a, b):
+    """Dua berita yang sudah ditulis, {t, e, t_en, u: [alamat sumber]}: peristiwanya sama?"""
+    if set(a["u"]) & set(b["u"]) - {None, ""} and (mirip(kata(a["t_en"] + " " + a["t"]), kata(b["t_en"] + " " + b["t"])) or len(nama_diri(a["e"]) & nama_diri(b["e"])) >= 2): return True
+    return mirip(kata(a["t_en"]), kata(b["t_en"])) and sama(nama_diri(a["t"] + " " + a["e"]), nama_diri(b["t"] + " " + b["e"]))
+
+
+def ringkas(h):
+    """Bentuk ringkas satu naskah untuk serupa()."""
+    return {"t": h.get("t") or "", "e": h.get("e") or "", "t_en": h.get("t_en") or ((h.get("kepala") or {}).get("en") or {}).get("t") or "", "u": [r.get("u") for r in h.get("refs") or [] if "wikipedia.org" not in str(r.get("u"))] or [h.get("u")]}
+
+
+def kembar_antrean(antrean, sudah):
+    """Berita yang menunggu dari giliran lalu, tetapi peristiwanya sudah tayang atau sama dengan yang menunggu lebih dulu: {id naskahnya}."""
+    h = [x["naskah"] for x in antrean]; tayang = [ringkas(x) for x in sudah[:260]]; buang = set()
+    for i, x in enumerate(h):
+        if any(serupa(ringkas(x), y) for y in tayang) or any(serupa(ringkas(x), ringkas(y)) for y in h[:i] if y["id"] not in buang): buang.add(x["id"])
+    sisa = [{"utama": {"judul": ringkas(x)["t_en"] or x["t"]}, "id": x["id"]} for x in h if x["id"] not in buang]
+    if len(sisa) > 1: mati = ganda(sisa, [x["t_en"] or x["t"] for x in tayang]); buang |= {c["id"] for c in sisa if id(c) in mati}
+    for x in h:
+        if x["id"] in buang: print("menunggu tetapi sudah ada yang sama, tidak ditayangkan:", x["t"][:90])
+    return buang
 
 
 # ── 5. bahan ──
@@ -342,7 +367,7 @@ def hari_ini(x):
 
 
 def giliran_ke():
-    """Giliran keberapa hari ini (0-5) menurut jam WIB."""
+    """Giliran keberapa hari ini menurut jam WIB."""
     return sum((KINI.hour, KINI.minute) >= j for j in JAM)
 
 
@@ -356,13 +381,17 @@ def selang(l, m):
 
 def utama():
     cfg, sudah = portal.cfg(), [x for x in portal.api("list") if not x.get("tarik")]
-    menu = list(cfg.get("cats") or BAWAAN); target = int(os.environ.get("PER_MENU") or 0) or math.ceil(int(cfg.get("target_hari") or 100) / len(menu))
+    antrean = (portal.baca("mesin/sisa.json") or {}).get("a") or []; buang = kembar_antrean(antrean, sudah); menunggu = collections.Counter(x["naskah"]["c"] for x in antrean if x["naskah"]["id"] not in buang)
+    for x in antrean:   # berita yang menunggu gambar atau bahasa sudah ditulis: peristiwanya tidak ditulis lagi
+        h = x["naskah"]; en = (h.get("kepala") or {}).get("en") or {}
+        for r in h.get("refs") or [{}]: sudah.insert(0, {"t": h["t"], "e": h["e"], "t_en": en.get("t") or "", "c": h["c"], "u": r.get("u"), "s": "menunggu", "d": ""})
+    menu = list(cfg.get("cats") or BAWAAN); target = int(os.environ.get("PER_MENU") or 0) or math.ceil(int(cfg.get("target_hari") or 100) * LEBIH / len(menu))
     uraian = {m: ((cfg.get("kanal_info") or {}).get(m) or {}).get("d", "") if isinstance((cfg.get("kanal_info") or {}).get(m), dict) else "" for m in menu}
     ke = max(1, giliran_ke()); jatah = target if os.environ.get("PER_MENU") else math.ceil(target * ke / len(JAM))
     tayang = collections.Counter(x["c"] for x in sudah if x.get("s") == "published" and hari_ini(x))
-    perlu = {m: max(0, jatah - tayang[m]) for m in menu}
+    perlu = {m: max(0, jatah - tayang[m] - menunggu[m]) for m in menu}
     batas = int(os.environ.get("JUMLAH") or 0) or 28  # paling banyak per giliran, supaya selesai sebelum giliran berikutnya
-    print(f"giliran {ke} · target harian {target} per menu, sampai giliran ini {jatah} · sudah tayang hari ini {sum(tayang.values())}")
+    print(f"giliran {ke} · target harian {target} per menu, sampai giliran ini {jatah} · sudah tayang hari ini {sum(tayang.values())}, menunggu {sum(menunggu.values())}")
 
     with cf.ThreadPoolExecutor(32) as ex:
         jt, jw = [ex.submit(tren, g) for g in NEGARA_TREN], [ex.submit(wiki_ramai, b) for b in ("id", "en")]
@@ -392,13 +421,13 @@ def utama():
         if m == "Internasional" and not c["w"] and not any(i["r"] == "Internasional" for i in c["it"]): m = "Nasional" if "Nasional" in menu else m
         c.update(menu=m if m in menu else "", total=c["s"] + 5 * n, sudut=s)
     per = {m: selang(sorted((c for c in calon.values() if c["menu"] == m), key=lambda c: -c["total"]), m)[:perlu[m] * 2 + 6 if perlu[m] else 8] for m in menu}
-    kembar = ganda([c for m in menu if perlu[m] for c in per[m]], [x.get("t_en") or x.get("t") or "" for x in sudah]); per = {m: [c for c in l if id(c) not in kembar] for m, l in per.items()}
+    kembar = ganda([c for m in menu if perlu[m] for c in per[m]], list(dict.fromkeys(x.get("t_en") or x.get("t") or "" for x in sudah))); per = {m: [c for c in l if id(c) not in kembar] for m, l in per.items()}
     if kembar: print(f"{len(kembar)} topik dilewati karena peristiwanya sama dengan yang lain")
 
     # isi sumber diambil sekaligus supaya cepat
     pakai = [i for m in menu for c in (per[m] if perlu[m] else []) for i in sorted(c["it"], key=lambda i: i["umur"])[:7]]
     with cf.ThreadPoolExecutor(28) as ex: teks = dict(zip([i["u"] for i in pakai], ex.map(isi, pakai)))
-    briefs, rencana = [], {m: {"ada": tayang[m], "perlu": perlu[m], "topik": []} for m in menu}; cap = KINI.strftime("%y%m%d%H")
+    briefs, rencana = [], {m: {"ada": tayang[m], "perlu": perlu[m], "topik": []} for m in menu}; cap = KINI.strftime("%y%m%d%H%M")
 
     def siapkan(c, m, cadangan):
         """Kumpulkan sumber dari media berbeda; topik yang bahannya tipis tidak dipakai supaya tulisannya tidak berisi pengisi."""
@@ -410,7 +439,7 @@ def utama():
             t = teks.get(it["u"]) or isi(it)
             if len(t.split()) >= 70 and not any(len(kata(t) & kata(r["teks"])) / max(1, len(kata(t) | kata(r["teks"]))) > 0.8 for r in refs): refs.append({"n": it["n"], "u": it["u"], "judul": it["judul"], "teks": t}); media[it["n"]] += 1
         jumlah = sum(len(r["teks"].split()) for r in refs)
-        if jumlah < 380: return "bahan terlalu sedikit"
+        if jumlah < MIN_BAHAN: return "bahan terlalu sedikit"
         nama = nama_diri(" ".join(" ".join(r["teks"].split()[:250]) for r in refs))
         if any(sama(nama, b["nama"]) for b in briefs): return "peristiwanya sama dengan topik lain"
         if jumlah < 1500: refs += latar(refs, "en" if c["w"] else "id")
@@ -443,7 +472,7 @@ def utama():
     for b in briefs: b["nama"] = sorted(b["nama"])
     json.dump(briefs, open("briefs.json", "w"), ensure_ascii=False)
     peta = {"at": int(time.time() * 1000), "giliran": ke, "target": target * len(menu), "jatah": jatah, "menu": rencana, "tren": [{"k": t["k"], "n": t["n"], "g": NEGARA_TREN[t["g"]]} for t in sorted(ramai, key=lambda t: -t["n"])[:24]], "sinyal": {"judul": len(semua), "dunia": sum(bool(x["w"]) for x in semua), "peristiwa": len(klaster), "media": len({x["n"] for x in semua})}}
-    peta["redaktur"] = {"dinilai": len(nilai), "calon": len(calon)}; json.dump(peta, open("rencana.json", "w"), ensure_ascii=False)
+    peta["buang"] = sorted(buang); peta["redaktur"] = {"dinilai": len(nilai), "calon": len(calon)}; json.dump(peta, open("rencana.json", "w"), ensure_ascii=False)
     print(f"rencana: {pokok} berita + {len(briefs) - pokok} cadangan, {sum(b['dunia'] for b in briefs)} dari luar Indonesia ·", {m: perlu[m] for m in menu if perlu[m]})
     for b in briefs: print(f"  {'cadangan' if b['cadangan'] else 'utama   '} {b['s']:3d} {b['kategori']:15s} {b['judul'][:88]} · {len(b['refs'])} sumber, {sum(len(r['teks'].split()) for r in b['refs'])} kata")
     print(pena.catatan(), "|", awan.catatan()); return pokok
@@ -451,5 +480,5 @@ def utama():
 
 if __name__ == "__main__":
     n = utama() + len((portal.baca("mesin/sisa.json") or {}).get("a") or [])  # berita giliran lalu yang belum lengkap ikut diselesaikan
-    if os.path.exists("rencana.json") and os.environ.get("PW"): portal.taruh("mesin/rencana.json", open("rencana.json", "rb").read())
+    if os.path.exists("rencana.json") and os.environ.get("PW") and not os.environ.get("COBA"): portal.taruh("mesin/rencana.json", open("rencana.json", "rb").read())
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(f"jumlah={n}\n")

@@ -150,6 +150,7 @@ Buka [halaman Kirim berita](/lapor), pilih Koreksi berita atau Hak jawab, lalu t
 
 - Berita dengan penulis Redaksi AI disusun dengan bantuan AI dari sumber yang disebutkan di akhir berita.
 - AI tidak boleh menambah fakta, kutipan, atau angka yang tidak ada di sumbernya.
+- Sebelum tayang, setiap kalimat berisi fakta dicocokkan otomatis dengan sumbernya, dan kalimat yang tidak didukung dibuang. Berita yang melewati pemeriksaan ini diberi tanda „Dicocokkan otomatis dengan sumbernya“.
 - Berita yang tidak memenuhi syarat panjang, sumber, atau gambar ditahan untuk ditinjau redaksi.
 
 ## Gambar
