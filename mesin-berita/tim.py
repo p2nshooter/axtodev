@@ -190,7 +190,7 @@ daftar = (portal.baca("idx/topik.json") or {}).get("a") or []; topik, kamus = [x
 sisa = (portal.baca("mesin/sisa.json") or {}).get("a") or []
 sisa = [x for x in sisa if x["naskah"]["id"] not in set(rencana.get("buang") or [])]
 for x in sisa:
-    i, h = x["naskah"]["id"], x["naskah"]; cocok = {b: y for b, y in x["bahasa"].items() if juru.sepadan(h["body_en"], y["body"]) >= 0.55}   # hanya terjemahan yang memang milik berita ini
+    i, h = x["naskah"]["id"], x["naskah"]; cocok = {b: y for b, y in x["bahasa"].items() if juru.sepadan(h["body_en"], y["body"]) >= 0.55 and juru.seisi(y, b) >= 0.3}   # hanya terjemahan yang memang milik berita ini
     if len(cocok) < len(x["bahasa"]): print("terjemahan yang bukan miliknya dibuang:", " ".join(sorted(set(x["bahasa"]) - set(cocok))), "·", h["t"][:60], flush=True)
     naskah[i], gambar[i], bahasa[i] = {**h, "terunggah": bool(x["foto"])}, x["foto"], cocok
 for b in briefs:   # nomor berita tidak pernah boleh sama dengan berita yang menunggu

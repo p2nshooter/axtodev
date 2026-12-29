@@ -8,6 +8,7 @@ on:   # waktunya diatur ops/jam.mjs
       menit: {description: 'batas menit', default: '100'}
       ulang: {description: 'bahasa yang dikerjakan ulang untuk semua berita, misalnya zh,ar', default: ''}
       hanya_periksa: {description: 'isi 1: hanya mencocokkan terjemahan dengan edisi Inggrisnya', default: ''}
+      catat: {description: 'terjemahan tertukar yang ditemukan sebelumnya dan perlu catatan koreksi: slug:zh,hi dipisah spasi', default: ''}
 permissions: {contents: read, id-token: write}
 concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji' || '' }}", cancel-in-progress: false}   # bergantian dengan tim berita; uji di cabang tidak menghalangi
 jobs:
@@ -23,6 +24,7 @@ jobs:
       MENIT: ${{ inputs.menit || '60' }}
       ULANG: ${{ inputs.ulang }}
       HANYA_PERIKSA: ${{ inputs.hanya_periksa }}
+      CATAT: ${{ inputs.catat }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

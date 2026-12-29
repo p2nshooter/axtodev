@@ -126,6 +126,19 @@ def sepadan(asli, hasil):
     return max(0.0, sum((x - ma) * (y - mb) for x, y in p) / (va * vb) ** 0.5) if va and vb else 1.0
 
 
+def _potongan(t, ke):
+    """Pasangan aksara Han, atau empat huruf pertama setiap kata yang cukup panjang."""
+    if ke == "zh": return {x[i:i + 2] for x in re.findall(r"[\u3400-\u9fff]+", t or "") for i in range(len(x) - 1)}
+    t = unicodedata.normalize("NFKD", t or "").lower(); t = re.sub(r"[\u0300-\u036f\u064b-\u0652]", "", t)
+    w = re.findall(r"[^\W\d_]+(?:[\u0900-\u097f]+)?" if ke != "hi" else r"[\u0900-\u097fA-Za-z]+", t)
+    return {(x[2:] if ke == "ar" and x.startswith("ال") else x)[:4] for x in w if len(x) >= 4}
+
+
+def seisi(h, ke):
+    """Seberapa banyak kata judul dan ringkasan yang juga ada di isinya, 0 sampai 1. Judul milik berita lain bernilai rendah."""
+    a, b = _potongan(f"{h.get('t')} {h.get('e')}", ke), _potongan(h.get("body"), ke); return len(a & b) / len(a) if len(a) >= 6 else 1.0
+
+
 def terjemah_berita(tanya, a, ke, maks=14000, ringan=None):
     """Satu berita {t, e, tn, body, kepala} ke satu bahasa: {t, e, tn, body}, atau None. Judul, ringkasan, nama topik, dan isinya
     diterjemahkan sekaligus. `ringan` (bila ada) adalah model untuk perbaikan kecil."""

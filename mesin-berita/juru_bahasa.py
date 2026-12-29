@@ -14,18 +14,25 @@ if sys.argv[1] == "cari":
     l = [(n[:-5], json.loads(m)) for n, m in portal.indeks("a/")]
     l = sorted(((s, m, [b for b in LAIN if b not in (m.get("bh") or [])]) for s, m in l if m.get("s") == "published"), key=lambda x: x[1]["d"], reverse=True)
     ulang = {x for x in os.environ.get("ULANG", "").split(",") if x}  # bahasa yang dikerjakan ulang untuk semua berita, misalnya sesudah modelnya diganti
-    cocok = (portal.baca("mesin/bahasa.json") or {}).get("a") or {}; tukar = {}   # {slug: bahasa yang sudah terbukti cocok}
+    catatan = portal.baca("mesin/bahasa.json") or {}; cocok, dulu, tukar = (catatan.get("a") or {}) if catatan.get("v") == 2 else {}, catatan.get("tukar") or {}, {}   # {slug: bahasa}: yang terbukti cocok, yang pernah tertukar, dan yang tertukar sekarang
+    for x in os.environ.get("CATAT", "").split(): s, _, b = x.partition(":"); dulu[s] = sorted({*dulu.get(s, []), *(y for y in b.split(",") if y in LAIN)})
 
+    nilai = []
     def cocokkan(x):
         """Terjemahan yang belum pernah dicocokkan dibandingkan dengan edisi Inggrisnya."""
         s, m, ke = x; perlu = [b for b in LAIN if b not in ke and b not in cocok.get(s, [])]
         if not perlu or not (a := portal.baca(f"a/{s}.json")) or not a.get("body_en"): return
         for b in perlu:
-            h = portal.baca(f"b/{b}/{s}.json"); n = bahasa.sepadan(a["body_en"], (h or {}).get("body") or "")
-            if n >= 0.55: cocok.setdefault(s, []).append(b)
-            else: tukar.setdefault(s, []).append(b); print(f"tidak sepadan ({n:.2f}): {b} · {s[:80]}", flush=True)
+            h = portal.baca(f"b/{b}/{s}.json") or {}; n, j = bahasa.sepadan(a["body_en"], h.get("body") or ""), bahasa.seisi(h, b); nilai.append((round(j, 2), round(n, 2), b, s[:60]))
+            if n >= 0.55 and j >= 0.3: cocok.setdefault(s, []).append(b)   # isinya milik berita ini, dan judulnya milik isinya
+            else: tukar.setdefault(s, []).append(b); print(f"tidak sepadan (isi {n:.2f}, judul {j:.2f}): {b} · {s[:80]}", flush=True)
     with cf.ThreadPoolExecutor(4) as ex: list(ex.map(cocokkan, l[:int(os.environ.get("PERIKSA") or 120)]))
-    ada = {s for s, _, _ in l[:400]}; portal.taruh("mesin/bahasa.json", {"at": int(time.time() * 1000), "a": {s: b for s, b in cocok.items() if s in ada}})
+    ada = {s for s, _, _ in l[:400]}
+    for s in list(dulu):   # yang pernah tertukar dan sekarang sudah cocok: catatan koreksinya tampil di bawah berita dan di halaman Koreksi
+        if s in ada and set(dulu[s]) <= set(cocok.get(s, [])) and (portal.api("koreksi", slug=s, j="bahasa", b=dulu[s]) or {}).get("ok"): print("koreksi dicatat:", " ".join(dulu[s]), "·", s[:80], flush=True); del dulu[s]
+    for s, b in tukar.items(): dulu[s] = sorted({*dulu.get(s, []), *b})
+    portal.taruh("mesin/bahasa.json", {"at": int(time.time() * 1000), "a": {s: b for s, b in cocok.items() if s in ada}, "tukar": {s: b for s, b in dulu.items() if s in ada}, "v": 2})
+    if nilai: print("judul paling jauh dari isinya:", *sorted(nilai)[:14], sep="\n  ")
     print(f"dicocokkan dengan edisi Inggris: {sum(map(len, cocok.values()))} terjemahan cocok, {sum(map(len, tukar.values()))} tidak")
     if os.environ.get("HANYA_PERIKSA"): sys.exit()
     kurang = [(s, m, ke + [b for b in LAIN if b not in ke and (b in ulang or b in tukar.get(s, []))]) for s, m, ke in l]; kurang = [x for x in kurang if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
