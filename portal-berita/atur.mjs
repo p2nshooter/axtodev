@@ -15,7 +15,11 @@ const { CLOUDFLARE_API_KEY: DASAR, PW, ISI = '' } = process.env; if (!DASAR || !
 const saya = createECDH(K); saya.setPrivateKey(createHmac('sha256', DASAR).update('surat-v1').digest());
 if (!ISI) { console.log(`kunci publik: ${saya.getPublicKey('base64url', 'compressed')}`); process.exit(0); }
 const b = Buffer.from(ISI, 'base64url'), d = createDecipheriv('aes-256-gcm', turun(saya.computeSecret(b.subarray(0, 33))), b.subarray(33, 45)); d.setAuthTag(b.subarray(45, 61));
-const perintah = JSON.parse(Buffer.concat([d.update(b.subarray(61)), d.final()]).toString());
-const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify(perintah), signal: AbortSignal.timeout(30_000) });
-const j = await r.json().catch(() => ({})); const angka = (o) => (o && typeof o === 'object' ? Object.entries(o).map(([k, v]) => `${k} ${+v || 0}`).join(', ') : '');   // hanya jumlah per penyedia
-console.log(`${String(perintah.act).slice(0, 20)}: ${r.status} ${j.ok ? 'berhasil' : j.error || 'gagal'}${j.baru ? ` · baru: ${angka(j.baru)} · tersimpan: ${angka(j.jumlah)}` : ''}`); process.exit(j.ok ? 0 : 1);
+const isi = JSON.parse(Buffer.concat([d.update(b.subarray(61)), d.final()]).toString()); let gagal = 0;   // satu perintah, atau beberapa dalam array
+const angka = (o) => (o && typeof o === 'object' ? Object.entries(o).map(([k, v]) => `${k} ${+v || 0}`).join(', ') : '');   // hanya jumlah per penyedia
+for (const perintah of [isi].flat()) {
+  const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify(perintah), signal: AbortSignal.timeout(30_000) });
+  const j = await r.json().catch(() => ({})); if (!j.ok) gagal = 1;
+  console.log(`${String(perintah.act).slice(0, 20)}: ${r.status} ${j.ok ? 'berhasil' : j.error || 'gagal'}${j.baru ? ` · baru: ${angka(j.baru)} · tersimpan: ${angka(j.jumlah)}` : ''}`);
+}
+process.exit(gagal);

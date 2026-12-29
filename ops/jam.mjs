@@ -3,7 +3,7 @@
  * sering terlewat berjam-jam, jadi setiap mesin tidak punya jadwal sendiri lagi. Pengatur ini yang menyalakannya, dan ia dibangunkan oleh:
  *   1. setiap mesin yang selesai (job „bangunkan“),  2. jam Cloudflare (portal-berita/jam/),  3. jadwal lima menit GitHub sebagai cadangan.
  * Tim berita juga membangunkannya setiap seperempat jam selama bekerja. Bila tidak ada mesin yang bekerja dan giliran berikutnya kurang
- * dari 45 menit lagi, ia menunggunya; selebihnya selesai.
+ * dari satu jam lagi, ia menunggunya; jam-jam di bawah disusun supaya jeda antargiliran tidak pernah lebih dari itu.
  *
  * Satu jadwal dianggap terpenuhi bila mesinnya sudah berjalan sejak waktu itu. Jalan yang macet tanpa pekerjaan („hantu“) tidak dihitung,
  * dan yang gagal diulang sekali. Mesin sekelompok bergantian. Log hanya berisi nama mesin dan waktunya.
@@ -14,11 +14,11 @@ const tiap = (n, awal, menit) => Array.from({ length: 24 / n }, (_, i) => `${Str
 /** Jam UTC (WIB = +7). jenis = masukan dan penanda di nama jalannya. */
 export const JADWAL = [
   { alur: 'tim-berita.yml', nama: 'Tim berita', grup: 'berita', jam: tiap(3, 0, '05') },
-  { alur: 'juru-bahasa.yml', nama: 'Juru bahasa', grup: 'berita', jam: ['02:20', '14:20'] },
+  { alur: 'juru-bahasa.yml', nama: 'Juru bahasa', grup: 'berita', jam: ['02:20', '08:15', '14:20', '20:10'] },
   { alur: 'mesin-video.yml', nama: 'Kabar harian di YouTube', grup: 'video', jam: ['11:10', '22:10'], jenis: 'kabar' },
   { alur: 'mesin-video.yml', nama: 'Video pendek di YouTube', grup: 'video', jam: ['01:40', '05:40', '09:40', '13:40'], jenis: 'pendek' },
   { alur: 'rawat-berita.yml', nama: 'Perawat situs', grup: 'rawat', jam: tiap(3, 1, '20') },
-  { alur: 'penjaga.yml', nama: 'Penjaga mesin', grup: 'jaga', jam: ['05:34', '11:34', '17:34', '23:34'] },
+  { alur: 'penjaga.yml', nama: 'Penjaga mesin', grup: 'jaga', jam: ['05:18', '11:34', '17:18', '23:18'] },
   { alur: 'portal-berita.yml', nama: 'Salinan cadangan situs', grup: 'situs', jam: ['18:40'] },
 ];
 /** Waktu jadwal terakhir yang sudah lewat dan yang berikutnya. */
@@ -60,9 +60,10 @@ async function putaran() {
   if (PW.trim()) await fetch(`${PINTU}/berkas?k=mesin/jam.json`, { method: 'PUT', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(kabar), signal: AbortSignal.timeout(30_000) }).catch(() => null);
   console.log(`${jam(Date.now())} ${JADWAL.map((j) => `${j.nama}: ${j.st}`).join(' · ')}`); return { dinyalakan, sibuk: sibuk.size };
 }
-/** Keadaan autopost untuk catatan: jumlah hari ini, jam terakhir, dan penolakan setiap kanal. */
+/** Keadaan autopost untuk catatan: jumlah hari ini, jam terakhir, dan penolakan setiap kanal. Bila jam Cloudflare diam lebih dari 12 menit, denyutnya diberikan dari sini. */
 async function autopost() {
-  if (!PW.trim()) return; const s = await fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: '{"act":"baca","k":"pos/keadaan.json"}', signal: AbortSignal.timeout(30_000) }).then((r) => r.json()).catch(() => null);
+  if (!PW.trim()) return; const minta = (isi, lama = 30_000) => fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(isi), signal: AbortSignal.timeout(lama) }).then((r) => r.json()).catch(() => null);
+  let s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); if (s?.at && Date.now() - s.at > 12 * MENIT) { console.log(`autopost diam sejak ${jam(s.at)}: ${(await minta({ act: 'denyut' }, 120_000))?.ket || 'tidak menjawab'}`); s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); }
   console.log(`autopost: denyut ${s?.at ? jam(s.at) : 'belum ada'}${Object.entries(s?.k || {}).map(([k, x]) => ` · ${k} ${x.n || 0} terkirim, terakhir ${x.at ? jam(x.at) : '-'}${x.g ? `, ${String(x.g).replace(/[\w-]{24,}/g, '…').slice(0, 140)}` : ''}`).join('')}`);
 }
 /** Pastikan yang baru dinyalakan benar-benar mendapat pekerjaan; bila hantu, nyalakan lagi. */
@@ -80,7 +81,7 @@ if (process.argv[1]?.endsWith('/ops/jam.mjs')) {
       if (await jamLuar()) { console.log('jam Cloudflare sedang bekerja'); break; }
     } catch (e) { console.log(`putaran gagal: ${e.message}`); if ((galat += 1) > 3) { process.exitCode = 1; break; } }
     const jeda = galat ? MENIT : Math.min(...JADWAL.map((j) => waktu(j.jam).nanti)) - Date.now() + 5e3;
-    if (jeda > 45 * MENIT || Date.now() - mulai > 50 * MENIT) { console.log('giliran berikutnya masih lama'); break; }
-    console.log(`menunggu sampai ${jam(Date.now() + jeda)}`); await tidur(jeda);
+    if (jeda > 60 * MENIT || Date.now() - mulai > 55 * MENIT) { console.log('giliran berikutnya masih lama'); break; }
+    console.log(`menunggu sampai ${jam(Date.now() + jeda)}`); for (let sisa = jeda; sisa > 0; sisa -= 13 * MENIT) { await tidur(Math.min(sisa, 13 * MENIT)); await autopost().catch(() => {}); }
   }
 }

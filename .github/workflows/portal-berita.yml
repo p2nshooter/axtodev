@@ -31,7 +31,7 @@ jobs:
           printf data-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put KUNCI_DATA --project-name media-bahari
           printf data-v2 | openssl dgst -sha256 -hmac "$KUNCI_LAIN" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put KUNCI_DATA2 --project-name media-bahari
           printf jam-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' > "$RUNNER_TEMP/jam"; npx -y wrangler@4.152.0 pages secret put JAM --project-name media-bahari < "$RUNNER_TEMP/jam"
-          jq -nc '{igt:env.IGT,ig:env.IG,ig2:env.IG2,pin:env.PIN,fbi:env.FBI,fbs:env.FBS,thi:env.THI,ths:env.THS,lii:env.LII,lis:env.LIS,buf:env.BUF}|map_values((.//"")|gsub("^\\s+|\\s+$";""))' | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put SOSIAL --project-name media-bahari
+          jq -nc '{igt:env.IGT,ig:env.IG,ig2:env.IG2,pin:env.PIN,fbi:env.FBI,fbs:env.FBS,thi:env.THI,ths:env.THS,lii:env.LII,lis:env.LIS,buf:env.BUF,pni:env.PNI,pns:env.PNS}|map_values((.//"")|gsub("^\\s+|\\s+$";""))' | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put SOSIAL --project-name media-bahari
         env:   # kunci akun sosial Media Bahari untuk autopost (src/sosial.js)
           KUNCI_LAIN: ${{ secrets.YOUTUBE_CLIENT_SECRET_MEDIABAHARI }}
           IGT: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
@@ -45,6 +45,8 @@ jobs:
           LII: ${{ secrets.LINKEDIN_CLIENT_ID_AXTO }}
           LIS: ${{ secrets.LINKEDIN_SECRET_ID_AXTO }}
           BUF: ${{ secrets.BUFFER_API_KEY }}
+          PNI: ${{ secrets.PINTEREST_APP_ID }}
+          PNS: ${{ secrets.PINTEREST_APP_SECRET }}
       - name: Domain, DNS, dan cache
         id: domain
         continue-on-error: true
@@ -58,8 +60,10 @@ jobs:
       - run: npx -y wrangler@4.152.0 pages deploy --branch main
       - name: Jam lima menit (autopost dan pengatur mesin)
         run: |
-          jq -nc --rawfile j "$RUNNER_TEMP/jam" '{JAM:$j,GH:(env.GH//"")}' > "$RUNNER_TEMP/jam.json"
-          cd jam && npx -y wrangler@4.152.0 deploy --secrets-file "$RUNNER_TEMP/jam.json"; rm -f "$RUNNER_TEMP/jam.json" "$RUNNER_TEMP/jam"
+          # dipasang hanya bila isinya berubah: setiap pemasangan membuat jadwal Cloudflare diam sampai seperempat jam
+          jq -nc --rawfile j "$RUNNER_TEMP/jam" '{JAM:$j,GH:(env.GH//"")}' > "$RUNNER_TEMP/jam.json"; V=$(cat jam/index.js jam/wrangler.jsonc "$RUNNER_TEMP/jam.json" | sha256sum | cut -c1-16)
+          P=$(curl -s -m 30 -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mediabahari-jam/settings" | jq -r '.result.bindings[]? | select(.name=="V") | .text')
+          if [ "$P" = "$V" ]; then echo "jam tidak berubah"; else (cd jam && npx -y wrangler@4.152.0 deploy --secrets-file "$RUNNER_TEMP/jam.json" --var "V:$V"); fi; rm -f "$RUNNER_TEMP/jam.json" "$RUNNER_TEMP/jam"
         env: {GH: '${{ secrets.GH_CONTENT_TOKEN }}'}
       - name: Kosongkan salinan CDN supaya versi baru langsung terlihat
         continue-on-error: true

@@ -8,7 +8,7 @@ import { KANAL, ringkasan, simpanAtur, mintaKirim, lepasJeda, putuskan, tempelTo
 import { PENYEDIA, daftarKunci, simpanTeks, simpanBerkas, ujiKunci, hapusKunci } from './pena.js';
 
 const BAHASA = [['', 'Indonesia'], ['en', 'Inggris'], ['zh', 'Mandarin'], ['es', 'Spanyol'], ['ar', 'Arab'], ['hi', 'Hindi']], jamWib = (ms) => tgl(new Date(ms).toISOString(), 'jam'), pilih = (l, kini) => l.map(([k, n]) => `<option value="${k}"${String(k) === String(kini) ? ' selected' : ''}>${n}</option>`).join('');
-const CARA = { fb: 'Masuk dengan akun Facebook pemilik Halaman, lalu centang Halaman Media Bahari. Cukup sekali.', th: 'Masuk dengan akun Threads yang akan dipakai, lalu izinkan. Cukup sekali, izinnya diperbarui sendiri.', li: 'Masuk dengan akun LinkedIn yang akan dipakai, lalu izinkan.' };
+const CARA = { fb: 'Masuk dengan akun Facebook pemilik Halaman, lalu centang Halaman Media Bahari. Cukup sekali.', th: 'Masuk dengan akun Threads yang akan dipakai, lalu izinkan. Cukup sekali, izinnya diperbarui sendiri.', li: 'Masuk dengan akun LinkedIn yang akan dipakai, lalu izinkan.', pin: 'Masuk dengan akun Pinterest yang akan dipakai, lalu izinkan. Cukup sekali, izinnya diperbarui sendiri.' };
 
 const TEMPEL = { fb: 'Token pengguna, system user, atau Halaman dengan izin pages_show_list, pages_read_engagement, dan pages_manage_posts. Disimpan terenkripsi.', th: `Bila Threads menjawab „URL Blocked“, tekan Jalur lain. Kalau masih ditolak, alamat <code>${kembaliDari('threads')}</code> belum tersimpan di aplikasi Meta (Use cases, Access the Threads API, Settings, kolom Redirect Callback URLs). Di halaman itu juga ada tombol Generate Access Token; tokennya bisa ditempel di sini. Disimpan terenkripsi dan diperbarui sendiri.` };
 function keadaan(x) {
