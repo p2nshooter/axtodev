@@ -13,8 +13,8 @@ const W = {
   hi: ['रविवार सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार', 'जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर', 'जन॰ फ़र॰ मार्च अप्रैल मई जून जुल॰ अग॰ सित॰ अक्टू॰ नव॰ दिस॰'],
 };
 for (const k of Object.keys(W)) W[k] = W[k].map((x) => x.split(' '));
-/** Alamat halaman yang sama dalam bahasa lain: bs = '' (Indonesia, tanpa awalan), en, es, ar, zh, atau hi. */
-export const al = (bs, j) => (bs ? (j === '/' ? `/${bs}` : `/${bs}${j}`) : j);
+/** Pengalihan; yang tetap (301) boleh diingat peramban satu jam. */
+export const pindah = (l, s = 301) => new Response(null, { status: s, headers: { location: l, 'cache-control': s === 301 ? 'public, max-age=3600' : 'no-store' } });
 
 export const wib = (d) => new Date((d ? Date.parse(d) : Date.now()) + 252e5);
 const dua = (n) => String(n).padStart(2, '0');

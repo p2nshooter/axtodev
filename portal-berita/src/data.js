@@ -5,6 +5,7 @@
  *   idx/depan.json         { at, a: 240 berita terbaru segala status, u: perubahan berita yang lebih lama, x: yang dihapus }
  *                          diperbarui saat berita ditulis (compare-and-swap), dibersihkan rawat.mjs
  *   b/<bahasa>/<slug>.json terjemahan es, ar, zh, hi (Inggris ada di dalam a/); metadata m = judul dan ringkasannya
+ *   s/<kode>               kosong; metadata p = slug berita pemilik kode itu (alamat.js), untuk membuka alamat berbahasa lain
  *   idx/bhs/<bahasa>.json  { a: { slug: [judul, ringkasan] } } untuk berita terdepan
  *   idx/<bahasa>/kanal|hari|topik/…, idx/<bahasa>/cari.json   daftar lengkap, disusun ulang rawat.mjs; idx/topik.json, idx/arsip.json ringkasannya
  *   populer.json           terpopuler hari ini dan sepekan + laju cuplikan hitungan pembaca
@@ -16,6 +17,7 @@
  */
 import { slugify, topikDari, topikBahasa } from './alat.js';
 import { aturKanal } from './kanal.js';
+import { aturAlamat, kode, slugU } from './alamat.js';
 import { KODE } from './bahasa.js';
 
 export const CATS = ['Nasional', 'Bahari', 'Daerah', 'Layanan Publik', 'Suara Warga', 'Politik', 'Ekonomi', 'Internasional', 'Olahraga', 'Teknologi', 'Gaya Hidup'];
@@ -50,7 +52,7 @@ export async function pengaturan(env, segar) {
   if (segar) lupakan('cfg.json');
   const c = { ...AWAL(env), ...await baca(env, 'cfg.json') };
   c.name = String(c.name).replace(/media bahri/i, 'Media Bahari'); c.adsense = /^pub-\d{16}$/.test(c.adsense) ? c.adsense : '';
-  aturKanal(c.kanal_info);
+  aturKanal(c.kanal_info); aturAlamat(c);
   return c;
 }
 /** Bagian satu menu dari target berita sehari (pemilik, 29 Des 2026: 100 berita setiap hari). */
@@ -144,12 +146,30 @@ export async function satu(env, slug, bs = '') {
 export async function simpan(env, slug, m, isi, syarat, tunda) {
   const { slug: _, etag: __, ada: ___, ...meta } = m;
   const ok = await env.DATA.put(key(slug), JSON.stringify({ ...meta, ...isi }), { customMetadata: { m: JSON.stringify(meta) }, onlyIf: syarat });
+  // berita baru: catat kodenya, supaya alamat bahasa lain tetap terbuka sesudah beritanya keluar dari daftar terdepan
+  if (ok && syarat instanceof Headers) await env.DATA.put(`s/${kode(slugify(slug))}`, '', { customMetadata: { p: slugify(slug) } });
   if (ok && !tunda) await catat(env, [[slugify(slug), meta]]);
   return ok && meta;
 }
-export async function buang(env, slug) { const s = slugify(slug); await env.DATA.delete([key(s), ...LAIN.map((k) => `b/${k}/${s}.json`)]); await catat(env, [[s, null]]); }
+export async function buang(env, slug) { const s = slugify(slug); await env.DATA.delete([key(s), `s/${kode(s)}`, ...LAIN.map((k) => `b/${k}/${s}.json`)]); await catat(env, [[s, null]]); }
 /** Pisahkan isi panjang dari ringkasan yang masuk metadata. */
-export const pisah = ({ body, body_en, refs, kom, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(kom?.length ? { kom } : {}) }];
+export const pisah = ({ body, body_en, refs, kom, jl, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(jl ? { jl } : {}), ...(kom?.length ? { kom } : {}) }];
+/** Potongan alamat setiap bahasa selain Inggris, dari judul terjemahannya; disimpan di berita induk (jl) supaya satu halaman cukup membaca satu objek. */
+export async function judulLain(env, slug, l) {
+  const o = await Promise.all(l.map((k) => env.DATA.head(`b/${k}/${slug}.json`)));
+  return Object.fromEntries(l.map((k, i) => [k, slugU(JSON.parse(o[i]?.customMetadata?.m || '{}').t || '', k)]).filter(([, x]) => x));
+}
+/** Slug berita pemilik sebuah kode alamat: dari daftar terdepan, atau dari catatan s/ untuk berita lama. */
+export const dariKode = async (env, k) => (await depan(env)).a.find((a) => kode(a.slug) === k)?.slug || (await env.DATA.head(`s/${k}`))?.customMetadata?.p || '';
+/** Topik menurut namanya di alamat bahasa bs. → [slug Indonesianya, nama bakunya] */
+export async function dariTopik(env, bs, x) {
+  const r = (await baca(env, 'idx/topik.json', 120))?.a || [], cocok = (n) => n && slugU(n, bs) === x;
+  let t = r.find((y) => cocok(y.b?.[bs])) || r.find((y) => y.v?.[bs]?.includes(x)); if (t) return slugify(t.t);
+  for (const a of await berita(env, bs)) { t = topikBahasa(a, bs).find(([, n]) => cocok(n)); if (t) return t[0]; }
+  return '';
+}
+/** Nama sebuah topik dalam semua bahasa, dari indeks susunan rawat.mjs. */
+export const namaTopik = async (env, s) => (await baca(env, 'idx/topik.json', 120))?.a?.find((y) => slugify(y.t) === s)?.b || {};
 
 /** Berita yang paling dekat: topik yang sama didahulukan, lalu kanal yang sama. */
 export function terkait(a, semua, n) {

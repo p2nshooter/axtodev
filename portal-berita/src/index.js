@@ -2,9 +2,10 @@
  * Media Bahari, https://mediabahari.id: situs berita dan ruang redaksi di Cloudflare Pages, seluruhnya di paket gratis.
  * Halaman publik disimpan CDN (tata.js SIMPAN) sehingga ribuan pembaca tidak menyentuh jatah 100.000 permintaan Functions sehari.
  */
-import { slugify, cut, tgl, al, json } from './alat.js';
+import { slugify, cut, tgl, json, pindah } from './alat.js';
+import { al, indo, bakukan } from './alamat.js';
 import { pl } from './bahasa.js';
-import { pengaturan, tayang, satu, halTambahan, bahasaSiap } from './data.js';
+import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
 import { SANDI, siap, pintu, bukaPintu, tanda, kunciIndeks, jaga } from './kunci.js';
 import { mesin } from './mesin.js';
 import { umpan } from './umpan.js';
@@ -13,7 +14,6 @@ import { TETAP } from './tetap.js';
 import * as H from './halaman.js';
 
 const LAMA = 'media-bahari.pages.dev';
-const pindah = (l, s = 301) => new Response(null, { status: s, headers: { location: l, 'cache-control': s === 301 ? 'public, max-age=3600' : 'no-store' } });
 
 async function media(env, p) {
   const n = p.slice(7), kirim = (o, simpan) => new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/webp', 'cache-control': simpan, etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' } });
@@ -82,8 +82,10 @@ async function jawab(req, env, ctx) {
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p.length > 1 && p.endsWith('/')) return pindah(p.replace(/\/+$/, '') + u.search || '/');
   env = { ...env, cfg: await pengaturan(env) };
-  const bs = bahasaDari(p); if (bs) p = p.slice(3) || '/';
+  // p menjadi alamat Indonesianya; kata dalam bahasa pembaca, kata Indonesia (tautan lama), dan kode berita semuanya dikenali
+  const bs = bahasaDari(p), minta = p, x = indo(bs, bs ? p.slice(3) || '/' : p); if (!x) return H.hilang(env, asal, '/', bs); if (bs) p = x.j;
   env.siap = await bahasaSiap(env);
+  if (bs && !kirim && !/^\/(?:berita|topik)\/./.test(p) && al(bs, p) !== bakukan(minta)) return pindah(al(bs, p) + u.search);
   if (p === '/polling') return kirim ? pilih(req, env, bs) : pindah(al(bs, '/'), 303);
   if (p === '/lapor') return kirim ? lapor(req, env, asal, u) : H.borangLapor(env, asal, u);
   if (kirim) return new Response('Tidak ada', { status: 404 });
@@ -99,11 +101,11 @@ async function jawab(req, env, ctx) {
   const kanal = env.cfg.cats.find((c) => `/${slugify(c)}` === p), [, a, s] = /^\/([a-z-]+)\/([^/]+)$/.exec(p) || [];
   if (kanal) r = await H.halKanal(env, asal, u, kanal, bs);
   else if (a === 'berita') {
-    if (slugify(s) !== s) return pindah(al(bs, `/berita/${slugify(decodeURIComponent(s))}`));
-    r = await H.halBerita(env, asal, s, bs);
+    if (!x.kode && slugify(s) !== s) return pindah(al(bs, `/berita/${slugify(bs ? s : decodeURIComponent(s))}`));
+    const slug = x.kode ? await dariKode(env, x.kode) : s; r = slug && await H.halBerita(env, asal, slug, bs, minta);
     // belum diterjemahkan ke bahasa ini: bahasa halaman tidak pernah berganti sendiri, pembaca yang memilih
-    if (!r && bs) { const x = await satu(env, s); if (x && tayang(x)) r = await H.belumAda(env, asal, x, bs); }
-  } else if (a === 'topik') r = await H.halTopik(env, asal, u, slugify(s), bs);
+    if (!r && slug && bs) { const y = await satu(env, slug); if (y && tayang(y)) r = await H.belumAda(env, asal, y, bs); }
+  } else if (a === 'topik') { const t = x.topik ? await dariTopik(env, bs, x.topik) : slugify(s); r = t && await H.halTopik(env, asal, u, t, bs, minta); }
   else if (a === 'penulis') r = await H.penulis(env, asal, u, slugify(s), bs);
   else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah(al(bs, '/indeks'), 302) : await H.indeks(env, asal, s, bs);
   else if (a === 'video') r = /^[\w-]{11}$/.test(s) ? await H.halVideo(env, asal, u, s, bs) : null;

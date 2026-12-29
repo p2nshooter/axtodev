@@ -13,6 +13,7 @@
  */
 import { createHash, createHmac } from 'node:crypto';
 import { slugify, tgl, topikDari } from './src/alat.js';
+import { kode, slugU } from './src/alamat.js';
 
 const SITUS = process.env.SITUS || 'https://media-bahari.pages.dev', PUBLIK = process.env.PUBLIK || 'https://mediabahari.id', AGEN = 'MediaBahari/1.0 (+https://mediabahari.id)';
 const TOKEN = createHmac('sha256', process.env.PW || '').update('mesin').digest('base64'), MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
@@ -46,8 +47,10 @@ let semua = [];
 /* ── berita: menu yang berganti nama dan topik yang belum ada ── */
 await langkah('berita', async () => {
   semua = (await objek('a/')).map(([k, m]) => ({ ...JSON.parse(typeof m === 'string' ? m : '{}'), slug: k.replace(/\.json$/, '') })).sort(terbaru);
-  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg)).slice(0, 400);
-  await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; if (c) a.c = c; } });
+  // catatan kode alamat (src/alamat.js) dan alamat setiap bahasa untuk berita yang belum punya
+  const kodeAda = new Set((await objek('s/')).map(([k]) => k));
+  const ganti = cfg.ganti || {}, perlu = semua.filter((a) => ganti[a.c] || !Array.isArray(a.tg) || !kodeAda.has(kode(a.slug))).slice(0, 600);
+  await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, bh: a.bh || [], ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; if (c) a.c = c; } });
   return `${semua.length} berita, ${semua.filter(tayang).length} tayang, ${perlu.length} dilengkapi`;
 });
 
@@ -92,8 +95,12 @@ await langkah('indeks', async () => {
   const depan = new Set(semua.slice(0, 240).map((a) => a.slug)), topik = new Map();
   for (const a of live) for (const t of topikDari(a)) { const s = slugify(t); if (s) (topik.get(s) || topik.set(s, { t, l: [] }).get(s)).l.push(a); }
   const ramai = [...topik].filter(([, x]) => x.l.length > 2).sort((x, y) => y[1].l.length - x[1].l.length).slice(0, 500);
-  for (const [s, { l }] of ramai) if (l.some((a) => !depan.has(a.slug))) for (const bs of ['', 'en']) kerja.push([`idx/${bs || 'id'}/topik/${s}.json`, { a: l.slice(0, 180).map((a) => dalam(a, bs)).filter(Boolean) }]);
-  kerja.push(['idx/topik.json', { a: [...topik.values()].map(({ t, l }) => ({ t, n: l.length, d: l[0].d })).sort((x, y) => y.n - x.n || terbaru(x, y)).slice(0, 600) }]);
+  for (const [s, { l }] of ramai) if (l.some((a) => !depan.has(a.slug))) for (const bs of ['', 'en', ...LAIN]) kerja.push([`idx/${bs || 'id'}/topik/${s}.json`, { a: l.slice(0, 180).map((a) => dalam(a, bs)).filter(Boolean) }]);
+  // nama topik setiap bahasa: b = nama baku (paling sering dipakai; yang sudah tercatat didahulukan supaya alamatnya tetap), v = alamat dari nama lainnya
+  const namaT = new Map(), bakuLama = new Map(((await baca('idx/topik.json'))?.a || []).map((x) => [slugify(x.t), x.b || {}]));
+  for (const a of live) topikDari(a).forEach((t, i) => { const s = slugify(t), o = namaT.get(s) || namaT.set(s, {}).get(s); for (const g of ['en', ...LAIN]) { const n = g === 'en' ? a.tn_en?.[i] : judul[g].get(a.slug)?.[2]?.[i]; if (n) { const m = o[g] ||= new Map(); m.set(n, (m.get(n) || 0) + 1); } } });
+  const namaBaku = (s) => { const b = {}, v = {}; for (const [g, m] of Object.entries(namaT.get(s) || {})) { const l = [...m].sort((x, y) => y[1] - x[1]).map(([n]) => n), d = bakuLama.get(s)?.[g]; b[g] = d && m.has(d) ? d : l[0]; const x = [...new Set(l.map((n) => slugU(n, g)))].filter((y) => y && y !== slugU(b[g], g)); if (x.length) v[g] = x.slice(0, 8); } return { b, ...(Object.keys(v).length ? { v } : {}) }; };
+  kerja.push(['idx/topik.json', { a: [...topik].map(([s, { t, l }]) => ({ t, n: l.length, d: l[0].d, ...namaBaku(s) })).sort((x, y) => y.n - x.n || terbaru(x, y)).slice(0, 600) }]);
   await antre(kerja, 6, ([k, isi]) => simpan(k, isi));
   // judul terjemahan untuk berita terdepan: dilengkapi hanya bila ada yang belum tercatat
   for (const g of LAIN) {

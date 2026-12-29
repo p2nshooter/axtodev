@@ -3,7 +3,7 @@
  *   list      berita terakhir, untuk menolak judul ganda          publish   terbitkan satu berita
  *   tarik     berita mesin kembali ke draf                        purge     hapus berita, selalu dengan cadangan di backup/
  *   indeks    daftar objek a/ v/ m/ c/ per lembar                 baca      isi satu objek
- *   lengkapi  ganti kanal, topik, atau komentar satu berita       bersih    rapikan indeks depan dan catatan lama sesudah rawat
+ *   lengkapi  ganti kanal, topik, bahasa, atau komentar berita    bersih    rapikan indeks depan dan catatan lama sesudah rawat
  *   kabari    IndexNow untuk berita yang baru tayang               bahasa    simpan satu terjemahan (es, ar, zh, hi)
  *   owner     ganti nama akun Owner; namanya datang dari masukan tertutup (atur.mjs), tidak pernah ada di repositori
  *   terbit    satu berita lengkap enam bahasa; kurang satu bahasa pun, tidak terbit (pemilik, 28 Des 2026)
@@ -11,7 +11,8 @@
  */
 import { cut, slugify, topik, json } from './alat.js';
 import { KODE } from './bahasa.js';
-import { depan, daftar, tayang, simpan, simpanBahasa, satu, pisah, key, lupakan, CATS, LAIN } from './data.js';
+import { kode, slugU } from './alamat.js';
+import { depan, daftar, tayang, simpan, simpanBahasa, satu, pisah, key, lupakan, judulLain, CATS, LAIN } from './data.js';
 import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 import { gantiNama } from './redaksi.js';
@@ -61,7 +62,7 @@ export async function mesin(req, env, ctx, u, asal) {
       const slug = n === 1 ? dasar : `${dasar}-${n}`; if (await env.DATA.head(key(slug))) continue;
       // terjemahan dulu, induknya terakhir: begitu beritanya terlihat, keenam bahasanya sudah ada
       let ok = true; for (const g of LAIN) ok = ok && await simpanBahasa(env, g, slug, { t: cut(B[g].t, 160), e: cut(B[g].e, 260), tn: nama(B[g]) }, cut(B[g].body, 6e4));
-      if (ok && await simpan(env, slug, m, { body: a.body, body_en: B.en.body, refs: a.refs }, new Headers({ 'if-none-match': '*' }))) { ctx.waitUntil(kunciIndeks(env).then((k) => kabari(env, asal, k, { ...m, slug }))); return json({ slug }); }
+      if (ok && await simpan(env, slug, m, { body: a.body, body_en: B.en.body, refs: a.refs, jl: Object.fromEntries(LAIN.map((g) => [g, slugU(B[g].t, g)])) }, new Headers({ 'if-none-match': '*' }))) { ctx.waitUntil(kunciIndeks(env).then((k) => kabari(env, asal, k, { ...m, slug }))); return json({ slug }); }
       if (!ok) return json({ error: 'terjemahan tidak tersimpan' }, 503);
     }
     return json({ error: 'judul sudah dipakai' }, 409);
@@ -77,9 +78,9 @@ export async function mesin(req, env, ctx, u, asal) {
     }
     return json({ error: 'judul sudah dipakai' }, 409);
   }
-  if (b.act === 'indeks' && /^(?:a|v|m|c|b\/(?:es|ar|zh|hi))\/$/.test(b.prefix)) {
+  if (b.act === 'indeks' && /^(?:a|v|m|c|s|b\/(?:es|ar|zh|hi))\/$/.test(b.prefix)) {
     const r = await env.DATA.list({ prefix: b.prefix, cursor: b.cursor || undefined, limit: b.prefix === 'm/' ? 1000 : 500, include: ['customMetadata'] });
-    return json({ k: r.objects.map((o) => [o.key.slice(b.prefix.length), o.customMetadata?.m ?? o.customMetadata?.n ?? o.size]), cursor: r.truncated ? r.cursor : null });
+    return json({ k: r.objects.map((o) => [o.key.slice(b.prefix.length), o.customMetadata?.m ?? o.customMetadata?.n ?? o.customMetadata?.p ?? o.size]), cursor: r.truncated ? r.cursor : null });
   }
   if (b.act === 'baca' && /^(?:a\/[\w-]+\.json|p\/(?:(?:es|ar|zh|hi)\/)?[\w-]+\.json|b\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.json|c\/[\w./-]+|idx\/[\w/-]+\.json|info\/[\w-]+\.json|video\/[\w-]+\.json|populer\.json|cfg\.json)$/.test(b.k)) { const o = await env.DATA.get(b.k); return o ? new Response(o.body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json(null, 404); }
   if (b.act === 'lengkapi') {
@@ -87,7 +88,11 @@ export async function mesin(req, env, ctx, u, asal) {
     const [m, isi] = pisah(a);
     if (Array.isArray(b.tg)) m.tg = b.tg.map((x) => cut(x, 60)).filter(Boolean).slice(0, 4); else if (!Array.isArray(m.tg)) m.tg = topik(m, String(a.body || ''));
     if (b.c) m.c = cut(b.c, 40);
-    if (Array.isArray(b.bh)) m.bh = [...new Set([...(m.bh || []), ...b.bh])].filter((k) => LAIN.includes(k));
+    if (Array.isArray(b.bh)) {
+      m.bh = [...new Set([...(m.bh || []), ...b.bh])].filter((k) => LAIN.includes(k));
+      // judul setiap bahasa menjadi alamatnya; kode beritanya dicatat untuk berita dari sebelum alamat berbahasa ada
+      isi.jl = await judulLain(env, a.slug, m.bh); await env.DATA.put(`s/${kode(a.slug)}`, '', { customMetadata: { p: a.slug } });
+    }
     if (Array.isArray(b.tn_en) && b.tn_en.length === m.tg?.length) m.tn_en = b.tn_en.map((x) => cut(x, 60));
     if (Number.isFinite(b.pn)) m.pn = Math.round(b.pn);
     if (b.t_en && b.body_en && !a.body_en) { m.t_en = cut(b.t_en, 150); m.e_en = cut(b.e_en, 250); isi.body_en = cut(b.body_en, 6e4); }
