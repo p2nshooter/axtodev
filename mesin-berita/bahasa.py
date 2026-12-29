@@ -34,7 +34,7 @@ def wajar(asli, hasil, bs, singkat=False):
         # angka tiga digit ke atas wajib ikut; keterangan dalam kurung tidak boleh ditambah sendiri oleh model
         hilang = angka(asli) - angka(hasil); kurung = lambda t: len(re.findall(r"[(（]", t))
         if len(hilang) > (1 if bs in ("zh", "ar", "hi") else 0) + len(angka(asli)) // 5: return f"angka hilang {len(hilang)}"
-        if kurung(hasil) > kurung(asli) + (1 if bs == "zh" else 0): return "tambahan kurung"
+        if bs != "en" and kurung(hasil) > kurung(asli) + (1 if bs == "zh" else 0): return "tambahan kurung"   # edisi Inggris menulis singkatan lembaga dalam kurung
     return ""
 
 
@@ -65,7 +65,8 @@ GAYA = {"id": "Indonesian", "en": "international news English", "zh": "Simplifie
 
 def perintah(dari, ke):
     return (f"You are a senior news translator at Media Bahari, a world news site. Translate the {BHS[dari][0]} news text into {GAYA[ke]}. It must read as if a native journalist wrote it, not word for word. "
-            "Keep every fact, name, date, and number (write numbers in Western digits); add nothing, explain nothing in brackets, omit nothing. Use the established local names of countries, institutions, people, and places; translate Indonesian institutions by their meaning. "
+            "Keep every fact, name, date, and number (write numbers in Western digits); add nothing, omit nothing. Use the established local names of countries, institutions, people, and places; translate Indonesian institutions by their meaning. "
+            + ("Readers may know nothing about Indonesia: use official English names of institutions with the acronym in brackets at first mention, and leave no Indonesian word untranslated except proper names. " if (dari, ke) == ("id", "en") else "Do not add explanations in brackets. ") +
             "Every block of the text starts with a number in double square brackets, like [[7]]. Answer with exactly the same blocks: the same number first, then the translation of that block and of no other block. Keep the marks '## ', '### ' and '- ' at the start of lines. "
             "A block of one to four words is a headline, a topic name, or a subheading: translate it just as briefly. Output only the numbered blocks.")
 

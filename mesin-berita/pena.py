@@ -14,9 +14,10 @@ KELAS = {
     CEPAT: ("gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.6-flash", "gemini-3.8-flash"),
     RINGAN: ("gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.5-flash-lite"),   # perbaikan pendek: jatah Flash disimpan untuk pekerjaan panjang
 }
+KECIL = ("gemini-3.8-flash", "gemini-3.6-flash")   # jatahnya hanya 20 permintaan sehari
 BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek
 _g, _t = threading.Lock(), {}
-_m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0, "sibuk": 0} for m in (*KELAS[KUAT], *BANTU)}
+_m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0, "sibuk": 0, "ber": 0} for m in (*KELAS[KUAT], *BANTU)}
 
 
 class Habis(Exception): pass
@@ -62,7 +63,7 @@ def _pilih(kelas, token):
         _m[m]["jeda"] = max(_m[m]["jeda"], kini) + _m[m]["jarak"]; return m, tunggu
 
 
-def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=14):
+def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=24):
     """Jawaban sebagai teks. Tanda tangan sama dengan juru_tulis.py; `model` adalah kelasnya: KUAT untuk menulis, CEPAT untuk pekerjaan ringan."""
     sebab, kelas = "", model if model in KELAS else KUAT
     for i in range(coba):
@@ -72,7 +73,7 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=14)
         try:
             b = json.dumps({"act": "tulis", "model": m, "system": sistem, "prompt": isi, "maxTokens": min(16384, int(n)), "temperature": suhu}, ensure_ascii=False).encode()
             with urllib.request.urlopen(urllib.request.Request(URL, b, {"authorization": f"Bearer {tanda()}", "content-type": "application/json", "user-agent": "mesin-berita"}), timeout=280) as r: t, tuntas, masuk, keluar = _dengar(r)
-            with _g: _m[m]["n"] += 1; _m[m]["masuk"] += masuk; _m[m]["keluar"] += keluar
+            with _g: _m[m]["n"] += 1; _m[m]["ber"] = 0; _m[m]["masuk"] += masuk; _m[m]["keluar"] += keluar
             if t and (tuntas or not bentuk_json): return t
             sebab = "terpotong" if t else "kosong"; n = min(16384, int(n * 1.6)); continue
         except urllib.error.HTTPError as e:
@@ -93,7 +94,8 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=14)
                     x["habis"] = True
                     if all(_m[y]["habis"] for y in KELAS[KUAT]): raise Habis(galat)
                     continue
-                if e.code == 503: x["sibuk"] += 1; x["jeda"] = max(x["jeda"], time.time() + min(60, 8 * x["sibuk"])); continue   # server model sedang ramai: pindah model dulu
+                if e.code == 503:   # server model sedang ramai: pindah model dulu; jedanya memanjang selama tetap ramai. Percobaan yang ditolak pun memakan jatah harian Flash, jadi Flash ditinggal lebih lama
+                    x["sibuk"] += 1; x["ber"] += 1; x["jeda"] = max(x["jeda"], time.time() + (900 if m in KECIL else min(60, 6 * x["ber"]))); continue
                 x["jeda"] = time.time() + 900   # 400/422: model ini menolak bentuk permintaannya, coba model lain
         except (OSError, ValueError, KeyError) as e:
             sebab = f"{m} {type(e).__name__}"
