@@ -254,7 +254,17 @@ def kelompokkan(semua, ramai, wiki):
 def tanya_json(sistem, isi_, n):
     try: t = pena.tanya(sistem, isi_, n + 200, True, 0.2, pena.CEPAT, 8)
     except Exception as e: print("pintu penulis:", type(e).__name__, str(e)[:80]); t = awan.tanya([{"role": "system", "content": sistem}, {"role": "user", "content": isi_}], n, True, 0.2)
-    return json.loads(t[t.find("{"):t.rfind("}") + 1])
+    return urai_json(t)
+
+
+def urai_json(t):
+    """JSON dari model bahasa. Bila satu baris daftarnya cacat atau ujungnya terpotong, baris lainnya tetap dipakai."""
+    i = t.find("{"); s = t[max(0, i):]
+    try: return json.loads(s[:s.rfind("}") + 1])
+    except ValueError: pass
+    d = [[int(a), int(b), float(c), e.replace('\\"', '"')] for a, b, c, e in re.findall(r'\[\s*(\d+)\s*,\s*(-?\d+)\s*,\s*(\d+(?:\.\d+)?)\s*(?:,\s*"((?:[^"\\]|\\.)*))?', s)]
+    if d: return {"d": d}
+    raise ValueError("jawaban model bukan JSON")
 
 
 def redaktur(calon, menu, uraian):
@@ -270,8 +280,11 @@ def redaktur(calon, menu, uraian):
             return {id(bagian[x[0]]): (menu[x[1]] if 0 <= x[1] < len(menu) else "", float(x[2]), str(x[3] if len(x) > 3 else "")[:140]) for x in d if isinstance(x, list) and len(x) >= 3 and isinstance(x[0], int) and isinstance(x[1], int) and 0 <= x[0] < len(bagian)}
         except Exception as e: print("redaktur:", type(e).__name__, str(e)[:90]); return {}
     hasil = {}
-    with cf.ThreadPoolExecutor(4) as ex:
-        for h in ex.map(satu, [calon[i:i + 40] for i in range(0, len(calon), 40)]): hasil.update(h)
+    with cf.ThreadPoolExecutor(5) as ex:
+        for h in ex.map(satu, [calon[i:i + 25] for i in range(0, len(calon), 25)]): hasil.update(h)
+        kurang = [c for c in calon if id(c) not in hasil]   # yang terlewat ditanyakan sekali lagi
+        if len(kurang) > 5:
+            for h in ex.map(satu, [kurang[i:i + 25] for i in range(0, len(kurang), 25)]): hasil.update(h)
     print(f"redaktur menilai {len(hasil)} dari {len(calon)} topik")
     return hasil
 

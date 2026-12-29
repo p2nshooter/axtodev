@@ -1,12 +1,13 @@
-"""Pelukis tanpa GPU: ilustrasi berita dengan jatah gratis Workers AI (FLUX.2 klein 4B), dan perapian semua gambar sebelum tayang.
+"""Pelukis tanpa GPU: ilustrasi berita dengan jatah gratis Workers AI (FLUX.2 klein 4B), lalu prosesor runner sendiri begitu jatah itu
+habis (lukis_cpu.py, tanpa batas harian), dan perapian semua gambar sebelum tayang.
 
-  berita(h, dua)   satu atau dua adegan untuk satu naskah -> nama gambarnya; [] bila jatah hari ini habis
+  berita(h, dua)   satu atau dua adegan untuk satu naskah -> nama gambarnya; [] bila belum bisa dilukis
   rapikan(n)       dari lukisan asli out/<n>.asli.webp: ukuran untuk situs dengan tanda air mediabahari.id. Lukisan aslinya, tanpa tanda
                    air, hanya tersimpan di berkas tertutup asli/ dan nanti menjadi milik pembeli karyanya.
 
 Dua akun Cloudflare: akun repositori ini, lalu akun v-deo.my.id lewat Worker Penulis Mitra (pemilik, 28 Des 2026: „siapa tau worker AI di
 CF nya bisa ke pake“). Keduanya berhenti sebelum jatah gratisnya habis."""
-import base64, io, json, os, re, threading, time, unicodedata, urllib.error, urllib.request, uuid
+import base64, io, json, os, re, subprocess, sys, tempfile, threading, time, unicodedata, urllib.error, urllib.request, uuid
 
 from PIL import Image
 
@@ -18,7 +19,10 @@ MITRA = os.environ.get("MITRA_URL") or "https://mitra.v-deo.my.id"
 GAYA = "Anime style illustration, 2D cel shading, detailed anime background art, vibrant colors, soft cinematic light. "
 TUTUP = " Wide cinematic composition. No text, no letters, no logos, no watermark, no real or famous people."
 AIR = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "portal-berita", "aset", "tanda-air.png")).convert("RGBA")
-_g, _m = threading.Lock(), {"mitra": None, "jadi": 0, "gagal": 0}
+_g, _m = threading.Lock(), {"mitra": None, "jadi": 0, "gagal": 0, "cpu": 0}
+BATAS = [float("inf")]   # sesudah waktu ini prosesor tidak menerima lukisan baru
+_c = {"p": None, "map": "", "gembok": threading.Lock()}
+PUSTAKA = ["torch==2.9.1"], ["diffusers==0.36.0", "transformers==4.57.3", "accelerate==1.12.0", "sentencepiece==0.2.1", "hf_transfer==0.1.9"]
 
 
 def sisa():
@@ -71,6 +75,50 @@ def _lukis(adegan):
     print("lukisan gagal:", sebab, "·", adegan[:60], flush=True); return None
 
 
+def siapkan_cpu():
+    """Nyalakan pelukis prosesor bila belum; False bila tidak bisa dipasang."""
+    if os.environ.get("LUKIS_CPU") != "1": return False
+    with _c["gembok"]:
+        if _c["p"] is None:
+            t = time.time(); pip = [sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check"]
+            if subprocess.run([*pip, *PUSTAKA[0], "--index-url", "https://download.pytorch.org/whl/cpu"]).returncode or subprocess.run([*pip, *PUSTAKA[1]]).returncode: _c["p"] = False; print("pelukis prosesor belum bisa dipasang", flush=True)
+            else: _c["map"] = tempfile.mkdtemp(prefix="lukis-"); _c["p"] = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lukis_cpu.py"), _c["map"]]); print(f"pelukis prosesor dipasang dalam {time.time() - t:.0f} detik", flush=True)
+        return cpu_hidup()
+
+
+def _lukis_cpu(adegan):
+    """Satu lukisan dari prosesor runner, bergiliran; None bila waktunya habis atau prosesnya berhenti."""
+    if time.time() > BATAS[0] or not siapkan_cpu(): return None
+    d = f"{_c['map']}/{uuid.uuid4().hex}"; open(d + ".tulis", "w", encoding="utf-8").write(adegan); os.replace(d + ".tulis", d + ".minta"); habis = max(BATAS[0], time.time()) + 420
+    while time.time() < habis and _c["p"].poll() is None:
+        if os.path.exists(d + ".png"): g = Image.open(d + ".png").convert("RGB"); g.load(); os.remove(d + ".png"); _m["cpu"] += 1; return tanpa_pita(g)
+        if os.path.exists(d + ".gagal"): print("lukisan prosesor gagal:", open(d + ".gagal").read(), flush=True); return None
+        time.sleep(0.5)
+    if os.path.exists(d + ".minta"): os.remove(d + ".minta")
+    return None
+
+
+def cpu_hidup(): return bool(_c["p"]) and _c["p"].poll() is None
+
+
+def tanpa_pita(g):
+    """Pita gelap polos di tepi atas dan bawah (gaya layar lebar) dibuang, lalu ukurannya dikembalikan."""
+    a = g.convert("L").resize((96, g.height), Image.BILINEAR); d = a.tobytes(); polos = lambda y: (lambda r: max(r) < 62 and max(r) - min(r) < 22)(d[y * 96 + 6:y * 96 + 90]); atas = bawah = 0
+    while atas < g.height * 0.16 and polos(atas): atas += 1
+    while bawah < g.height * 0.16 and polos(g.height - 1 - bawah): bawah += 1
+    if atas + bawah < 6: return g
+    atas, bawah = atas + (6 if atas else 0), bawah + (6 if bawah else 0); t = g.height - atas - bawah; w = min(g.width, round(t * g.width / g.height)); x = (g.width - w) // 2
+    return g.crop((x, atas, x + w, atas + t)).resize((g.width, g.height), Image.LANCZOS)
+
+
+def tutup():
+    """Akhiri pelukis prosesor supaya memorinya bebas."""
+    if cpu_hidup():
+        open(f"{_c['map']}/tutup", "w").close()
+        try: _c["p"].wait(20)
+        except subprocess.TimeoutExpired: _c["p"].kill()
+
+
 def nama_berkas(h):
     d = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", h["t"]).encode("ascii", "ignore").decode().lower()).strip("-"); return (d[:56].rsplit("-", 1)[0] if len(d) > 56 else d) + "-" + h["id"]
 
@@ -89,13 +137,15 @@ def rapikan(n, folder="out"):
 
 
 def berita(h, dua=True, folder="out"):
+    """`dua` boleh berupa fungsi, ditanyakan sesudah gambar pertama jadi."""
     os.makedirs(folder, exist_ok=True); nama, foto = nama_berkas(h), []
-    for i, adegan in enumerate((h.get("gambar") or [h["kepala"].get("en", {}).get("t") or h["t"]])[:2 if dua else 1]):
-        g = _lukis(adegan)
+    for i, adegan in enumerate((h.get("gambar") or [h["kepala"].get("en", {}).get("t") or h["t"]])[:2]):
+        if i and not (dua() if callable(dua) else dua): break
+        g = _lukis(adegan) or _lukis_cpu(adegan)
         if not g: break
         n = f"{nama}-{i + 1}"; t = round(g.width * 9 / 16); y = max(0, (g.height - t) // 2); g.crop((0, y, g.width, y + min(t, g.height))).save(f"{folder}/{n}.asli.webp", "WEBP", quality=93, method=6); foto.append(n)
         with _g: _m["jadi"] += 1
     return foto
 
 
-def catatan(): return f"pelukis: {_m['jadi']} lukisan dengan jatah gratis Cloudflare"
+def catatan(): return f"pelukis: {_m['jadi']} lukisan, {_m['cpu']} di antaranya oleh prosesor runner"

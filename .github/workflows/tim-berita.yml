@@ -2,8 +2,8 @@ name: Tim berita Media Bahari
 # Pemilik, 28–29 Des 2026: lebih dari 100 berita panjang sehari dari seluruh dunia, setiap menu, lengkap enam bahasa sejak dicetak, sumber
 # dicantumkan, bergambar, otomatis dan gratis, dengan tim yang khusus bekerja untuk Media Bahari.
 # Perancang (mesin-berita/perancang.py) menghitung kekurangan hari ini per menu lalu memilih topik terhangat; juru tulis dan juru bahasa
-# memakai Gemma 4 lewat pintu penulis (pena.py), pelukis memakai jatah gratis Workers AI (lukis.py) lalu GPU gratis Google Colab bila
-# jatahnya habis; penerbit menayangkan setiap berita begitu lengkap (tim.py). GPU penuh? Giliran tetap jalan.
+# memakai Gemma 4 lewat pintu penulis (pena.py), pelukis memakai jatah gratis Workers AI (lukis.py) lalu prosesor runner ini sendiri, yang
+# tidak punya batas harian (lukis_cpu.py); penerbit menayangkan setiap berita begitu lengkap (tim.py).
 on:   # waktunya diatur ops/jam.mjs
   workflow_dispatch:
     inputs:
@@ -28,6 +28,7 @@ jobs:
       JUMLAH: ${{ inputs.jumlah }}
       PER_MENU: ${{ inputs.per_menu }}
       MENIT: ${{ inputs.menit || '110' }}
+      LUKIS_CPU: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
