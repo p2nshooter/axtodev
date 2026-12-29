@@ -173,9 +173,12 @@ def babak(b, tanya, sumber, r, ke, sejauh_ini):
 def periksa(tanya, sumber, bagian):
     """Nomor kalimat yang klaimnya tidak ada di sumber. Penjelasan umum boleh. Hasil: (bagian yang bersih, jumlah yang dibuang, jumlah kalimat)."""
     ks = [(i, k) for i, (a, t) in enumerate(bagian) if not a for k in kalimat(t)]
-    try: salah = {int(x) for x in baca_json(tanya("Anda pemeriksa fakta yang teliti. Jawab hanya JSON.", f"SUMBER:\n{sumber}\n\nKALIMAT BERITA:\n" + "\n".join(f"{n}. {k}" for n, (_, k) in enumerate(ks)) + "\n\nSebutkan nomor kalimat yang menyatakan fakta khusus "
-                  '(tentang orang, lembaga, kejadian, jumlah, waktu, atau sebab) yang TIDAK didukung atau bertentangan dengan SUMBER. Penjelasan umum yang benar dan tidak menyangkut kejadian ini jangan disebut. Jawab {"salah":[nomor, …]}; bila semuanya didukung, jawab {"salah":[]}.', 500, True, 0.1)).get("salah") or [] if str(x).isdigit()}
-    except (ValueError, KeyError, TypeError, AttributeError): salah = set()
+    salah = None
+    for _ in range(2):   # jawaban yang tidak terbaca ditanyakan sekali lagi; tanpa pemeriksaan, beritanya tidak ditulis
+        try: salah = {int(x) for x in baca_json(tanya("Anda pemeriksa fakta yang teliti. Jawab hanya JSON.", f"SUMBER:\n{sumber}\n\nKALIMAT BERITA:\n" + "\n".join(f"{n}. {k}" for n, (_, k) in enumerate(ks)) + "\n\nSebutkan nomor kalimat yang menyatakan fakta khusus "
+                      '(tentang orang, lembaga, kejadian, jumlah, waktu, atau sebab) yang TIDAK didukung atau bertentangan dengan SUMBER. Penjelasan umum yang benar dan tidak menyangkut kejadian ini jangan disebut. Jawab {"salah":[nomor, …]}; bila semuanya didukung, jawab {"salah":[]}.', 500, True, 0.1)).get("salah") or [] if str(x).isdigit()}; break
+        except (ValueError, KeyError, TypeError, AttributeError): pass
+    if salah is None: return bagian, len(ks), len(ks)
     isi = {}
     for n, (i, k) in enumerate(ks):
         if n not in salah: isi.setdefault(i, []).append(k)
