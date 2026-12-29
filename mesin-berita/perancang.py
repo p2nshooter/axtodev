@@ -252,7 +252,7 @@ def kelompokkan(semua, ramai, wiki):
 
 # ── 3. redaktur ──
 def tanya_json(sistem, isi_, n):
-    try: t = pena.tanya(sistem, isi_, n + 200, True, 0.2, pena.CEPAT, 4)
+    try: t = pena.tanya(sistem, isi_, n + 200, True, 0.2, pena.CEPAT, 8)
     except Exception as e: print("pintu penulis:", type(e).__name__, str(e)[:80]); t = awan.tanya([{"role": "system", "content": sistem}, {"role": "user", "content": isi_}], n, True, 0.2)
     return json.loads(t[t.find("{"):t.rfind("}") + 1])
 

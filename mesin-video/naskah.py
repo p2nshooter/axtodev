@@ -55,7 +55,7 @@ def ambil(a, kata):
 
 def tanya(s, isi):
     """Satu jawaban model gratis: pintu penulis dulu, lalu jatah Workers AI."""
-    try: return pena.tanya(s, isi, 900, True, 0.4, coba=4)
+    try: return pena.tanya(s, isi, 900, True, 0.4, coba=8)
     except Exception as e: print("pintu penulis:", type(e).__name__, str(e)[:60], flush=True)
     if awan.sisa() < 120: raise awan.Habis("jatah gratis hari ini habis")
     return awan.tanya([{"role": "system", "content": s}, {"role": "user", "content": isi}], 700, True, 0.4)

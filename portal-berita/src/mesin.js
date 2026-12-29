@@ -19,7 +19,7 @@ import { tanda, siap, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 import { tambah, pasang, periksaJanji, pesanan } from './karya.js';
 import { gantiNama } from './redaksi.js';
-import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci } from './pena.js';
+import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci, daftarModel } from './pena.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
 const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
@@ -112,7 +112,8 @@ export async function mesin(req, env, ctx, u, asal) {
     return json({ ok: await simpanBahasa(env, b.bs, s, m, isi) });
   }
   if (b.act === 'tulis') return tulis(env, b);
-  if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal));
+  if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal, b.bebas === true));
+  if (b.act === 'model') return json({ ok: true, m: await daftarModel(env) });
   if (b.act === 'kunci-cek') { const d = await daftarKunci(env), uji = b.uji ? await ujiKunci(env, String(b.uji)) : undefined; return json({ ok: true, uji, kunci: Object.fromEntries(Object.entries(uji ? await daftarKunci(env) : d).map(([p, l]) => [p, { jumlah: l.length, ditolak: l.filter((x) => x.m).length, hidup: l.filter((x) => x.u && !x.m).length }])) }); }
   if (b.act === 'karya') return json(await tambah(env, b.l || []));
   if (b.act === 'karya-pasang') return json(await pasang(env, String(b.alamat || '')));
