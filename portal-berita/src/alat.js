@@ -2,6 +2,14 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '');
 export const cut = (v, n) => String(v ?? '').trim().slice(0, n);
+/** Ringkasan yang melewati n huruf: berhenti di akhir kalimat, atau di akhir kata dengan elipsis; tidak pernah di tengah kata. */
+const HENTI = /[.!?…。！？।؟]["”’»)）]*(?=\s|$)|[。！？]["”’»)）]*/g;
+export const terpotong = (v, n) => { const s = String(v ?? '').trim(); return s.length > n || (s.length > n - 3 && !/[.!?…。！？।؟]["”’»)）]*$/.test(s)); };
+export function ringkas(v, n) {
+  const s = String(v ?? '').replace(/\s+/g, ' ').trim(); if (!terpotong(s, n)) return s;
+  const i = Math.max(0, ...[...s.matchAll(HENTI)].map((x) => x.index + x[0].length).filter((x) => x <= n)); if (i >= n * 0.4) return s.slice(0, i);
+  const p = s.slice(0, n - 1); return `${(/\s/.test(p) ? p.replace(/\s+\S*$/, '') : p).replace(/[\s,;:–-]+$/, '')}…`;
+}
 export const ikon = (id, kelas = '') => `<svg class="i ${kelas}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
 /** Nama hari, bulan, dan bulan pendek setiap bahasa. */
