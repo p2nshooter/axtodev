@@ -9,6 +9,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { slugU, kode, URUTAN } from './src/alamat.js';
 
 const SINI = dirname(fileURLToPath(import.meta.url)), D = join(SINI, 'dist'), A = join(SINI, 'aset'), baca = (f) => readFileSync(join(A, f));
 const sidik = (b) => createHash('sha256').update(b).digest('hex').slice(0, 10);
@@ -25,10 +26,10 @@ const aset = {
   serif, sans,
   css: taruh('situs.css', ringkas(isikan(String(baca('situs.css')), huruf))),
   rcss: taruh('redaksi.css', ringkas(isikan(String(baca('redaksi.css')), huruf))),
-  js: taruh('situs.js', isikan(String(baca('situs.js')), { __DARAT__: bola.darat, __INDO__: bola.indo })),
+  js: taruh('situs.js', isikan(String(baca('situs.js')), { __DARAT__: bola.darat, __INDO__: bola.indo, __SLUG__: slugU.toString(), __KODE__: kode.toString(), __BERITA__: JSON.stringify(Object.fromEntries(URUTAN)) })),
   rjs: taruh('redaksi.js', baca('redaksi.js')),
   // dijalankan sebelum halaman digambar: mode malam tidak berkedip putih, dan bahasa pilihan pembaca berlaku di semua halaman sampai ia sendiri menggantinya
-  gelap: "(function(d,s){d.classList.add('js');try{s=localStorage;s.dark&&d.classList.add('dark');var b=s.bahasa,j;if(b&&b!==d.lang&&(' '+d.getAttribute('data-ada')+' ').indexOf(' '+b+' ')>=0){j=location.pathname.replace(/^\\/(en|zh|es|ar|hi)(?=\\/|$)/,'')||'/';location.replace((b==='id'?j:'/'+b+(j==='/'?'':j))+location.search+location.hash)}}catch(e){}})(document.documentElement)",
+  gelap: "(function(d,s){d.classList.add('js');try{s=localStorage;s.dark&&d.classList.add('dark');var b=s.bahasa,j;if(b&&b!==d.lang&&(j=(' '+d.getAttribute('data-ada')).split(' '+b+'=')[1]))location.replace(j.split(' ')[0]+location.search+location.hash)}catch(e){}})(document.documentElement)",
 };
 for (const f of readdirSync(join(A, 'tetap'))) cpSync(join(A, 'tetap', f), join(D, f === 'favicon.ico' ? f : `aset/${f}`));
 

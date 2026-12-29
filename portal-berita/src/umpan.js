@@ -1,5 +1,6 @@
 /** Berkas untuk mesin pencari, pembaca umpan, dan autopost: robots, peta situs, RSS, JSON Feed, manifest. */
-import { esc, slugify, tgl, topikDari, topikBahasa, varian, al } from './alat.js';
+import { esc, slugify, tgl, topikDari, topikBahasa, varian } from './alat.js';
+import { al, alBerita, alTopik } from './alamat.js';
 import { BAHASA, KODE, pl } from './bahasa.js';
 import { namaKanal, namaPenulis } from './kanal.js';
 import { berita, daftar, baca, satu, tayang, sosial, halTambahan, LAIN } from './data.js';
@@ -8,19 +9,20 @@ import { TETAP } from './tetap.js';
 
 /** Bahasa yang tersedia untuk satu berita di daftar. */
 const adaBahasa = (a) => ['', ...(a.t_en ? ['en'] : []), ...(a.bh || []).filter((k) => LAIN.includes(k))];
-const padanan = (asal, j, ada) => ada.length > 1 ? ada.map((k) => `<xhtml:link rel="alternate" hreflang="${BAHASA[k][0]}" href="${asal}${al(k, j)}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${asal}${j}"/>` : '';
+/** di = (bahasa) => alamat halaman itu. */
+const padanan = (asal, di, ada) => ada.length > 1 ? ada.map((k) => `<xhtml:link rel="alternate" hreflang="${BAHASA[k][0]}" href="${asal}${di(k)}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${asal}${di('')}"/>` : '';
 
 const xml = (isi, tipe = 'application/xml') => new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${isi}`, { headers: { 'content-type': `${tipe};charset=utf-8`, 'cache-control': SIMPAN, 'x-content-type-options': 'nosniff' } });
 const teks = (isi, tipe = 'text/plain') => new Response(isi, { headers: { 'content-type': `${tipe};charset=utf-8`, 'cache-control': SIMPAN, 'x-content-type-options': 'nosniff' } });
 const iso = (d) => new Date(d).toISOString();
 const gambar = (asal, i) => !i ? '' : i.startsWith('/') ? asal + varian(i, '-og.jpg') : i;
 /** Alamat berita dalam peta situs, lengkap dengan padanan bahasanya. */
-const urlBerita = (asal, a) => { const j = `/berita/${a.slug}`, ada = adaBahasa(a), p = padanan(asal, j, ada), g = a.i ? `<image:image><image:loc>${esc(gambar(asal, a.i))}</image:loc></image:image>` : '', w = iso(a.up || a.d); return ada.map((k) => `<url><loc>${asal}${al(k, j)}</loc><lastmod>${w}</lastmod>${p}${g}</url>`).join(''); };
+const urlBerita = (asal, a, judul) => { const ada = adaBahasa(a).filter((k) => !k || judul[k].has(a.slug)), di = (k) => alBerita(k, a.slug, k && judul[k].get(a.slug)), p = padanan(asal, di, ada), g = a.i ? `<image:image><image:loc>${esc(gambar(asal, a.i))}</image:loc></image:image>` : '', w = iso(a.up || a.d); return ada.map((k) => `<url><loc>${asal}${di(k)}</loc><lastmod>${w}</lastmod>${p}${g}</url>`).join(''); };
 const NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
 
 function rss(env, asal, j0, judul, l, bs) {
   const jalur = al(bs, j0);
-  return xml(`<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${esc(judul)}</title><link>${asal}${al(bs, '/')}</link><description>${esc(teksMerek(env.cfg, bs).tagline)}</description><language>${BAHASA[bs][0]}</language><atom:link href="${asal}${jalur}" rel="self" type="application/rss+xml"/>${l[0] ? `<lastBuildDate>${new Date(l[0].d).toUTCString()}</lastBuildDate>` : ''}<image><url>${asal}/aset/logo.png</url><title>${esc(judul)}</title><link>${asal}${al(bs, '/')}</link></image>${l.slice(0, 80).map((a) => `<item><title>${esc(a.t)}</title><link>${asal}${al(bs, `/berita/${a.slug}`)}</link><guid isPermaLink="true">${asal}${al(bs, `/berita/${a.slug}`)}</guid><pubDate>${new Date(a.d).toUTCString()}</pubDate><dc:creator>${esc(namaPenulis(a.by, bs))}</dc:creator><category>${esc(namaKanal(slugify(a.c), a.c, bs))}</category>${topikBahasa(a, bs).map(([, t]) => `<category>${esc(t)}</category>`).join('')}<description>${esc(a.e)}</description>${a.i ? `<media:content url="${esc(gambar(asal, a.i))}" medium="image" type="image/jpeg" width="1200" height="675"/>` : ''}</item>`).join('')}</channel></rss>`, 'application/rss+xml');
+  return xml(`<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>${esc(judul)}</title><link>${asal}${al(bs, '/')}</link><description>${esc(teksMerek(env.cfg, bs).tagline)}</description><language>${BAHASA[bs][0]}</language><atom:link href="${asal}${jalur}" rel="self" type="application/rss+xml"/>${l[0] ? `<lastBuildDate>${new Date(l[0].d).toUTCString()}</lastBuildDate>` : ''}<image><url>${asal}/aset/logo.png</url><title>${esc(judul)}</title><link>${asal}${al(bs, '/')}</link></image>${l.slice(0, 80).map((a) => `<item><title>${esc(a.t)}</title><link>${asal}${alBerita(bs, a.slug, a.t)}</link><guid isPermaLink="${!bs}">${bs ? `${bs}:${a.slug}` : `${asal}/berita/${a.slug}`}</guid><pubDate>${new Date(a.d).toUTCString()}</pubDate><dc:creator>${esc(namaPenulis(a.by, bs))}</dc:creator><category>${esc(namaKanal(slugify(a.c), a.c, bs))}</category>${topikBahasa(a, bs).map(([, t]) => `<category>${esc(t)}</category>`).join('')}<description>${esc(a.e)}</description>${a.i ? `<media:content url="${esc(gambar(asal, a.i))}" medium="image" type="image/jpeg" width="1200" height="675"/>` : ''}</item>`).join('')}</channel></rss>`, 'application/rss+xml');
 }
 
 export async function umpan(env, asal, p, bs = '') {
@@ -28,7 +30,7 @@ export async function umpan(env, asal, p, bs = '') {
   // berkas berbahasa: umpan RSS, peta Google News, aplikasi, dan pencarian peramban; sisanya hanya di alamat utama
   if (bs && !/^\/(?:feed\.xml|feed\/[a-z0-9-]+\.xml|news-sitemap\.xml|manifest\.webmanifest|opensearch\.xml)$/.test(p)) return null;
   if (p === '/ads.txt') { const b = [...(env.cfg.adsense ? [`google.com, ${env.cfg.adsense}, DIRECT, f08c47fec0942fa0`] : []), ...String(env.cfg.adstxt || '').split('\n').map((x) => x.trim()).filter(Boolean)]; return b.length ? teks(`${[...new Set(b)].join('\n')}\n`) : null; }
-  if (p === '/robots.txt') return teks(`User-agent: *\nDisallow: /api/\nDisallow: /cari?\nDisallow: /lihat\n\nSitemap: ${asal}/sitemap.xml\n${env.siap.map((k) => `Sitemap: ${asal}${al(k, '/news-sitemap.xml')}\n`).join('')}${(await baca(env, 'video/daftar.json', 60))?.a?.length ? `Sitemap: ${asal}/video-sitemap.xml\n` : ''}`);
+  if (p === '/robots.txt') return teks(`User-agent: *\nDisallow: /api/\n${['', ...KODE].map((k) => `Disallow: ${al(k, '/cari')}?\n`).join('')}Disallow: /lihat\n\nSitemap: ${asal}/sitemap.xml\n${env.siap.map((k) => `Sitemap: ${asal}${al(k, '/news-sitemap.xml')}\n`).join('')}${(await baca(env, 'video/daftar.json', 60))?.a?.length ? `Sitemap: ${asal}/video-sitemap.xml\n` : ''}`);
   if (p === '/sitemap.xml') {
     const [l, r] = await Promise.all([berita(env), baca(env, 'idx/arsip.json', 300)]), hari = new Map((r?.h || []).map((x) => [x.h, x.d]));
     for (const a of l) { const h = tgl(a.d, 'iso'), w = a.up || a.d; if (!(hari.get(h) > w)) hari.set(h, w); }
@@ -36,14 +38,14 @@ export async function umpan(env, asal, p, bs = '') {
   }
   if (p === '/sitemap-halaman.xml') {
     const [l, r, v] = await Promise.all([berita(env), baca(env, 'idx/topik.json', 300), baca(env, 'video/daftar.json', 60)]), vid = v?.a || [], akhir = (c) => l.find((a) => a.c === c), semua = env.siap;
-    const u = (j, d, ada = semua) => { const p = padanan(asal, j, ada), w = d ? `<lastmod>${iso(d)}</lastmod>` : ''; return ada.map((k) => `<url><loc>${asal}${al(k, j)}</loc>${w}${p}</url>`).join(''); };
-    return xml(`<urlset ${NS}>${u('/', l[0]?.d)}${env.cfg.cats.filter(akhir).map((c) => u(`/${slugify(c)}`, akhir(c).d)).join('')}${['/info-bahari', '/indeks', ...(vid.length ? ['/video'] : []), '/terpopuler', '/topik', '/galeri', '/rangkuman', '/info-harian', '/aplikasi'].map((j) => u(j, l[0]?.d)).join('')}${(r?.a || []).filter((t) => t.n > 2).slice(0, 300).map((t) => u(`/topik/${slugify(t.t)}`, t.d, [''])).join('')}${Object.keys(TETAP).map((k) => u(`/${k}`)).join('')}${halTambahan(env.cfg).map((x) => u(`/${x[0]}`, '', [''])).join('')}${u('/lapor')}</urlset>`);
+    const u = (j, d, ada = semua, di = (k) => al(k, j)) => { const p = padanan(asal, di, ada), w = d ? `<lastmod>${iso(d)}</lastmod>` : ''; return ada.map((k) => `<url><loc>${asal}${di(k)}</loc>${w}${p}</url>`).join(''); };
+    return xml(`<urlset ${NS}>${u('/', l[0]?.d)}${env.cfg.cats.filter(akhir).map((c) => u(`/${slugify(c)}`, akhir(c).d)).join('')}${['/info-bahari', '/indeks', ...(vid.length ? ['/video'] : []), '/terpopuler', '/topik', '/galeri', '/rangkuman', '/info-harian', '/aplikasi'].map((j) => u(j, l[0]?.d)).join('')}${(r?.a || []).filter((t) => t.n > 2).slice(0, 300).map((t) => u('', t.d, semua.filter((k) => !k || t.b?.[k]), (k) => alTopik(k, slugify(t.t), t.b?.[k]))).join('')}${Object.keys(TETAP).map((k) => u(`/${k}`)).join('')}${halTambahan(env.cfg).map((x) => u(`/${x[0]}`, '', [''])).join('')}${u('/lapor')}</urlset>`);
   }
-  const m = /^\/sitemap-berita-(\d{4}-\d\d-\d\d)\.xml$/.exec(p); if (m) { const l = await daftar(env, `hari/${m[1]}`, (a) => tgl(a.d, 'iso') === m[1]); return l.length ? xml(`<urlset ${NS}>${l.map((a) => urlBerita(asal, a)).join('')}</urlset>`) : null; }
+  const m = /^\/sitemap-berita-(\d{4}-\d\d-\d\d)\.xml$/.exec(p); if (m) { const f = (a) => tgl(a.d, 'iso') === m[1], [l, ...per] = await Promise.all(['', ...KODE].map((k) => daftar(env, `hari/${m[1]}`, f, k))), judul = Object.fromEntries(KODE.map((k, i) => [k, new Map(per[i].map((a) => [a.slug, a.t]))])); return l.length ? xml(`<urlset ${NS}>${l.map((a) => urlBerita(asal, a, judul)).join('')}</urlset>`) : null; }
   if (p === '/news-sitemap.xml') {
     // aturan Google News: hanya berita dua hari terakhir, tanggal tayang pertama, judul tanpa tambahan
     const l = (await berita(env, bs)).filter((a) => Date.now() - Date.parse(a.d) < 1728e5).slice(0, 950), kode = bs === 'zh' ? 'zh-cn' : BAHASA[bs][0];
-    return xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${l.map((a) => `<url><loc>${asal}${al(bs, `/berita/${a.slug}`)}</loc><news:news><news:publication><news:name>${esc(n)}</news:name><news:language>${kode}</news:language></news:publication><news:publication_date>${iso(a.d)}</news:publication_date><news:title>${esc(a.t)}</news:title></news:news>${a.i ? `<image:image><image:loc>${esc(gambar(asal, a.i))}</image:loc></image:image>` : ''}</url>`).join('')}</urlset>`);
+    return xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${l.map((a) => `<url><loc>${asal}${alBerita(bs, a.slug, a.t)}</loc><news:news><news:publication><news:name>${esc(n)}</news:name><news:language>${kode}</news:language></news:publication><news:publication_date>${iso(a.d)}</news:publication_date><news:title>${esc(a.t)}</news:title></news:news>${a.i ? `<image:image><image:loc>${esc(gambar(asal, a.i))}</image:loc></image:image>` : ''}</url>`).join('')}</urlset>`);
   }
   if (p === '/video-sitemap.xml') { const l = (await baca(env, 'video/daftar.json', 60))?.a || []; return l.length ? xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${l.slice(0, 1000).map((v) => `<url><loc>${asal}/video/${v.id}</loc><video:video><video:thumbnail_loc>${esc(v.i ? (v.i.startsWith('/') ? asal + v.i : v.i) : `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)}</video:thumbnail_loc><video:title>${esc(v.t)}</video:title><video:description>${esc(String(v.e || v.t).slice(0, 2000))}</video:description><video:player_loc>https://www.youtube.com/embed/${v.id}</video:player_loc>${v.s ? `<video:duration>${Math.round(v.s)}</video:duration>` : ''}<video:publication_date>${iso(v.d)}</video:publication_date></video:video></url>`).join('')}</urlset>`) : null; }
   if (p === '/feed.xml') return rss(env, asal, p, n, await berita(env, bs), bs);
@@ -63,6 +65,7 @@ export async function umpan(env, asal, p, bs = '') {
 }
 /** Kabari Bing, Yandex, dan mesin lain lewat IndexNow (gratis) begitu berita tayang atau berubah. */
 export async function kabari(env, asal, kunci, ...l) {
-  const u = l.filter(tayang).flatMap((a) => adaBahasa(a).map((k) => `${asal}${al(k, `/berita/${a.slug}`)}`)); if (!env.SITUS || !u.length) return;
+  if (!env.SITUS || !l.some(tayang)) return;
+  const judul = Object.fromEntries(await Promise.all(KODE.map(async (k) => [k, new Map((await berita(env, k)).map((a) => [a.slug, a.t]))]))), u = l.filter(tayang).flatMap((a) => adaBahasa(a).map((k) => asal + alBerita(k, a.slug, k && (judul[k].get(a.slug) || (k === 'en' && a.t_en)))));
   await fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ host: new URL(asal).host, key: kunci, keyLocation: `${asal}/${kunci}.txt`, urlList: u }), signal: AbortSignal.timeout(5000) }).catch(() => null);
 }
