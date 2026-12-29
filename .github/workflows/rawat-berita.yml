@@ -1,25 +1,27 @@
 name: Rawat berita
 # Perawat mediabahari.id (portal-berita/rawat.mjs): varian gambar JPEG dan kecil, daftar per menu/topik/bulan, terpopuler, statistik,
-# cuaca pelabuhan BMKG, IndexNow. Setiap tiga jam, sesudah mesin berita selesai, dan sesudah situs dipasang.
+# cuaca pelabuhan BMKG, IndexNow, karya asli 1/1 dan berkas untuk pembelinya. Setiap tiga jam, sesudah mesin berita selesai, dan sesudah situs dipasang.
 on:
   schedule: [{cron: '25 */3 * * *'}]
   workflow_run: {workflows: [Tim berita Media Bahari, Juru bahasa Media Bahari, Portal berita], types: [completed]}
   push: {branches: [main], paths: ['portal-berita/rawat.mjs', '.github/workflows/rawat-berita.yml']}
-  workflow_dispatch: {}
+  workflow_dispatch: {inputs: {kering: {description: 'isi 1: karya baru hanya dihitung, tidak dicatat', default: ''}}}
 permissions: {contents: read}
 concurrency: {group: rawat-berita, cancel-in-progress: false}
 jobs:
   rawat:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs: {film: '${{ steps.rawat.outputs.film }}'}
     defaults: {run: {working-directory: portal-berita}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm install --no-save --no-audit --no-fund --prefix "$PWD" sharp@0.34.5
-      - run: node rawat.mjs
-        env: {PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}'}
+      - id: rawat
+        run: node rawat.mjs
+        env: {PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}', KERING: '${{ inputs.kering }}'}
   bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
     needs: rawat
     if: always()
@@ -27,5 +29,7 @@ jobs:
     timeout-minutes: 3
     permissions: {actions: write}
     steps:
-      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main || true
-        env: {GH_TOKEN: '${{ github.token }}'}
+      - run: |   # film yang sudah dibeli dirakit ulang tanpa tanda air untuk pemiliknya
+          for id in $FILM; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/mesin-video.yml/dispatches" -f ref=main -f 'inputs[jenis]=bersih' -f "inputs[jumlah]=$id" || true; done
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main || true
+        env: {GH_TOKEN: '${{ github.token }}', FILM: '${{ needs.rawat.outputs.film }}'}
