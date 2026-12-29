@@ -5,8 +5,8 @@
 import { esc, ikon, tgl, waktu } from './alat.js';
 import { baca, depan, tayang, targetMenu } from './data.js';
 
-/** Awal giliran tim berita, WIB (.github/workflows/tim-berita.yml). Giliran terakhir hanya menambal yang kurang. */
-export const JADWAL = ['03.07', '07.07', '11.07', '15.07', '19.07', '22.07'];
+/** Awal giliran tim berita, WIB (ops/jam.mjs). Giliran sesudah target tercapai selesai sendiri. */
+export const JADWAL = ['01.05', '04.05', '07.05', '10.05', '13.05', '16.05', '19.05', '22.05'];
 const ANGGOTA = [
   ['perancang', 'indeks', 'Perancang', 'Membaca umpan berita dunia dan kata yang ramai dicari, lalu memilih topik paling hangat untuk setiap menu', 'topik dipilih'],
   ['tulis', 'pena', 'Juru tulis', 'Menulis berita panjang dari beberapa sumber dan memeriksa faktanya', 'naskah jadi'],
@@ -22,14 +22,16 @@ const ribu = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, '.');
 export const berikutnya = (jam) => JADWAL.find((x) => x > jam) || `${JADWAL[0]} besok`;
 
 export async function isiTim(env, P) {
-  const [tim, r, d, vid] = await Promise.all([baca(env, 'mesin/tim.json', 5), baca(env, 'mesin/rencana.json', 20), depan(env, 0), baca(env, 'mesin/video.json', 20)]), hari = tgl(0, 'iso'), jam = tgl(0, 'jam');
+  const [tim, r, d, vid, jw] = await Promise.all([baca(env, 'mesin/tim.json', 5), baca(env, 'mesin/rencana.json', 20), depan(env, 0), baca(env, 'mesin/video.json', 20), baca(env, 'mesin/jam.json', 20)]), hari = tgl(0, 'iso'), jam = tgl(0, 'jam');
   const kini = d.a.filter((a) => tayang(a) && tgl(a.d, 'iso') === hari), sasaran = env.cfg.target_hari, sasar = targetMenu(env.cfg), macet = tim && Date.now() - tim.at > 20 * 60e3, jalan = !!tim?.jalan && !macet;
   const anggota = ANGGOTA.map(([k, i, nama, tugas, satuan]) => { const x = tim?.anggota?.[k] || {}, [w, s] = !tim ? ['', 'Belum mulai'] : !jalan ? ['', 'Istirahat'] : ST[x.st] || ST.menunggu; return `<li><span class="ph">${ikon(i)}</span><div><b>${nama}</b><small>${tugas}</small><p><strong>${ribu(x.jadi)}</strong> ${satuan}${x.ket ? `, ${esc(x.ket)}` : ''}</p></div><span class="lb ${w}">${s}</span></li>`; }).join('');
   const vHari = (vid?.riwayat || []).filter((v) => v.st === 'public' && tgl(new Date(v.at).toISOString(), 'iso') === hari).length;
   const juruVideo = `<li><span class="ph">${ikon('putar')}</span><div><b>Juru video</b><small>Membuat video dari berita terhangat dan mengunggahnya ke YouTube @mediabahari</small><p><strong>${vHari}</strong> video tayang hari ini</p></div><span class="lb ${vid ? 'jadwal' : ''}">${vid ? 'Sesuai jadwal' : 'Belum mulai'}</span></li>`;
   const judul = (t) => { const [w, s] = TOPIK[t.st] || TOPIK.calon; return `<li><div><b>${esc(t.j)}</b><small>Hangat ${t.s} dari 100${t.alasan?.length ? `, ${esc(t.alasan.join(', '))}` : ''}${t.ket ? ` (${esc(t.ket)})` : ''}</small><small>${esc((t.sumber || []).join(', '))}</small></div><span class="lb ${w}">${s}</span></li>`; };
+  const HASIL = { success: 'berhasil', failure: 'gagal', cancelled: 'dihentikan', in_progress: 'sedang bekerja' }, mesin = jw?.a?.length ? `<section class="kartu"><header><h2>Jadwal mesin</h2><span class="lb ${Date.now() - jw.at < 3 * 36e5 ? 'published' : 'review'}">Diperiksa ${tgl(new Date(jw.at).toISOString(), 'jam')} WIB</span></header><ul class="jejak">${jw.a.map((x) => `<li><b>${esc(x.n)}</b> <span>${x.akhir ? HASIL[x.hasil] || 'menunggu' : 'belum pernah jalan'}, berikutnya ${tgl(new Date(x.nanti).toISOString(), 'jam')} WIB</span>${x.akhir ? ` ${waktu(new Date(x.akhir).toISOString(), 'lengkap')}` : ''}</li>`).join('')}</ul></section>` : '';
   const menu = Object.entries(r?.menu || {}).filter(([, x]) => x.topik?.length).map(([c, x]) => `<details class="kartu lipat"${x.perlu ? '' : ' data-cukup'}><summary><b>${esc(c)}</b><span>${kini.filter((a) => a.c === c).length} dari ${sasar} tayang, ${x.topik.length} topik hangat</span></summary><ul class="tim rapat">${x.topik.map(judul).join('')}</ul></details>`).join('');
   return `<section class="kartu"${jalan ? ' data-segar="60"' : ''}><header><h2>${jalan ? `Giliran ${tim.giliran} sedang berjalan` : 'Tim sedang istirahat'}</h2><span class="lb ${jalan ? 'published' : 'jadwal'}">${jalan ? `${tim.tayang || 0} dari ${tim.target} berita tayang` : `Giliran berikutnya pukul ${berikutnya(jam)} WIB`}</span></header><p class="redup">Hari ini sudah ${kini.length} dari ${sasaran} berita. Jadwal: ${JADWAL.join(', ')} WIB.${tim ? ` Kabar terakhir ${waktu(new Date(tim.at).toISOString(), 'lengkap')}.` : ''}</p><ul class="tim">${anggota}${juruVideo}</ul></section>
+${mesin}
 ${tim?.berita?.length ? `<section class="kartu"><header><h2>Baru tayang dari tim</h2></header><ol class="top">${tim.berita.slice(-12).reverse().map((a) => `<li><a href="${P}?v=${esc(a.slug)}">${esc(a.t)}</a><small>${esc(a.c)}</small></li>`).join('')}</ol></section>` : ''}
 ${vid?.riwayat?.length ? `<section class="kartu"><header><h2>Video terbaru di YouTube</h2></header><ul class="jejak">${vid.riwayat.slice(0, 12).map((v) => `<li><b><a href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">${esc(v.t)}</a></b> <span>${v.jenis === 'pendek' ? 'Video tegak' : `Edisi ${ribu(v.n)} berita`}, ${ribu(v.s)} detik${v.st === 'public' ? '' : ', belum terbuka untuk umum'}</span> ${waktu(new Date(v.at).toISOString(), 'lengkap')}</li>`).join('')}</ul></section>` : ''}
 ${menu ? `<h2 class="jd">Rencana topik per menu</h2><p class="redup jd">Dipilih dari ${ribu(r.sinyal?.judul)} judul di ${ribu(r.sinyal?.media)} media, ${ribu(r.sinyal?.dunia)} di antaranya dari luar Indonesia.</p><div class="kolom2 menu2">${menu}</div>` : '<section class="kartu kosong"><p>Rencana topik muncul di sini setelah giliran pertama.</p></section>'}

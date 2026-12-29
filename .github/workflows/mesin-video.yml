@@ -3,14 +3,8 @@ name: Juru video Media Bahari
 # di mediabahari.id. Naskahnya dari berita yang sudah tayang (sumber dicantumkan), dibacakan model suara terbuka, digambar di runner ini.
 #   kabar    edisi panjang 16:9, pagi dan malam      pendek   video tegak dari berita terhangat
 #   bersih   versi tanpa tanda air untuk pembeli karyanya (jumlah = id video)
+run-name: "Juru video: ${{ inputs.jenis || 'pendek' }}"   # dibaca ops/jam.mjs, yang juga mengatur waktunya
 on:
-  schedule:
-    - cron: '10 22 * * *'  # 05.10 WIB Kabar Bahari
-    - cron: '10 11 * * *'  # 18.10 WIB Kabar Dunia
-    - cron: '40 1 * * *'   # 08.40 WIB pendek
-    - cron: '40 5 * * *'   # 12.40
-    - cron: '40 9 * * *'   # 16.40
-    - cron: '40 13 * * *'  # 20.40
   workflow_dispatch:
     inputs:
       jenis: {description: 'jenis video', type: choice, options: [pendek, kabar, bersih], default: pendek}
@@ -24,7 +18,7 @@ jobs:
     timeout-minutes: 60
     defaults: {run: {working-directory: mesin-video}}
     env:
-      JENIS: ${{ inputs.jenis || (contains(fromJSON('["10 22 * * *","10 11 * * *"]'), github.event.schedule) && 'kabar' || 'pendek') }}
+      JENIS: ${{ inputs.jenis || 'pendek' }}
       JUMLAH: ${{ inputs.jumlah || '1' }}
       UNGGAH: ${{ inputs.unggah == false && '0' || '1' }}
       MODEL_KEDALAMAN: ${{ github.workspace }}/model/kedalaman.onnx
@@ -62,3 +56,12 @@ jobs:
       - if: ${{ !cancelled() && env.UNGGAH == '0' }}
         uses: actions/upload-artifact@v4
         with: {name: video-uji, path: 'mesin-video/kerja-video/*.*', retention-days: 2, if-no-files-found: ignore}
+  bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
+    needs: video
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {actions: write}
+    steps:
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main || true
+        env: {GH_TOKEN: '${{ github.token }}'}

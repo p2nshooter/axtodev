@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CABANG: ${{ github.event.repository.default_branch }}
-          MESIN: tim-berita.yml=7 juru-bahasa.yml=30 rawat-berita.yml=8 mesin-video.yml=9
+          MESIN: jam.yml=2 tim-berita.yml=8 juru-bahasa.yml=30 rawat-berita.yml=8 mesin-video.yml=10
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

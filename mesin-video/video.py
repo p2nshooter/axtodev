@@ -5,7 +5,7 @@
   python3 video.py pendek 2       dua video tegak (9:16) dari berita terhangat yang belum punya video
   python3 video.py bersih <id>    versi tanpa tanda air dari video yang sudah tayang, untuk pembeli karyanya
 UNGGAH=0 merakit tanpa mengunggah."""
-import concurrent.futures as cf, datetime as dt, json, os, pathlib, re, sys, time, traceback, urllib.error, urllib.parse, urllib.request
+import concurrent.futures as cf, datetime as dt, json, os, pathlib, re, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request
 SINI = pathlib.Path(__file__).resolve().parent; sys.path[:0] = [str(SINI), str(SINI.parent / "mesin-berita")]
 import film, naskah, portal, unggah
 from naskah import BULAN, HARI, WIB, tanggal
@@ -111,6 +111,14 @@ def keterangan(jenis, berita, kini, lama, mulai, kait):
 def catat(riwayat, **k): portal.taruh("mesin/video.json", {"at": int(time.time() * 1000), "riwayat": riwayat[:60], **k})
 
 
+def untuk_sosial(mp4, k, batas=90e6):
+    """Berkas yang muat lewat pintu situs (100 MB); yang lebih besar dikecilkan ke 720p."""
+    if mp4.stat().st_size < batas: return mp4
+    kecil = k / "sosial.mp4"
+    if not kecil.exists(): subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "1700k", "-maxrate", "2200k", "-bufsize", "4400k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(kecil)], check=False)
+    return kecil if kecil.exists() and 0 < kecil.stat().st_size < batas else None
+
+
 def terbitkan(n, berita, jenis, kini, daftar, riwayat, no=0):
     """Rakit, unggah, catat. Mengembalikan True bila tayang."""
     k = KERJA / f"{jenis}{no}"; mp4 = KERJA / f"{jenis}{no}.mp4"; lama, mulai = film.rakit(n, mp4, k); awal = [m for m, a in zip(mulai, n["adegan"]) if a["j"] in ("berita", "cuaca", "tutup")]
@@ -125,7 +133,8 @@ def terbitkan(n, berita, jenis, kini, daftar, riwayat, no=0):
     r = unggah.keadaan(id); print(f"YouTube: {r['privasi']}, {r['unggahan']} {r['alasan'] or ''}", flush=True)
     portal.taruh(f"asli/video/{id}.json", {**film.resep(n), "slug": [a["slug"] for a in berita]}); portal.taruh(f"asli/video/{id}.ogg", (k / "suara.ogg").read_bytes())
     if r["privasi"] == "public" and r["unggahan"] not in ("failed", "rejected"):
-        x = {"id": id, "d": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "s": round(lama), "i": f"/media/{gbr}", "b": [a["slug"] for a in berita], **({"p": 1, "satu": berita[0]["slug"]} if jenis == "pendek" else {}), **kartu}
+        siar = untuk_sosial(mp4, k) and not (portal.taruh(f"film/{id}.mp4", untuk_sosial(mp4, k).read_bytes()) or {}).get("error")   # salinan bertanda air untuk autopost (portal-berita/src/sosial.js)
+        x = {"id": id, "d": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "s": round(lama), "i": f"/media/{gbr}", "b": [a["slug"] for a in berita], **({"p": 1, "satu": berita[0]["slug"]} if jenis == "pendek" else {}), **({"f": 1} if siar else {}), **kartu}
         baru = portal.baca("video/daftar.json") or {"a": []}; baru["a"] = [x, *[v for v in baru["a"] if v["id"] != id]][:400]; print("situs:", portal.taruh("video/daftar.json", baru)); daftar["a"] = baru["a"]
     riwayat.insert(0, {"at": int(time.time() * 1000), "id": id, "t": kartu["t"], "jenis": jenis, "s": round(lama), "st": r["privasi"] or "?", "n": len(berita)}); return r["privasi"] == "public"
 

@@ -41,3 +41,19 @@ input,textarea,select{width:100%;font:inherit;color:inherit;background:var(--ker
 .karya li,.tawar li{display:grid;gap:10px;padding:14px 0;border-bottom:1px solid var(--garis)}.karya li:last-child,.tawar li:last-child{border:0}.karya a{display:flex;gap:12px;align-items:center;min-width:0}.karya img{width:96px;height:54px;object-fit:cover;border-radius:7px;flex:none;background:var(--garis)}.karya b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;font-weight:600}.karya small,.tawar small{color:var(--redup)}.karya form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}.karya label span{display:block;font-size:12.5px;color:var(--redup);margin-bottom:3px}.karya li>.lb{justify-self:start}
 .tawar b{font-size:18px;margin-inline-end:10px}.tawar p{margin-top:4px}.tawar form{display:flex;flex-wrap:wrap;gap:8px}.tawar .balas{display:flex;gap:8px;flex:1 1 260px}.tawar .balas input{min-width:0}@media(min-width:900px){.karya li{grid-template-columns:minmax(0,1fr) minmax(360px,auto);align-items:center}}
 .halaman{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:18px 0 4px}.halaman a{min-width:40px;height:40px;display:grid;place-items:center;padding:0 10px;border:1px solid var(--garis);border-radius:10px;font-weight:600;color:inherit;text-decoration:none}.halaman a[aria-current]{background:var(--c1);border-color:var(--c1);color:var(--di-atas)}
+.kolom2.atas{align-items:start}
+.pos>header h2{display:flex;align-items:center;gap:9px}
+.pos>header .i{width:22px;height:22px;color:var(--c2)}
+.pos .deret label{flex:1 1 130px}
+.pos .deret .t{flex:0 1 auto}
+.galat{margin:8px 0;padding:9px 12px;border-radius:9px;background:#d64a3a1a;color:#b83225;font-size:14px;overflow-wrap:anywhere}
+.dark .galat{color:#f0988d}
+.kc{flex-wrap:wrap}
+.kc form{display:flex;gap:8px;margin-left:auto}
+.kc .t{min-height:38px;padding:6px 14px}
+.borang input[type=file]{padding:9px;border:1px dashed var(--garis);border-radius:9px;width:100%}
+.pos form.deret{margin:12px 0 4px;gap:9px}
+.atur{margin-top:10px;border-top:1px solid var(--garis);padding-top:4px}
+.atur summary{cursor:pointer;padding:9px 0;color:var(--redup);font-size:14px;font-weight:600}
+.atur[open] summary{color:inherit}
+.atur .borang{margin-top:4px}

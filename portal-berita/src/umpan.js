@@ -16,6 +16,8 @@ const xml = (isi, tipe = 'application/xml') => new Response(`<?xml version="1.0"
 const teks = (isi, tipe = 'text/plain') => new Response(isi, { headers: { 'content-type': `${tipe};charset=utf-8`, 'cache-control': SIMPAN, 'x-content-type-options': 'nosniff' } });
 const iso = (d) => new Date(d).toISOString();
 const gambar = (asal, i) => !i ? '' : i.startsWith('/') ? asal + varian(i, '-og.jpg') : i;
+/** Isi berita sebagai teks polos: tanpa gambar, video, dan tanda baca Markdown. */
+export const polos = (t) => String(t || '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !/^!\[|^https:\/\/(?:www\.|m\.)?youtu/.test(x)).map((x) => x.replace(/^(?:#{2,3} |> )/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).join('\n\n');
 /** Alamat berita dalam peta situs, lengkap dengan padanan bahasanya. */
 const urlBerita = (asal, a, judul) => { const ada = adaBahasa(a).filter((k) => !k || judul[k].has(a.slug)), di = (k) => alBerita(k, a.slug, k && judul[k].get(a.slug)), p = padanan(asal, di, ada), g = a.i ? `<image:image><image:loc>${esc(gambar(asal, a.i))}</image:loc></image:image>` : '', w = iso(a.up || a.d); return ada.map((k) => `<url><loc>${asal}${di(k)}</loc><lastmod>${w}</lastmod>${p}${g}</url>`).join(''); };
 const NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
@@ -53,7 +55,7 @@ export async function umpan(env, asal, p, bs = '') {
   // isi lengkap satu berita sebagai teks polos, untuk autopost (Facebook dan lainnya memuat isi beritanya, bukan hanya tautan)
   const q = /^\/isi\/([a-z0-9-]+)\.json$/.exec(p); if (q) {
     const a = await satu(env, q[1]); if (!a || !tayang(a)) return null;
-    const polos = (t) => String(t || '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !/^!\[|^https:\/\/(?:www\.|m\.)?youtu/.test(x)).map((x) => x.replace(/^(?:#{2,3} |> )/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).join('\n\n'), r = teks(JSON.stringify({ id: a.slug, url: `${asal}/berita/${a.slug}`, title: a.t, summary: a.e, content_text: polos(a.body), image: gambar(asal, a.i) || undefined, date_published: iso(a.d), tags: [a.c, ...topikDari(a)], sources: (a.refs || []).map((x) => x.n) }), 'application/json');
+    const r = teks(JSON.stringify({ id: a.slug, url: `${asal}/berita/${a.slug}`, title: a.t, summary: a.e, content_text: polos(a.body), image: gambar(asal, a.i) || undefined, date_published: iso(a.d), tags: [a.c, ...topikDari(a)], sources: (a.refs || []).map((x) => x.n) }), 'application/json');
     r.headers.set('x-robots-tag', 'noindex'); return r;
   }
   // umpan autopost aisign: gambar JPEG, menu, topik, dan alamat isi lengkap setiap berita

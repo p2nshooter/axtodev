@@ -1,13 +1,12 @@
 name: Juru bahasa Media Bahari
 # Melengkapi berita mediabahari.id sampai ada dalam enam bahasa: Gemma 4 lewat pintu penulis (mesin-berita/juru_bahasa.py, bahasa.py), atau
 # GPU gratis Google Colab bila pintunya tertutup (pabrik.py).
-on:
+on:   # waktunya diatur ops/jam.mjs
   workflow_dispatch:
     inputs:
       jumlah: {description: 'paling banyak berita', default: '60'}
       menit: {description: 'batas menit', default: '100'}
       ulang: {description: 'bahasa yang dikerjakan ulang untuk semua berita, misalnya zh,ar', default: ''}
-  schedule: [{cron: '40 2 * * *'}]   # 09.40 WIB: tulisan redaksi yang belum punya terjemahan
 permissions: {contents: read, id-token: write}
 concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan mesin berita
 jobs:
@@ -44,3 +43,12 @@ jobs:
       - name: Matikan GPU Colab
         if: ${{ always() && steps.cari.outputs.gpu == 'ya' }}
         run: python3 colab_runtime.py tutup || true
+  bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
+    needs: bahasa
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {actions: write}
+    steps:
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main || true
+        env: {GH_TOKEN: '${{ github.token }}'}

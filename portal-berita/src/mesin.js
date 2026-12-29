@@ -22,14 +22,14 @@ import { gantiNama } from './redaksi.js';
 import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci, daftarModel } from './pena.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
-const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
+const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|film\/[\w-]{11}\.mp4|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
 const TIPE = { json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', apk: 'application/vnd.android.package-archive', ogg: 'audio/ogg', mp4: 'video/mp4' };
 
 export async function mesin(req, env, ctx, u, asal) {
   if (!siap(env) || req.headers.get('authorization') !== `Bearer ${await tanda(env, 'mesin')}`) return json({ error: 'ditolak' }, 401);
   if (req.method === 'PUT' && u.pathname === '/api/mesin/berkas') {
     const k = u.searchParams.get('k') || ''; if (!BERKAS.test(k)) return json({ error: 'nama berkas' }, 400);
-    await env.DATA.put(k, await req.arrayBuffer(), { httpMetadata: { contentType: TIPE[k.split('.').pop()] } }); lupakan(k);
+    await env.DATA.put(k, k.endsWith('.mp4') ? req.body : await req.arrayBuffer(), { httpMetadata: { contentType: TIPE[k.split('.').pop()] } }); lupakan(k);
     return json({ ok: true });
   }
   if (req.method === 'GET' && u.pathname === '/api/mesin/berkas') { // gambar induk dan rekaman suara: hanya untuk mesin, tidak pernah tayang
@@ -130,6 +130,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'bersih') {
     // catatan kegiatan portal lebih tua dari 90 hari; kuncinya menurun menurut waktu, jadi yang tua ada di belakang
     const tua = (await env.DATA.list({ prefix: 'log/', startAfter: `log/${1e13 - (Date.now() - 7776e6)}`, limit: 500 })).objects.map((o) => o.key); if (tua.length) await env.DATA.delete(tua);
+    const film = (await env.DATA.list({ prefix: 'film/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 6 * 864e5).map((o) => o.key); if (film.length) await env.DATA.delete(film); // salinan untuk media sosial; aslinya di YouTube
     const o = await env.DATA.get('idx/depan.json'); if (!o) return json({ ok: true });
     const d = await o.json(); for (const w of ['u', 'x']) for (const [k, v] of Object.entries(d[w])) if ((w === 'x' ? v : v._) < b.at) delete d[w][k];
     return json({ ok: !!await env.DATA.put('idx/depan.json', JSON.stringify(d), { onlyIf: { etagMatches: o.etag } }) });

@@ -3,8 +3,7 @@ name: Portal berita
 # menjawab, alamat lama media-bahari.pages.dev dialihkan selamanya ke mediabahari.id.
 on:
   push: {branches: [main], paths: ['portal-berita/**', '!portal-berita/rawat.mjs', '.github/workflows/portal-berita.yml']}
-  schedule: [{cron: '10 18 * * *'}]   # 01.10 WIB: menyegarkan salinan cadangan (potret.mjs)
-  workflow_dispatch: {}
+  workflow_dispatch: {}   # sekali sehari dari ops/jam.mjs: menyegarkan salinan cadangan (potret.mjs)
 concurrency:
   group: portal-berita
   cancel-in-progress: false
@@ -23,13 +22,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - name: Rakit dan uji (halaman, tautan, pintu redaksi, portal, AdSense, penjualan karya)
-        run: node buat.mjs && node uji/uji.mjs && node uji/karya.mjs && node uji/pena.mjs
+      - name: Rakit dan uji (halaman, tautan, pintu redaksi, portal, AdSense, penjualan karya, autopost)
+        run: node buat.mjs && node uji/uji.mjs && node uji/karya.mjs && node uji/pena.mjs && node uji/sosial.mjs
       - run: npx -y wrangler@4.152.0 pages project create media-bahari --production-branch main || true
       - run: |
           printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahari
           printf '%s' "$OWNER" | npx -y wrangler@4.152.0 pages secret put OWNER_NAME --project-name media-bahari
           printf data-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put KUNCI_DATA --project-name media-bahari
+          printf data-v2 | openssl dgst -sha256 -hmac "$KUNCI_LAIN" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put KUNCI_DATA2 --project-name media-bahari
+          printf jam-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' > "$RUNNER_TEMP/jam"; npx -y wrangler@4.152.0 pages secret put JAM --project-name media-bahari < "$RUNNER_TEMP/jam"
+          jq -nc '{igt:env.IGT,ig:env.IG,ig2:env.IG2,pin:env.PIN,fbi:env.FBI,fbs:env.FBS,thi:env.THI,ths:env.THS,lii:env.LII,lis:env.LIS,buf:env.BUF}|map_values((.//"")|gsub("^\\s+|\\s+$";""))' | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put SOSIAL --project-name media-bahari
+        env:   # kunci akun sosial Media Bahari untuk autopost (src/sosial.js)
+          KUNCI_LAIN: ${{ secrets.YOUTUBE_CLIENT_SECRET_MEDIABAHARI }}
+          IGT: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          IG: ${{ secrets.INSTAGRAM_APP_ID_JURNAL }}
+          IG2: ${{ secrets.INSTAGRAM_APP_ID_FLAGSHIP }}
+          PIN: ${{ secrets.PINTEREST_ACCESS_TOKEN }}
+          FBI: ${{ secrets.FACEBOOK_APP_ID }}
+          FBS: ${{ secrets.FACEBOOK_APP_SECRET }}
+          THI: ${{ secrets.THREADS_APP_ID }}
+          THS: ${{ secrets.THREADS_APP_SECRET }}
+          LII: ${{ secrets.LINKEDIN_CLIENT_ID_AXTO }}
+          LIS: ${{ secrets.LINKEDIN_SECRET_ID_AXTO }}
+          BUF: ${{ secrets.BUFFER_API_KEY }}
       - name: Domain, DNS, dan cache
         id: domain
         continue-on-error: true
@@ -41,6 +56,11 @@ jobs:
         continue-on-error: true
         run: node potret.mjs
       - run: npx -y wrangler@4.152.0 pages deploy --branch main
+      - name: Jam lima menit (autopost dan pengatur mesin)
+        run: |
+          jq -nc --rawfile j "$RUNNER_TEMP/jam" '{JAM:$j,GH:(env.GH//"")}' > "$RUNNER_TEMP/jam.json"
+          cd jam && npx -y wrangler@4.152.0 deploy --secrets-file "$RUNNER_TEMP/jam.json"; rm -f "$RUNNER_TEMP/jam.json" "$RUNNER_TEMP/jam"
+        env: {GH: '${{ secrets.GH_CONTENT_TOKEN }}'}
       - name: Kosongkan salinan CDN supaya versi baru langsung terlihat
         continue-on-error: true
         run: |
