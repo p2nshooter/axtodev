@@ -34,7 +34,8 @@ const IZIN = {
   threads: ['https://threads.com/oauth/authorize', `${T}/oauth/access_token`, 'threads_basic,threads_content_publish', 'thi', 'ths'],
   linkedin: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii', 'lis'],
 };
-const HALAMAN_FB = '1515930731606160', kembaliDari = (p) => `https://aisign.my.id/oauth/${p}/callback`;
+/** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
+const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), kembaliDari = (p) => `https://aisign.my.id/oauth/${p}/callback`;
 const LANJUT = { '': 'Baca selengkapnya di mediabahari.id', en: 'Read the full story at mediabahari.id', es: 'Lea la nota completa en mediabahari.id', zh: '阅读全文：mediabahari.id', ar: 'اقرأ الخبر كاملاً في mediabahari.id', hi: 'पूरी ख़बर पढ़ें: mediabahari.id' };
 const TONTON = { '': 'Tonton di mediabahari.id', en: 'Watch at mediabahari.id', es: 'Véalo en mediabahari.id', zh: '观看：mediabahari.id', ar: 'شاهد على mediabahari.id', hi: 'यहाँ देखें: mediabahari.id' };
 
@@ -136,7 +137,7 @@ export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta
 /** Semua yang dibutuhkan halaman portal. */
 export async function ringkasan(env) {
   const [A, s, S, l] = await Promise.all([aturan(env, 0), baca(env, KEADAAN, 0), bacaSambungan(env), baca(env, LOG, 0)]), R = kunciTetap(env), hari = tgl(0, 'iso');
-  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!(a.tombol && S[a.tombol]?.token), namaAkun: (a.tombol && S[a.tombol]?.nama) || a.akun }; }) };
+  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && !(k === 'li' && R.buf) && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!(a.tombol && S[a.tombol]?.token), namaAkun: (a.tombol && S[a.tombol]?.nama) || a.akun }; }) };
 }
 
 /* ── memilih bahan ── */
@@ -208,6 +209,26 @@ export async function mulaiSambung(env, k, balik) {
   const p = KANAL[k]?.tombol, R = kunciTetap(env); if (!p || !R[IZIN[p][3]]) return ''; const state = `mb-${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/(?<!^mb)-/g, '');
   await env.DATA.put(`pos/izin/${state}.json`, JSON.stringify({ p, k, balik, at: Date.now() })); return `${IZIN[p][0]}?${new URLSearchParams({ client_id: R[IZIN[p][3]], redirect_uri: kembaliDari(p), response_type: 'code', scope: IZIN[p][2], state })}`;
 }
+/** Token Halaman Media Bahari dari token pengguna, system user, atau Halaman itu sendiri. → {id, nama, token} atau {galat} */
+async function halamanDari(env, token, f) {
+  const R = kunciTetap(env), tanya = async (p, d) => (await f(`${G}/${p}?${new URLSearchParams(d)}`)).json().catch(() => ({})), d = (await tanya('debug_token', { input_token: token, access_token: `${R.fbi}|${R.fbs}` })).data || {};
+  if (d.is_valid === false) return { galat: /logged out/i.test(d.error?.message || '') ? 'Tokennya sudah tidak berlaku karena akunnya keluar (logout). Buat token baru.' : 'Tokennya sudah tidak berlaku. Buat token baru.' };
+  if (d.scopes && !d.scopes.includes('pages_manage_posts')) return { galat: 'Token ini belum boleh memposting ke Halaman. Izin yang kurang: pages_manage_posts.' };
+  if (d.type === 'PAGE') { const h = await tanya('me', { fields: 'id,name', access_token: token }); return cariHalaman([h]) ? { id: String(h.id), nama: h.name, token, at: Date.now() } : { galat: `Token ini milik Halaman ${String(h.name || 'lain').slice(0, 60)}, bukan Media Bahari.` }; }
+  const pakai = d.type === 'SYSTEM_USER' ? token : (await tanya('oauth/access_token', { grant_type: 'fb_exchange_token', client_id: R.fbi, client_secret: R.fbs, fb_exchange_token: token })).access_token || token;
+  const j = await tanya('me/accounts', { fields: 'id,name,access_token', limit: '100', access_token: pakai }), l = j.data || [], h = cariHalaman(l); if (h?.access_token) return { id: String(h.id), nama: h.name, token: h.access_token, at: Date.now() };
+  return { galat: j.error ? `Facebook menolak: ${String(j.error.message || '').slice(0, 140)}` : l.length ? 'Halaman Media Bahari belum dicentang. Ulangi, lalu pilih Halaman Media Bahari.' : 'Belum ada Halaman yang dipilih. Ulangi, lalu centang Halaman Media Bahari.' };
+}
+/** Token Threads 60 hari dari token pendek atau panjang. → {token, nama, habis} atau {galat} */
+async function threadsDari(env, token, f) {
+  const tanya = async (p, d) => (await f(`${T}/${p}?${new URLSearchParams(d)}`)).json().catch(() => ({})), j = await tanya('access_token', { grant_type: 'th_exchange_token', client_secret: kunciTetap(env).ths, access_token: token }), pakai = j.access_token || token, me = await tanya('v1.0/me', { fields: 'username', access_token: pakai });
+  if (!me.username) return { galat: `Threads menolak tokennya${me.error?.message ? `: ${String(me.error.message).slice(0, 140)}` : ''}.` }; return { token: pakai, nama: `@${me.username}`, habis: Date.now() + (+j.expires_in || 5184e3) * 1e3, at: Date.now() };
+}
+/** Token yang ditempel pemilik di portal; diperiksa dulu ke platformnya, lalu disimpan terenkripsi. */
+export async function tempelToken(env, k, token, f = fetch) {
+  const p = KANAL[k]?.tombol, t = String(token || '').trim(); if (!['facebook', 'threads'].includes(p) || !/^[\w|.-]{40,600}$/.test(t)) return { galat: 'Itu bukan token. Salin seluruh tokennya, tanpa spasi.' };
+  const s = await (p === 'facebook' ? halamanDari : threadsDari)(env, t, f); if (s.galat) return s; if (!await tulisSambungan(env, p, s)) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' }; await lepasJeda(env, k); await mintaKirim(env, k); return { nama: s.nama };
+}
 /** Kembali dari halaman izin: tukar kodenya, simpan sambungannya terenkripsi. → {balik, teks, ok} */
 export async function terimaSambung(env, p, q, f = fetch) {
   const state = q.get('state') || '', kn = `pos/izin/${state}.json`, o = /^mb-[0-9a-f]{40,80}$/.test(state) && await env.DATA.get(kn), v = o && await o.json(); if (!v) return { teks: 'Tautan izinnya tidak dikenal atau sudah dipakai. Ulangi dari portal.' };
@@ -216,10 +237,9 @@ export async function terimaSambung(env, p, q, f = fetch) {
   try {
     const t = await jawab(KANAL[v.k].nama, await f(tukar, isian({ grant_type: 'authorization_code', code: q.get('code').replace(/#_$/, ''), redirect_uri: kembaliDari(p), client_id: id, client_secret: rahasia })), 'menukar izin'); let s;
     if (p === 'facebook') {
-      const j = await ambil(`${G}/oauth/access_token`, { grant_type: 'fb_exchange_token', client_id: id, client_secret: rahasia, fb_exchange_token: t.access_token }), l = (await ambil(`${G}/me/accounts`, { fields: 'id,name,access_token', limit: '100', access_token: j.access_token })).data || [], h = l.find((x) => String(x.id) === HALAMAN_FB);
-      if (!h?.access_token) return gagal(l.length ? 'Halaman Media Bahari belum dicentang. Ulangi, lalu pilih Halaman Media Bahari.' : 'Belum ada Halaman yang dipilih. Ulangi, lalu centang Halaman Media Bahari.'); s = { id: HALAMAN_FB, nama: h.name, token: h.access_token, at: Date.now() };
+      s = await halamanDari(env, t.access_token, f); if (s.galat) return gagal(s.galat);
     } else if (p === 'threads') {
-      const j = await ambil(`${T}/access_token`, { grant_type: 'th_exchange_token', client_secret: rahasia, access_token: t.access_token }), me = await ambil(`${T}/v1.0/me`, { fields: 'username', access_token: j.access_token }).catch(() => ({})); s = { token: j.access_token, nama: me.username ? `@${me.username}` : '', habis: Date.now() + (+j.expires_in || 5184e3) * 1e3, at: Date.now() };
+      s = await threadsDari(env, t.access_token, f); if (s.galat) return gagal(s.galat);
     } else { const me = await f('https://api.linkedin.com/v2/userinfo', { headers: { authorization: `Bearer ${t.access_token}` } }).then((r) => r.json()).catch(() => ({})); if (!me.sub) return gagal('LinkedIn tidak memberi nama profilnya. Ulangi sekali lagi.'); s = { token: t.access_token, sub: me.sub, nama: 'Profil pribadi', habis: Date.now() + (+t.expires_in || 5184e3) * 1e3, at: Date.now() }; }
     if (!await tulisSambungan(env, p, s)) return gagal('Belum tersimpan. Ulangi sekali lagi.'); await lepasJeda(env, v.k); await mintaKirim(env, v.k); return { ok: true, balik: v.balik, teks: `${KANAL[v.k].nama} tersambung${s.nama ? ` sebagai ${s.nama}` : ''}. Posting pertama berangkat dalam lima menit.` };
   } catch (e) { return gagal(String(e?.message || e).slice(0, 200)); }

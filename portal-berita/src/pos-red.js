@@ -4,12 +4,13 @@
  */
 import { esc, ikon, tgl, waktu } from './alat.js';
 import { baca } from './data.js';
-import { KANAL, ringkasan, simpanAtur, mintaKirim, lepasJeda, putuskan } from './sosial.js';
+import { KANAL, ringkasan, simpanAtur, mintaKirim, lepasJeda, putuskan, tempelToken } from './sosial.js';
 import { PENYEDIA, daftarKunci, simpanTeks, simpanBerkas, ujiKunci, hapusKunci } from './pena.js';
 
 const BAHASA = [['', 'Indonesia'], ['en', 'Inggris'], ['zh', 'Mandarin'], ['es', 'Spanyol'], ['ar', 'Arab'], ['hi', 'Hindi']], jamWib = (ms) => tgl(new Date(ms).toISOString(), 'jam'), pilih = (l, kini) => l.map(([k, n]) => `<option value="${k}"${String(k) === String(kini) ? ' selected' : ''}>${n}</option>`).join('');
 const CARA = { fb: 'Masuk dengan akun Facebook pemilik Halaman, lalu centang Halaman Media Bahari. Cukup sekali.', th: 'Masuk dengan akun Threads yang akan dipakai, lalu izinkan. Cukup sekali, izinnya diperbarui sendiri.', li: 'Masuk dengan akun LinkedIn yang akan dipakai, lalu izinkan.' };
 
+const TEMPEL = { fb: 'Token pengguna, system user, atau Halaman dengan izin pages_show_list, pages_read_engagement, dan pages_manage_posts. Disimpan terenkripsi.', th: 'Token dari User Token Generator di aplikasi Threads. Disimpan terenkripsi dan diperbarui sendiri.' };
 function keadaan(x) {
   if (x.hal === 'sambung') return ['review', 'Perlu disambungkan']; if (x.hal === 'mati') return ['', 'Dimatikan'];
   if (x.hal === 'jeda') return ['bahaya', `Istirahat sampai ${jamWib(x.jedaSampai)}`]; if (x.hal === 'jam') return ['jadwal', `Mulai lagi pukul ${String(x.dari).padStart(2, '0')}.00`];
@@ -20,7 +21,7 @@ function kartu(P, x) {
   const sambung = x.bisaTombol ? `<a class="t${x.hal === 'sambung' ? '' : ' garis'}" href="${P}/sambung?k=${x.k}">${x.lewatTombol ? 'Sambungkan ulang' : `Sambungkan ${x.nama}`}</a>` : '';
   return `<section class="kartu pos" id="k-${x.k}"><header><h2>${ikon(x.i)}${x.nama}</h2><span class="lb ${w}">${s}</span></header><p class="redup">${esc(x.namaAkun || (x.hal === 'sambung' ? 'Belum ada akun' : 'Akun tersambung'))}. Hari ini ${x.hariIni} dari ${x.maks} posting.${x.akhir ? ` Terakhir ${waktu(new Date(x.akhir).toISOString(), 'lengkap')}.` : ''}</p>${x.galat ? `<p class="galat">${esc(x.galat)}</p>` : ''}${x.hal === 'sambung' && CARA[x.k] ? `<p class="redup">${CARA[x.k]}</p>` : ''}
 ${x.hal === 'sambung' && !sambung ? '' : `<form class="deret" method="post" action="${P}/pos"><input type="hidden" name="k" value="${x.k}">${x.hal === 'sambung' ? '' : '<button class="t garis" name="act" value="kirim">Kirim sekarang</button>'}${sambung}${x.lewatTombol ? '<button class="t bahaya" name="act" value="putus" data-yakin="Putuskan akun ini dari autopost?">Putuskan</button>' : ''}</form>`}
-<details class="atur"><summary>Atur jadwal, bahasa, dan jumlah</summary><form class="borang" method="post" action="${P}/pos"><input type="hidden" name="k" value="${x.k}"><div class="deret"><label>Keadaan<select name="on"><option value="1"${x.on ? ' selected' : ''}>Menyala</option><option value="0"${x.on ? '' : ' selected'}>Mati</option></select></label><label>Bahasa<select name="bs">${pilih(BAHASA, x.bs)}</select></label></div>
+${TEMPEL[x.k] ? `<details class="atur"><summary>Punya tokennya? Tempel di sini</summary><form class="borang" method="post" action="${P}/pos"><input type="hidden" name="k" value="${x.k}"><p class="redup">${TEMPEL[x.k]}</p><label>Token<input name="token" type="password" autocomplete="off" spellcheck="false" required></label><button class="t" name="act" value="token">Periksa dan simpan</button></form></details>` : ''}<details class="atur"><summary>Atur jadwal, bahasa, dan jumlah</summary><form class="borang" method="post" action="${P}/pos"><input type="hidden" name="k" value="${x.k}"><div class="deret"><label>Keadaan<select name="on"><option value="1"${x.on ? ' selected' : ''}>Menyala</option><option value="0"${x.on ? '' : ' selected'}>Mati</option></select></label><label>Bahasa<select name="bs">${pilih(BAHASA, x.bs)}</select></label></div>
 <div class="deret"><label>Paling banyak sehari<input name="maks" type="number" min="1" max="${x.puncak}" value="${x.maks}"></label><label>Jarak (menit)<input name="jeda" type="number" min="5" max="720" value="${x.jeda}"></label></div>
 <div class="deret"><label>Dari pukul (WIB)<select name="dari">${jam('dari', x.dari)}</select></label><label>Sampai pukul<select name="sampai">${jam('sampai', x.sampai)}</select></label></div>${x.k === 'pin' || x.k === 'li' ? '' : `<div class="deret"><label>Video dari YouTube<select name="v"><option value="1"${x.v ? ' selected' : ''}>Ikut dikirim</option><option value="0"${x.v ? '' : ' selected'}>Berita saja</option></select></label></div>`}
 <button class="t" name="act" value="atur">Simpan</button></form></details></section>`;
@@ -37,6 +38,7 @@ export async function aksiPos(env, f) {
   const k = f('k', 5), act = f('act', 10), x = Object.hasOwn(KANAL, k) && KANAL[k]; if (!x) return { kabar: 'Kanalnya tidak dikenal.' }; const nama = `${x.nama} ${x.akun}`.trim();
   if (act === 'atur') { const v = await simpanAtur(env, k, Object.fromEntries(['on', 'bs', 'maks', 'jeda', 'dari', 'sampai', 'v'].map((n) => [n, f(n, 6)]))); return v ? { catat: ['mengatur autopost', `${nama}: ${v.on ? `${v.maks} sehari, jarak ${v.jeda} menit` : 'dimatikan'}`], ke: `#k-${k}` } : { kabar: 'Pengaturannya baru saja diubah dari tempat lain. Coba lagi.' }; }
   if (act === 'kirim') { await lepasJeda(env, k); await mintaKirim(env, k); return { catat: ['meminta posting sekarang', nama], ke: `#k-${k}` }; }
+  if (act === 'token') { const r = await tempelToken(env, k, f('token', 700)); return r.galat ? { kabar: esc(r.galat) } : { catat: ['menyambungkan akun autopost', `${nama}: ${r.nama}`], ke: `#k-${k}` }; }
   if (act === 'putus') { await putuskan(env, k); return { catat: ['memutuskan akun autopost', nama], ke: `#k-${k}` }; }
   return { kabar: 'Tindakan tidak dikenal.' };
 }
@@ -52,7 +54,7 @@ export async function aksiKunci(env, f, form) {
   const act = f('act', 10), p = f('p', 20), n = PENYEDIA[p];
   if (act === 'tambah') {
     const b = form.get('berkas'), teks = f('teks', 4e5); if (b?.size > 1e6) return { kabar: 'Berkasnya terlalu besar, paling banyak 1 MB.' };
-    const r = b?.size ? await simpanBerkas(env, b.name || 'berkas.txt', await b.text(), 'portal') : await simpanTeks(env, teks, 'portal'); if (r.error) return { kabar: 'Tidak ada kunci yang dikenali di situ.' };
+    const r = b?.size ? await simpanBerkas(env, b.name || 'berkas.txt', await b.text(), 'portal') : await simpanTeks(env, teks, 'portal'); if (r.error) return { kabar: 'Tidak ada kunci yang dikenali di situ.' }; if (r.kosong) return { kabar: 'Berkasnya tersimpan terenkripsi, tetapi tidak ada kunci AI di dalamnya.' };
     const j = Object.entries(r.baru || {}).filter(([, y]) => y); return { catat: ['menyimpan kunci AI', j.length ? j.map(([y, z]) => `${PENYEDIA[y]} ${z}`).join(', ') : 'tidak ada yang baru'] };
   }
   if (!n) return { kabar: 'Penyedianya tidak dikenal.' };
