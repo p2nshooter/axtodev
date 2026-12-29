@@ -24,7 +24,7 @@ import { kabari } from './umpan.js';
 import { tambah, pasang, periksaJanji, pesanan } from './karya.js';
 import { gantiNama } from './redaksi.js';
 import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci, daftarModel } from './pena.js';
-import { tempelToken, tik } from './sosial.js';
+import { tempelToken, tik, cekLinkedinBuffer } from './sosial.js';
 import { kawasan } from './kawasan.js';
 import { kabarOtomatis, lanjutKabar } from './kabar.js';
 import { pintuMeja, bersihkanMeja } from './meja.js';
@@ -132,6 +132,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (String(b.act).startsWith('meja-')) return json(await pintuMeja(env, b));
   if (b.act === 'sambung') { const r = await tempelToken(env, String(b.k || ''), b.token); return json(r.galat ? { error: r.galat } : { ok: true }, r.galat ? 400 : 200); }
   if (b.act === 'denyut') return json({ ok: true, ...await tik(env, asal) });
+  if (b.act === 'li-buffer') return json({ ok: true, ...await cekLinkedinBuffer(env) });
   if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal, b.bebas === true));
   if (b.act === 'model') return json({ ok: true, m: await daftarModel(env) });
   if (b.act === 'kunci-cek') { const d = await daftarKunci(env), uji = b.uji ? await ujiKunci(env, String(b.uji)) : undefined; return json({ ok: true, uji, kunci: Object.fromEntries(Object.entries(uji ? await daftarKunci(env) : d).map(([p, l]) => [p, { jumlah: l.length, ditolak: l.filter((x) => x.m).length, hidup: l.filter((x) => x.u && !x.m).length }])) }); }
