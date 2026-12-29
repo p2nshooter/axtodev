@@ -21,7 +21,7 @@ const PRESET = [['Samudra', '#0b2a5b', '#1f8fd1'], ['Merah Putih', '#a8000d', '#
 /** Kalimat situs: Indonesia dan Inggris. Empat bahasa lain memakai padanan kalimat Inggrisnya. */
 const TEKS = [['name', 'Nama media', 80], ['tagline', 'Slogan di kepala dan kaki situs', 200], ['tagline_en', 'Slogan (Inggris)', 200], ['kaki', 'Uraian di kaki situs', 200], ['kaki_en', 'Uraian di kaki situs (Inggris)', 200], ['brand', 'Kalimat besar di pita laut', 80], ['brand_en', 'Kalimat besar di pita laut (Inggris)', 80], ['motto', 'Kalimat kecil di pita laut', 80], ['motto_en', 'Kalimat kecil di pita laut (Inggris)', 80], ['tick', 'Label berita berjalan', 40], ['tick_en', 'Label berita berjalan (Inggris)', 40], ['find', 'Teks kolom pencarian', 60], ['find_en', 'Teks kolom pencarian (Inggris)', 60]];
 const SOSIAL = [['fb', 'Facebook'], ['yt', 'YouTube'], ['ig', 'Instagram'], ['tt', 'TikTok'], ['ex', 'X'], ['th', 'Threads']];
-const BAGIAN = [['topik', 'Topik hangat'], ['laut', 'Info Bahari: cuaca pelabuhan dan gempa'], ['sorot', 'Sorotan kanal Bahari'], ['video', 'Video terbaru'], ['ajak', 'Ajakan kirim berita'], ['populer', 'Terpopuler']];
+const BAGIAN = [['topik', 'Topik hangat'], ['laut', 'Info Bahari: cuaca pelabuhan dan gempa'], ['sorot', 'Sorotan kanal Bahari'], ['video', 'Video terbaru'], ['karya', 'Etalase Karya NFT'], ['ajak', 'Ajakan kirim berita'], ['populer', 'Terpopuler']];
 
 const KUKI = '__Host-mb';
 const kuki = (v) => `${KUKI}=${v}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${v ? 43200 : 0}`;
