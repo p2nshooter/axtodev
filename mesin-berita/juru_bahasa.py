@@ -50,7 +50,7 @@ tugas = json.load(open("tugas.json")); menit = float(os.environ.get("MENIT") or 
 perlu, jadi, nama, tersimpan = {a["id"]: set(a["ke"]) for a in tugas}, {a["id"]: set() for a in tugas}, {}, [0]
 
 
-cepat = lambda s, isi, n=1500, js=False, suhu=0.4: pena.tanya(s, isi, n, js, suhu, pena.CEPAT)
+cepat = lambda s, isi, n=1500, js=False, suhu=0.4: pena.tanya(s, isi, n, js, suhu, pena.RINGAN if os.environ.get("ULANG") else pena.CEPAT)   # pekerjaan ulang tidak memakai jatah untuk berita baru
 ringan = lambda s, isi, n=1500, js=False, suhu=0.4: pena.tanya(s, isi, n, js, suhu, pena.RINGAN)
 
 def catat(s):
