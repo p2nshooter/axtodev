@@ -19,5 +19,8 @@ jobs:
         env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
+      - if: inputs.coba
+        working-directory: portal-berita
+        run: node buat.mjs && node uji/komentar-nyata.mjs
       - run: python3 meja.py
         env: {COBA: '${{ inputs.coba }}'}
