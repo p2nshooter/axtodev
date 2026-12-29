@@ -29,6 +29,8 @@ that axto.dev was the AXTO Coin site (the coin's transactions stay in the privat
   client bundles, logs or AI prompts. Business blueprints live in the private archive, not here.
 - Every change: `npm run typecheck && npm test`, then `npm run cf:build`.
 - Kept as they were: `mesin-berita/`, `portal-berita/` (Media Bahari), `ops/penulis-mitra`, their workflows and the penjaga.
+- `mesin-video/` makes the videos of mediabahari.id and uploads them to YouTube @mediabahari only (owner, 28 Dec 2026: „bikinin video
+  buat channel youtube @mediabahari … engine nya terpisah, dan pastikan otomatis semuanya“). Every other social network goes through aisign.
 
 ## Storage: R2 only — never D1
 
