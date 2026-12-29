@@ -158,11 +158,9 @@ ok('target sehari dibagi ke semua menu', /dari 50 berita/.test(await (await g(R)
   h = await (await g(`${R}?e=${ds}`)).text(); const et = /name="etag" value="([^"]*)"/.exec(h)[1]; ok('kolom koreksi di editor', h.includes('name="kor"'));
   await g(`${R}/simpan`, fd({ slug: ds, etag: et, title: dunia.t, excerpt: dunia.e, body: dunia.body, category: 'Internasional', by: 'Redaksi AI', status: 'published', tags: 'Tokyo, Jepang', image: '', t_en: LAIN.en.t, e_en: LAIN.en.e, body_en: LAIN.en.body, kor: 'Nama stasiun <b>diperbaiki</b>.', refs: 'NHK | https://www3.nhk.or.jp/news/1' }));
   h = await (await g(`/berita/${ds}`)).text(); ok('koreksi redaksi tampil aman', h.includes('Nama stasiun &#60;b') && !h.includes('stasiun <b>')); h = await (await g(al('en', `/berita/${ds}`)).then(async (y) => (y.status === 301 ? g(y.headers.get('location')) : y))).text(); ok('koreksi Indonesia tidak bocor ke bahasa lain', !h.includes('Nama stasiun') && h.includes('The text of this story was corrected after publication.'));
-  // memeriksa berita: tanda di situs, dan AdSense hanya di berita yang sudah diperiksa bila pemilik memilihnya
-  h = await (await g(`${R}?t=periksa`)).text(); ok('daftar yang belum diperiksa', h.includes('Sudah saya baca, isinya benar') && !/undefined|\[object/.test(h.replace(/<script[\s\S]*?<\/script>/g, ''))); const iklanAda = async () => (await (await g(`/berita/${ds}`)).text()).includes('adsbygoogle.js');
-  const setel = async (v) => { const c = JSON.parse(await (await DATA.get('cfg.json')).text()); await DATA.put('cfg.json', JSON.stringify({ ...c, iklan_tinjau: v })); (await import('../dist/_worker.js/data.js')).lupakan('cfg.json'); };
-  await setel(undefined); ok('AdSense tetap seperti semula', await iklanAda()); await setel(1);
-  ok('belum diperiksa: tanpa AdSense', !await iklanAda()); await g(`${R}/massal`, F({ slug: ds, act: 'tinjau', balik: `${R}?t=periksa` })); h = await (await g(`/berita/${ds}`)).text(); ok('sudah diperiksa: bertanda dan ber-AdSense', h.includes('Ditinjau redaksi') && h.includes('adsbygoogle.js'));
+  // tidak ada antrean pemeriksaan (pemilik, 29 Des 2026: berita langsung terbit); tanda „Ditinjau redaksi“ hanya bila redaksi sendiri menekannya
+  h = await (await g(`/berita/${ds}`)).text(); ok('tanpa pemeriksaan: langsung tayang, ber-AdSense, tanpa tanda ditinjau', h.includes('adsbygoogle.js') && !h.includes('Ditinjau redaksi')); ok('menu Periksa berita sudah tidak ada', !(await (await g(R)).text()).includes('?t=periksa'));
+  await g(`${R}/massal`, F({ slug: ds, act: 'tinjau', balik: `${R}?v=${ds}` })); ok('tanda redaksi dari pratinjau', (await (await g(`/berita/${ds}`)).text()).includes('Ditinjau redaksi'));
   // notifikasi
   const kunci = (await (await g('/api/kabar')).json()).k; ok('kunci notifikasi', /^[\w-]{87}$/.test(kunci) && (await (await g('/api/kabar')).json()).k === kunci && !(await (await DATA.get('kunci/kabar.json')).text()).includes('"d"'));
   const daftarkan = (e, b, o = {}) => g('/api/kabar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ e, b, ...o }) });
@@ -182,7 +180,7 @@ ok('target sehari dibagi ke semua menu', /dari 50 berita/.test(await (await g(R)
   await g(`${R}/iklan`, F({ etag: '', k: ik.k, act: 'jeda' })); ok('iklan dijeda hilang dari situs', !(await (await g('/')).text()).includes(`data-iklan="${ik.k}"`)); await g(`${R}/iklan`, F({ etag: '', k: ik.k, act: 'hapus' })); ok('iklan dihapus', !JSON.parse(await (await DATA.get('cfg.json')).text()).iklanku.length);
   x = await g(`${R}?t=statistik&csv=1`); ok('statistik CSV', /attachment/.test(x.headers.get('content-disposition')) && (await x.text()).includes('Hari,Berita tayang,Dibaca'));
   await mesin({}, '/berkas?k=idx%2Fmutu.json', { method: 'PUT', body: JSON.stringify({ at: Date.now(), n: 30, kembar: [[{ slug: ds, t: dunia.t, d: '' }, { slug, t: 'Kapal', d: '' }]], kurang: [{ slug, t: 'Kapal', k: ['sumber'] }] }) }); h = await (await g(`${R}?t=tim`)).text(); ok('pemeriksaan mutu di portal', h.includes('2 perlu dilihat') && h.includes('Mungkin peristiwa yang sama') && h.includes('belum ada sumber'));
-  for (const q of ['?t=iklan', '?t=periksa', '?t=pengaturan', `?v=${ds}`]) { const y = await (await g(R + q)).text(); ok(`portal ${q} utuh`, !/undefined|\[object|NaN|\$\{/.test(y.replace(/<script[\s\S]*?<\/script>/g, ''))); }
+  for (const q of ['?t=iklan', '?t=pengaturan', `?v=${ds}`]) { const y = await (await g(R + q)).text(); ok(`portal ${q} utuh`, !/undefined|\[object|NaN|\$\{/.test(y.replace(/<script[\s\S]*?<\/script>/g, ''))); }
 }
 
 // ── nama Owner, PIN, dan kata sandi admin utama ──
