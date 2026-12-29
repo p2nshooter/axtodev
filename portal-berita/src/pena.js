@@ -114,12 +114,21 @@ export function bacaAlir(t) {
 /** Objek JSON pertama di dalam jawaban model, atau null. */
 export function uraiJson(t) { const i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j <= i) return null; try { const x = JSON.parse(t.slice(i, j + 1)); return x && typeof x === 'object' && !Array.isArray(x) ? x : null; } catch { return null; } }
 /** Satu pertanyaan ke model gratis, dicoba berurutan sampai `sah(teks)` menghasilkan sesuatu. → hasil sah(), atau null bila semuanya sedang tidak bisa. */
-export async function tanyaAI(env, sistem, isi, sah, { n = 300, suhu = 0.2, model = SINGKAT, lama = 12e3, f = globalThis.fetch } = {}) {
-  for (const m of model) {
-    if ((lewati.get(m) || 0) > Date.now()) continue;
-    const r = await tulis(env, { system: sistem, prompt: isi, model: m, maxTokens: n, temperature: suhu }, (u, o) => f(u, { ...o, signal: AbortSignal.timeout(lama) })).catch(() => null); if (!r) continue;
-    if (!r.ok) { const j = r.status === 429 ? await r.json().catch(() => ({})) : null; if (j) lewati.set(m, Date.now() + (j.harian ? 18e5 : Math.min(120, j.detik || 30) * 1e3)); continue; }
-    const x = sah(bacaAlir(await r.text().catch(() => ''))); if (x) return x;
-  }
-  return null;
+export async function tanyaAI(env, sistem, isi, sah, { n = 300, suhu = 0.2, model = SINGKAT, lama = 12e3, susul = 0, f = globalThis.fetch } = {}) {
+  const coba = async (m) => {
+    if ((lewati.get(m) || 0) > Date.now()) return null;
+    const r = await tulis(env, { system: sistem, prompt: isi, model: m, maxTokens: n, temperature: suhu }, (u, o) => f(u, { ...o, signal: AbortSignal.timeout(lama) })).catch(() => null); if (!r) return null;
+    if (!r.ok) { const j = r.status === 429 ? await r.json().catch(() => ({})) : null; if (j) lewati.set(m, Date.now() + (j.harian ? 18e5 : Math.min(120, j.detik || 30) * 1e3)); return null; }
+    return sah(bacaAlir(await r.text().catch(() => ''))) || null;
+  };
+  if (!susul) { for (const m of model) { const x = await coba(m); if (x) return x; } return null; }
+  // ada orang yang menunggu: model yang belum menjawab sesudah `susul` milidetik disusul model berikutnya, dan jawaban sah yang pertama dipakai
+  return new Promise((jadi) => {
+    let sisa = model.length, usai = false; const tutup = (x) => { usai = true; jadi(x); };
+    const lari = async (i) => {
+      if (usai || i >= model.length) return; let sudah = false; const berikut = () => { if (!sudah) { sudah = true; lari(i + 1); } }, t = setTimeout(berikut, susul), x = await coba(model[i]).catch(() => null);
+      clearTimeout(t); if (usai) return; if (x) return tutup(x); berikut(); if (!(sisa -= 1)) tutup(null);
+    };
+    if (!sisa) tutup(null); else lari(0);
+  });
 }

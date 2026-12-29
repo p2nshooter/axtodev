@@ -177,10 +177,10 @@ Semua berita bebas dibaca. Kutipan sebagian isi diperbolehkan dengan menyebut Me
 
 ## Komentar dan kiriman
 
-Komentar langsung tampil sesudah disaring otomatis. Kabar yang Anda kirim menjadi bahan liputan redaksi dan tidak langsung ditayangkan. Isinya tidak boleh:
+Komentar tampil sesudah disaring otomatis. Kabar yang Anda kirim menjadi bahan liputan redaksi dan tidak langsung ditayangkan. Isinya tidak boleh:
 
 1. memuat kebohongan, fitnah, kesadisan, atau pornografi;
-2. memuat kebencian terkait suku, agama, ras, dan antargolongan, atau menganjurkan kekerasan;
+2. memuat ancaman, hinaan, cacian, adu domba, atau kebencian terkait suku, agama, ras, dan antargolongan, atau menganjurkan kekerasan;
 3. merendahkan orang lain karena jenis kelamin, bahasa, keadaan fisik, atau keadaan ekonominya;
 4. melanggar hak cipta atau membuka data pribadi orang lain.
 

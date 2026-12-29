@@ -141,10 +141,10 @@ const zh = {
 
 ## 评论与投稿
 
-评论经自动过滤后立即显示。您提供的消息将作为编辑部的报道素材，不会直接发布。两者均不得：
+评论经自动过滤后显示。您提供的消息将作为编辑部的报道素材，不会直接发布。两者均不得：
 
 1. 含有谎言、诽谤、残虐或色情内容；
-2. 含有针对族群、宗教、种族或群体的仇恨，或煽动暴力；
+2. 含有威胁、侮辱、谩骂，挑拨群体对立，散布针对族群、宗教、种族或群体的仇恨，或煽动暴力；
 3. 因性别、语言、身体状况或经济状况贬低他人；
 4. 侵犯版权或公开他人的个人数据。
 
@@ -343,10 +343,10 @@ Todas las noticias se pueden leer gratis. Puede citar una parte si menciona a Me
 
 ## Comentarios y envíos
 
-Los comentarios aparecen al instante tras un filtro automático. La información que nos envía sirve de material para la redacción y no se publica directamente. Ninguno puede:
+Los comentarios aparecen tras un filtro automático. La información que nos envía sirve de material para la redacción y no se publica directamente. Ninguno puede:
 
 1. contener mentiras, difamación, sadismo ni pornografía;
-2. contener odio por etnia, religión, raza o grupo, ni incitar a la violencia;
+2. contener amenazas, insultos, agravios u odio por etnia, religión, raza o grupo, ni enfrentar a unos grupos con otros o incitar a la violencia;
 3. menospreciar a otras personas por su sexo, idioma, estado físico o situación económica;
 4. infringir derechos de autor ni revelar datos personales de terceros.
 
@@ -545,10 +545,10 @@ const ar = {
 
 ## التعليقات والمشاركات
 
-تظهر التعليقات فورًا بعد تصفية آلية. أما الأخبار التي ترسلها فتصبح مادة لعمل هيئة التحرير ولا تُنشر مباشرة. ولا يجوز في الحالتين أن:
+تظهر التعليقات بعد تصفية آلية. أما الأخبار التي ترسلها فتصبح مادة لعمل هيئة التحرير ولا تُنشر مباشرة. ولا يجوز في الحالتين أن:
 
 1. تتضمن كذبًا أو تشهيرًا أو سادية أو محتوى إباحيًا؛
-2. تتضمن كراهية بسبب العرق أو الدين أو الأصل أو الجماعة، أو تحريضًا على العنف؛
+2. تتضمن تهديدًا أو إهانة أو شتائم أو كراهية بسبب العرق أو الدين أو الأصل أو الجماعة، أو تأليبًا لفئة على أخرى، أو تحريضًا على العنف؛
 3. تحط من قدر الآخرين بسبب الجنس أو اللغة أو الحالة الجسدية أو الوضع الاقتصادي؛
 4. تنتهك حقوق النشر أو تكشف بيانات شخصية لآخرين.
 
@@ -747,10 +747,10 @@ const hi = {
 
 ## टिप्पणियाँ और भेजी गई सामग्री
 
-टिप्पणियाँ स्वचालित छँटाई के बाद तुरंत दिखती हैं। आपकी भेजी खबर संपादकीय के लिए रिपोर्टिंग की सामग्री बनती है और सीधे प्रकाशित नहीं होती। दोनों में ये नहीं होना चाहिए:
+टिप्पणियाँ स्वचालित छँटाई के बाद दिखती हैं। आपकी भेजी खबर संपादकीय के लिए रिपोर्टिंग की सामग्री बनती है और सीधे प्रकाशित नहीं होती। दोनों में ये नहीं होना चाहिए:
 
 1. झूठ, मानहानि, क्रूरता या अश्लील सामग्री;
-2. जाति, धर्म, नस्ल या समूह के प्रति घृणा, या हिंसा के लिए उकसावा;
+2. धमकी, अपमान, गाली-गलौज, जाति, धर्म, नस्ल या समूह के प्रति घृणा, समूहों को आपस में भड़काना, या हिंसा के लिए उकसावा;
 3. लिंग, भाषा, शारीरिक स्थिति या आर्थिक स्थिति के आधार पर किसी का अपमान;
 4. कॉपीराइट का उल्लंघन या दूसरों के निजी डेटा का खुलासा।
 

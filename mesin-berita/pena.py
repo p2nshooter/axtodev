@@ -22,6 +22,7 @@ _m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar
 
 
 class Habis(Exception): pass
+class Penuh(RuntimeError): pass   # semua percobaan ditolak karena server modelnya ramai
 
 
 def tanda(): return os.environ.get("TANDA_PINTU") or ""
@@ -105,7 +106,7 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=24)
         except (OSError, ValueError, KeyError) as e:
             sebab = f"{m} {type(e).__name__}"
             with _g: _m[m]["jeda"] = max(_m[m]["jeda"], time.time() + 6)
-    raise RuntimeError(f"pena tidak menjawab: {sebab}")
+    raise Penuh(f"pena tidak menjawab: {sebab}")
 
 
 def siap():
