@@ -28,6 +28,7 @@ const aset = {
   rcss: taruh('redaksi.css', ringkas(isikan(String(baca('redaksi.css')), huruf))),
   js: taruh('situs.js', isikan(String(baca('situs.js')), { __DARAT__: bola.darat, __INDO__: bola.indo, __SLUG__: slugU.toString(), __KODE__: kode.toString(), __BERITA__: JSON.stringify(Object.fromEntries(URUTAN)) })),
   rjs: taruh('redaksi.js', baca('redaksi.js')),
+  kjs: taruh('karya.js', baca('karya.js')),
   // dijalankan sebelum halaman digambar: mode malam tidak berkedip putih, dan bahasa pilihan pembaca berlaku di semua halaman sampai ia sendiri menggantinya
   gelap: "(function(d,s){d.classList.add('js');try{s=localStorage;s.dark&&d.classList.add('dark');var b=s.bahasa,j;if(b&&b!==d.lang&&(j=(' '+d.getAttribute('data-ada')).split(' '+b+'=')[1]))location.replace(j.split(' ')[0]+location.search+location.hash)}catch(e){}})(document.documentElement)",
 };

@@ -80,12 +80,15 @@ async function jawab(req, env, ctx) {
   }
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
+  if (p.startsWith('/api/karya/')) return (await import('./karya.js')).layanan(req, env, ctx, p, u);
   if (p.length > 1 && p.endsWith('/')) return pindah(p.replace(/\/+$/, '') + u.search || '/');
   env = { ...env, cfg: await pengaturan(env) };
   // p menjadi alamat Indonesianya; kata dalam bahasa pembaca, kata Indonesia (tautan lama), dan kode berita semuanya dikenali
   const bs = bahasaDari(p), minta = p, x = indo(bs, bs ? p.slice(3) || '/' : p); if (!x) return H.hilang(env, asal, '/', bs); if (bs) p = x.j;
   env.siap = await bahasaSiap(env);
   if (bs && !kirim && !/^\/(?:berita|topik)\/./.test(p) && al(bs, p) !== bakukan(minta)) return pindah(al(bs, p) + u.search);
+  if (p.startsWith('/milik/') && !bs) return await (await import('./karya-hal.js')).milik(env, asal, p, u) || H.hilang(env, asal, '/', bs);
+  if (p.startsWith('/nft/') && !bs) { const r = await (await import('./karya.js')).metadata(env, asal, p.slice(5).replace(/\.json$/, '')); return r || json(null, 404); }
   if (p === '/polling') return kirim ? pilih(req, env, bs) : pindah(al(bs, '/'), 303);
   if (p === '/lapor') return kirim ? lapor(req, env, asal, u) : H.borangLapor(env, asal, u);
   if (kirim) return new Response('Tidak ada', { status: 404 });
@@ -110,6 +113,8 @@ async function jawab(req, env, ctx) {
   else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah(al(bs, '/indeks'), 302) : await H.indeks(env, asal, s, bs);
   else if (a === 'video') r = /^[\w-]{11}$/.test(s) ? await H.halVideo(env, asal, u, s, bs) : null;
   else if (p === '/video') r = await H.halVideo(env, asal, u, '', bs);
+  else if (p === '/karya') r = await (await import('./karya-hal.js')).galeriKarya(env, asal, u, bs);
+  else if (a === 'karya') r = await (await import('./karya-hal.js')).halKarya(env, asal, s, bs);
   else if (Object.hasOwn(TETAP, p.slice(1)) || halTambahan(env.cfg).some((x) => `/${x[0]}` === p)) r = await H.halTetap(env, asal, p.slice(1), bs);
   else if (p === '/topik') r = await H.semuaTopik(env, asal, bs);
   else if (p === '/indeks') r = await H.indeks(env, asal, '', bs);

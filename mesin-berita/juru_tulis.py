@@ -142,7 +142,7 @@ Buat rencana berita sebagai JSON dengan kunci:
 "bagian": array 6 subjudul, masing-masing 3 sampai 8 kata, urut: perkembangan utama, rincian, sebab, dampak, tanggapan, latar belakang
 "tanya": array 3 pertanyaan pembaca yang jawabannya ada di SUMBER
 "topik": array 4 nama topik umum untuk pengelompokan (tempat, lembaga, peristiwa, atau bidang; 1 sampai 3 kata){'; pakai nama yang sudah ada bila cocok: ' + ', '.join(topik_ada) if topik_ada else ''}
-"gambar": array 2 string bahasa Inggris, paling banyak 30 kata, dua adegan berbeda untuk ilustrasi berita ini: tempat, benda, orang tanpa nama, suasana, cahaya; tanpa tokoh nyata, tanpa tulisan, tanpa logo, tanpa darah atau kekerasan""", 1500, True, 0.4))
+"gambar": array 2 string bahasa Inggris, paling banyak 40 kata, dua adegan berbeda untuk ilustrasi berita ini, masing-masing menyebut negara atau kotanya serta ciri bangunan, alam, dan pakaian setempat: tempat, benda, orang tanpa nama, suasana, cahaya; tanpa tokoh nyata, tanpa tulisan, tanpa logo, tanpa darah atau kekerasan""", 1500, True, 0.4))
 
 
 def babak(b, tanya, sumber, r, ke, sejauh_ini):

@@ -23,8 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - name: Rakit dan uji (halaman, tautan, pintu redaksi, portal, AdSense)
-        run: node buat.mjs && node uji/uji.mjs
+      - name: Rakit dan uji (halaman, tautan, pintu redaksi, portal, AdSense, penjualan karya)
+        run: node buat.mjs && node uji/uji.mjs && node uji/karya.mjs
       - run: npx -y wrangler@4.152.0 pages project create media-bahari --production-branch main || true
       - run: |
           printf '%s' "$PW" | npx -y wrangler@4.152.0 pages secret put ADMIN_PASSWORD --project-name media-bahari
