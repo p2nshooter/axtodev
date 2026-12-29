@@ -78,8 +78,8 @@ ${cfg.brand ? `<section class="bahari">${PERAHU}<b>${esc(merek.brand)}</b><small
  *   CEPAT    lima tujuan utama: baris bawah di ponsel dan tablet, baris atas di layar lebar
  *   LAYANAN  ubin di beranda, kolom di menu, dan kaki halaman
  */
-const CEPAT = [['/', 'Beranda', 'Home', 'rumah'], ['/indeks', 'Terbaru', 'Latest', 'jam'], ['/terpopuler', 'Terpopuler', 'Most read', 'api'], ['/video', 'Video', 'Video', 'putar'], ['/tersimpan', 'Untuk Anda', 'For you', 'simpan']];
-const LAYANAN = [['/rangkuman', 'Rangkuman', 'Briefing', 'berkas'], ['/dunia', 'Dunia per kawasan', 'World by region', 'bola'], ['/topik', 'Topik', 'Topics', 'indeks'], ['/info-bahari', 'Info Bahari', 'Sea Info', 'jangkar'], ['/info-harian', 'Info Harian', 'Daily Info', 'kalender'], ['/cari', 'Cari berita', 'Search', 'cari'], ['/galeri', 'Galeri', 'Gallery', 'kamera'], ['/karya', 'Karya asli', 'Original works', 'bingkai'], ['/lapor', 'Kirim berita', 'Send a story', 'pena'], ['/aplikasi', 'Aplikasi', 'App', 'ponsel']];
+const CEPAT = [['/', 'Beranda', 'Home', 'rumah'], ['/indeks', 'Terbaru', 'Latest', 'jam'], ['/terpopuler', 'Terpopuler', 'Most read', 'api'], ['/video', 'Video', 'Video', 'putar'], ['/karya', 'Karya NFT', 'NFT art', 'bingkai']];
+const LAYANAN = [['/tersimpan', 'Untuk Anda', 'For you', 'simpan'], ['/rangkuman', 'Rangkuman', 'Briefing', 'berkas'], ['/dunia', 'Dunia per kawasan', 'World by region', 'bola'], ['/topik', 'Topik', 'Topics', 'indeks'], ['/info-bahari', 'Info Bahari', 'Sea Info', 'jangkar'], ['/info-harian', 'Info Harian', 'Daily Info', 'kalender'], ['/cari', 'Cari berita', 'Search', 'cari'], ['/galeri', 'Galeri', 'Gallery', 'kamera'], ['/lapor', 'Kirim berita', 'Send a story', 'pena'], ['/aplikasi', 'Aplikasi', 'App', 'ponsel']];
 const tautan = (l, bs, kini) => l.map(([j, x, y, i]) => `<a href="${al(bs, j)}"${j === kini ? ' aria-current="page"' : ''}>${ikon(i)}<span>${pl(bs)(x, y)}</span></a>`).join('');
 /**
  * Bola dunia dengan info viral dan penting di kiri dan kanannya: sama di setiap halaman dan perangkat, lebih tinggi di beranda dan Info
