@@ -20,6 +20,6 @@ const angka = (o) => (o && typeof o === 'object' ? Object.entries(o).map(([k, v]
 for (const perintah of [isi].flat()) {
   const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', DASAR).update('mesin-v1').digest('hex')}`, 'content-type': 'application/json' }, body: JSON.stringify(perintah), signal: AbortSignal.timeout(30_000) });
   const j = await r.json().catch(() => ({})); if (!j.ok) gagal = 1;
-  console.log(`${String(perintah.act).slice(0, 20)}: ${r.status} ${j.ok ? 'berhasil' : j.error || 'gagal'}${j.baru ? ` · baru: ${angka(j.baru)} · tersimpan: ${angka(j.jumlah)}` : ''}`);
+  console.log(`${String(perintah.act).slice(0, 20)}: ${r.status} ${j.ok ? 'berhasil' : j.error || 'gagal'}${j.baru ? ` · baru: ${angka(j.baru)} · tersimpan: ${angka(j.jumlah)}` : ''}${j.akun ? ` · LinkedIn ${j.linkedin ? 'ada' : 'belum ada'} · ${Object.entries(j.akun).map(([s, l]) => `${s}: ${l}`).join(' · ')}` : ''}`);
 }
 process.exit(gagal);
