@@ -12,7 +12,8 @@
  *   info/laut.json         cuaca pelabuhan, peringatan dini (BMKG)
  *   video/daftar.json      video YouTube, ditulis mesin-video/
  *   kabar/, idx/kabar.json   langganan dan catatan notifikasi (kabar.js) · iklan/   hitungan iklan langsung (iklan.js) · idx/koreksi.json   semua catatan koreksi
- *   cfg.json, p/<hal>.json, users.json, k/ kiriman, kf/ foto kiriman, m/ media, v/ hitungan pembaca, poll/, backup/
+ *   k/, es/, ks/, kh/      kiriman pembaca: menunggu, peti es, selesai, keadaannya untuk pengirim (meja.js); kf/ fotonya
+ *   cfg.json, p/<hal>.json, users.json, m/ media, v/ hitungan pembaca, poll/, backup/
  *
  * Satu halaman publik hanya membaca satu sampai tiga objek; tidak ada list() saat dibuka pembaca.
  */
@@ -154,7 +155,7 @@ export async function simpan(env, slug, m, isi, syarat, tunda) {
 }
 export async function buang(env, slug) { const s = slugify(slug); await env.DATA.delete([key(s), `s/${kode(s)}`, ...LAIN.map((k) => `b/${k}/${s}.json`)]); await catat(env, [[s, null]]); }
 /** Pisahkan isi panjang dari ringkasan yang masuk metadata. */
-export const pisah = ({ body, body_en, refs, kom, jl, kor, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(jl ? { jl } : {}), ...(kom?.length ? { kom } : {}), ...(kor?.length ? { kor } : {}) }];
+export const pisah = ({ body, body_en, refs, kom, jl, kor, hj, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(jl ? { jl } : {}), ...(kom?.length ? { kom } : {}), ...(kor?.length ? { kor } : {}), ...(hj?.length ? { hj } : {}) }];
 /**
  * Catatan koreksi satu berita: { d, j, b, t, t_en }, tersimpan di beritanya (kor) dan di daftar umum idx/koreksi.json. Yang sama persis tidak
  * dicatat dua kali. Pemanggil yang menyimpan beritanya sendiri cukup memakai daftarnya (hanyaDaftar).

@@ -18,7 +18,7 @@ const KATA = {
   'info-bahari': ['sea-info', '海洋信息', 'info-del-mar', 'معلومات-البحر', 'समुद्री-जानकारी'], 'info-harian': ['daily-info', '每日信息', 'info-diaria', 'معلومات-يومية', 'दैनिक-जानकारी'], cari: ['search', '搜索', 'buscar', 'بحث', 'खोजें'],
   galeri: ['gallery', '图库', 'galeria', 'معرض-الصور', 'गैलरी'], aplikasi: ['app', '应用', 'aplicacion', 'التطبيق', 'ऐप'], tersimpan: ['for-you', '为您推荐', 'para-usted', 'لك', 'आपके-लिए'],
   dunia: ['world-regions', '全球地区', 'mundo-por-regiones', 'مناطق-العالم', 'दुनिया-के-क्षेत्र'],
-  rangkuman: ['briefing', '今日要闻', 'resumen', 'الموجز', 'सारांश'], lapor: ['send-a-story', '投稿', 'enviar-una-noticia', 'أرسل-خبرا', 'खबर-भेजें'], karya: ['art', '艺术品', 'obras', 'أعمال-فنية', 'कलाकृतियाँ'],
+  rangkuman: ['briefing', '今日要闻', 'resumen', 'الموجز', 'सारांश'], lapor: ['send-a-story', '投稿', 'enviar-una-noticia', 'أرسل-خبرا', 'खबर-भेजें'], kiriman: ['submission', '来稿状态', 'estado-del-envio', 'حالة-الرسالة', 'भेजी-गई-सामग्री'], karya: ['art', '艺术品', 'obras', 'أعمال-فنية', 'कलाकृतियाँ'],
   tentang: ['about-us', '关于我们', 'quienes-somos', 'من-نحن', 'हमारे-बारे-में'], redaksi: ['newsroom', '编辑部', 'redaccion', 'هيئة-التحرير', 'संपादकीय'], kontak: ['contact', '联系我们', 'contacto', 'اتصل-بنا', 'संपर्क'],
   'pedoman-media-siber': ['cyber-media-guidelines', '网络媒体准则', 'directrices-para-medios-digitales', 'إرشادات-الإعلام-الرقمي', 'डिजिटल-मीडिया-दिशानिर्देश'], koreksi: ['corrections', '更正与答复权', 'correcciones', 'التصحيح-وحق-الرد', 'सुधार'],
   'kecerdasan-buatan': ['how-we-use-ai', '我们如何使用人工智能', 'como-usamos-la-ia', 'كيف-نستخدم-الذكاء-الاصطناعي', 'हम-ai-का-उपयोग-कैसे-करते-हैं'], disclaimer: ['disclaimer', '免责声明', 'aviso-legal', 'إخلاء-المسؤولية', 'अस्वीकरण'],

@@ -3,7 +3,7 @@
  * Halaman publik disimpan CDN (tata.js SIMPAN) sehingga ribuan pembaca tidak menyentuh jatah 100.000 permintaan Functions sehari.
  */
 import { esc, slugify, cut, tgl, json, pindah } from './alat.js';
-import { al, alBerita, indo, bakukan } from './alamat.js';
+import { al, alBerita, indo, bakukan, jk } from './alamat.js';
 import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
 import { SANDI, siap, pintu, bukaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
@@ -13,6 +13,7 @@ import { redaksi } from './redaksi.js';
 import { TETAP } from './tetap.js';
 import * as H from './halaman.js';
 import { sponsor, hitung } from './iklan.js';
+import { terima, pilah, cariSlug, kataKeadaan } from './meja.js';
 
 async function media(env, p) {
   const n = p.slice(7), kirim = (o, simpan) => new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/webp', 'cache-control': simpan, etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' } });
@@ -29,11 +30,12 @@ async function film(req, env, p) {
   const h = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' }, r = req.headers.has('range') && o.range ? [o.range.offset || 0, o.range.length ?? o.size] : null;
   return new Response(o.body, r ? { status: 206, headers: { ...h, 'content-range': `bytes ${r[0]}-${r[0] + r[1] - 1}/${o.size}`, 'content-length': String(r[1]) } } : { headers: { ...h, 'content-length': String(o.size) } });
 }
-/** Denyut lima menit dari jam situs (jam/): autopost bekerja di sini. Tandanya secret JAM, tidak pernah dari pembaca. */
+/** Denyut lima menit dari jam situs (jam/): autopost dan meja pembaca bekerja di sini. Tandanya secret JAM, tidak pernah dari pembaca. */
 async function denyut(req, env, asal) {
   if (req.method !== 'POST' || !env.JAM || req.headers.get('authorization') !== `Bearer ${env.JAM}`) return new Response('Tidak ada', { status: 404 });
   const r = await (await import('./sosial.js')).tik(env, asal), kabar = await (await import('./kabar.js')).lanjutKabar(env, asal, 20).catch(() => null); // sisa notifikasi yang belum terkirim
-  return json({ ...r, ...(kabar?.n ? { kabar: kabar.n } : {}) });
+  const meja = await (await import('./meja.js')).denyutMeja({ ...env, cfg: await pengaturan(env) }).catch(() => 0);
+  return json({ ...r, ...(kabar?.n ? { kabar: kabar.n } : {}), ...(meja ? { meja } : {}) });
 }
 /** Kembali dari halaman izin Facebook, Threads, Pinterest, atau LinkedIn. Halamannya membuka portal lagi dari situs sendiri, supaya tanda masuknya ikut. */
 async function kembaliSosial(env, p, q) {
@@ -47,13 +49,14 @@ async function unduhan(env) {
 }
 /** Kode bahasa di awal alamat: /es/berita/… → es; tanpa awalan = Indonesia. */
 const bahasaDari = (p) => (/^\/(en|es|ar|zh|hi)(?=\/|$)/.exec(p) || [])[1] || '';
-async function lapor(req, env, asal, u) {
+async function lapor(req, env, ctx, asal, u) {
   const bs = bahasaDari(u.pathname), t = pl(bs);
   const b = await req.formData(), f = (k, n) => cut(b.get(k), n), kom = f('type', 20) === 'Komentar' && slugify(f('slug', 90)), isian = { type: f('type', 20), name: f('name', 60), contact: f('contact', 80), text: f('text', 3000) };
   const gagal = (teks) => H.borangLapor(env, asal, u, { teks }, isian);
   if (f('web', 9)) return pindah(al(bs, '/'), 303);
   if (!isian.name || (kom ? isian.text.length < 3 : !isian.contact || isian.text.length < 20)) return gagal(t('Belum terkirim. Lengkapi nama, kontak, dan isi minimal 20 huruf.', 'Not sent yet. Please fill in your name, contact, and at least 20 characters of text.'));
-  if (kom) { const a = await satu(env, kom); if (!a || !tayang(a)) return gagal(t('Beritanya tidak ditemukan.', 'The story was not found.')); }
+  const berita = kom ? await satu(env, kom, bs) || await satu(env, kom) : null; if (kom && (!berita || !tayang(berita))) return gagal(t('Beritanya tidak ditemukan.', 'The story was not found.'));
+  const jenis = kom ? 'Komentar' : H.JENIS.includes(isian.type) ? isian.type : H.JENIS[0], slug = kom || (jenis === 'Koreksi berita' || jenis === 'Hak jawab' ? await cariSlug(env, isian.text, slugify(f('slug', 90))) : '');
   const foto = b.get('foto'); let gambar;
   if (foto?.size) {
     const h = new Uint8Array(await foto.slice(0, 12).arrayBuffer()), e = h[0] === 255 && h[1] === 216 ? 'jpeg' : h[0] === 137 && h[1] === 80 ? 'png' : h[8] === 87 && h[9] === 69 ? 'webp' : '';
@@ -62,8 +65,12 @@ async function lapor(req, env, asal, u) {
   }
   if (!await jaga(env, req, 'kirim', 8) || (await env.DATA.list({ prefix: 'k/', limit: 300 })).objects.length >= 300) return gagal(t('Belum terkirim. Kiriman hari ini sudah penuh, coba lagi besok.', 'Not sent yet. We cannot take more submissions today, please try again tomorrow.'));
   if (gambar) await env.DATA.put(gambar[0], await foto.arrayBuffer(), { httpMetadata: { contentType: `image/${gambar[1]}` } });
-  await env.DATA.put(`k/${Date.now()}-${crypto.randomUUID()}.json`, JSON.stringify({ type: kom ? 'Komentar' : H.JENIS.includes(isian.type) ? isian.type : H.JENIS[0], ...(kom ? { slug: kom } : {}), name: isian.name, contact: isian.contact, text: isian.text, ...(bs ? { bs } : {}), ...(gambar ? { foto: gambar[0] } : {}), d: new Date().toISOString() }));
-  return H.borangLapor(env, asal, u, { ok: true, teks: kom ? `${t('Komentar terkirim dan tayang setelah disetujui redaksi.', 'Your comment has been sent and will be published once our editors approve it.')} <a href="${al(bs, `/berita/${kom}`)}">${t('Kembali ke berita', 'Back to the story')}</a>` : t('Terkirim. Terima kasih, redaksi akan memeriksanya.', 'Sent. Thank you, our editors will look at it.') });
+  const { k, kd } = await terima(env, { type: jenis, ...(slug ? { slug } : {}), name: isian.name, contact: isian.contact, text: isian.text, ...(bs ? { bs } : {}), ...(gambar ? { foto: gambar[0] } : {}) });
+  // hasilnya biasanya ada dalam beberapa detik dan langsung ditunjukkan; yang lebih lama bisa dilihat pengirim di halamannya sendiri
+  // pada hari yang luar biasa ramai kiriman antre dan dipilah denyut lima menit, supaya jatah model tidak habis untuk kiriman iseng
+  const ramai = (await env.DATA.list({ prefix: `jaga/${new Date().toISOString().slice(0, 10)}/kirim-`, limit: 1000, include: ['customMetadata'] })).objects.reduce((n, o) => n + +(o.customMetadata?.n || 0), 0) > 400, kerja = ramai ? Promise.resolve('') : pilah(env, k).catch(() => '');
+  ctx.waitUntil(kerja); const s = await Promise.race([kerja, new Promise((r) => setTimeout(r, 9e3, ''))]), x = s ? await (await env.DATA.get(`kh/${kd}.json`)).json() : null, [judul, uraian, alasan] = kataKeadaan(x || { s: 'terima' }, bs);
+  return H.borangLapor(env, asal, u, { ok: true, baik: !x || !['tolak', 'tetap'].includes(x.s), judul, teks: `${uraian}${alasan ? ` ${alasan}` : ''}`, ke: [...(kom ? [[`${alBerita(bs, kom, berita.ada.includes(bs) ? berita.t : '')}${x?.s === 'tayang' ? `?baru=${kd.toLowerCase()}#${jk('komentar', bs)}` : ''}`, t('Kembali ke berita', 'Back to the story')]] : []), ...(x ? [] : [[al(bs, `/kiriman/${kd}`), t('Lihat hasilnya', 'See the result')]])] });
 }
 async function pilih(req, env, bs) {
   const v = +(await req.formData()).get('v'), q = env.cfg.poll_q, n = H.pilihanJajak(env.cfg).length;
@@ -114,7 +121,8 @@ async function jawab(req, env, ctx) {
   if (p.startsWith('/milik/') && !bs) return await (await import('./karya-hal.js')).milik(env, asal, p, u) || H.hilang(env, asal, '/', bs);
   if (p.startsWith('/nft/') && !bs) { const r = await (await import('./karya.js')).metadata(env, asal, p.slice(5).replace(/\.json$/, '')); return r || json(null, 404); }
   if (p === '/polling') return kirim ? pilih(req, env, bs) : pindah(al(bs, '/'), 303);
-  if (p === '/lapor') return kirim ? lapor(req, env, asal, u) : H.borangLapor(env, asal, u);
+  if (p === '/lapor') return kirim ? lapor(req, env, ctx, asal, u) : H.borangLapor(env, asal, u);
+  if (p.startsWith('/kiriman/') && !kirim) return await (await import('./meja.js')).halKeadaan(env, asal, p.slice(9), bs) || H.hilang(env, asal, p, bs);
   if (kirim) return new Response('Tidak ada', { status: 404 });
   if (p === '/') return H.beranda(env, asal, bs);
   if (p === '/search') return pindah(`${al(bs, '/cari')}${u.search}`);

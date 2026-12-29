@@ -12,6 +12,7 @@
  *   karya     karya 1/1 baru dari perawat · karya-pasang (alamat pencipta, masukan tertutup) · karya-cek · karya-pesanan
  *   sambung   simpan token sebuah kanal autopost · denyut   satu denyut autopost (sosial.js), cadangan bila jam Cloudflare diam
  *   tulis     satu permintaan ke model bahasa (pena.js) · kunci-ai   simpan semua kunci dari satu teks atau berkas · kunci-cek   jumlahnya, dan uji satu penyedia
+ *   meja-daftar · meja-hasil · meja-sunting · meja-cabut   koreksi dan hak jawab pembaca (meja.js) untuk mesin-berita/meja.py
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
 import { cut, ringkas, terpotong, slugify, topik, json } from './alat.js';
@@ -26,6 +27,7 @@ import { tulis, simpanTeks, simpanBerkas, daftarKunci, ujiKunci, daftarModel } f
 import { tempelToken, tik } from './sosial.js';
 import { kawasan } from './kawasan.js';
 import { kabarOtomatis, lanjutKabar } from './kabar.js';
+import { pintuMeja, bersihkanMeja } from './meja.js';
 
 const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i += 1) u[i] = b.charCodeAt(i); return u; };
 const BERKAS = /^(?:idx\/[\w/-]+\.json|info\/[\w-]+\.json|p\/(?:es|ar|zh|hi)\/[\w-]+\.json|unduh\/[\w-]+\.(?:json|apk)|populer\.json|video\/[\w-]+\.json|mesin\/[\w-]+\.json|asli\/[\w-]+\.(?:webp|jpg)|asli\/video\/[\w-]+\.(?:json|ogg|mp4)|film\/[\w-]{11}\.mp4|m\/[\w-]+\.(?:webp|jpe?g|png))$/;
@@ -127,6 +129,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'notifikasi') return json({ ok: true, slug: b.lanjut ? '' : await kabarOtomatis({ ...env, cfg: await pengaturan(env) }), ...await lanjutKabar(env, asal) });
   if (b.act === 'koreksi') return json({ ok: await koreksi(env, String(b.slug || ''), { j: cut(b.j, 10), b: Array.isArray(b.b) ? b.b : [], t: cut(b.t, 400), t_en: cut(b.t_en, 400) }) });
   if (b.act === 'tulis') return tulis(env, b);
+  if (String(b.act).startsWith('meja-')) return json(await pintuMeja(env, b));
   if (b.act === 'sambung') { const r = await tempelToken(env, String(b.k || ''), b.token); return json(r.galat ? { error: r.galat } : { ok: true }, r.galat ? 400 : 200); }
   if (b.act === 'denyut') return json({ ok: true, ...await tik(env, asal) });
   if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal, b.bebas === true));
@@ -150,6 +153,7 @@ export async function mesin(req, env, ctx, u, asal) {
     const izin = (await env.DATA.list({ prefix: 'pos/izin/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 864e5).map((o) => o.key); if (izin.length) await env.DATA.delete(izin); // tanda izin menyambungkan akun, berlaku 15 menit
     const film = (await env.DATA.list({ prefix: 'film/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 6 * 864e5).map((o) => o.key); if (film.length) await env.DATA.delete(film); // salinan untuk media sosial; aslinya di YouTube
     const batas = `jaga/${new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)}`, hitungan = (await env.DATA.list({ prefix: 'jaga/', limit: 1000 })).objects.map((x) => x.key).filter((k) => k < batas); if (hitungan.length) await env.DATA.delete(hitungan); // hitungan percobaan dan kiriman per hari
+    await bersihkanMeja(env);
     const o = await env.DATA.get('idx/depan.json'); if (!o) return json({ ok: true });
     const d = await o.json(); for (const w of ['u', 'x']) for (const [k, v] of Object.entries(d[w])) if ((w === 'x' ? v : v._) < b.at) delete d[w][k];
     return json({ ok: !!await env.DATA.put('idx/depan.json', JSON.stringify(d), { onlyIf: { etagMatches: o.etag } }) });

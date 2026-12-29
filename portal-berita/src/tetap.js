@@ -135,11 +135,12 @@ Alamat dan akun resmi kami:`],
 
 - Kesalahan ketik diperbaiki langsung.
 - Kesalahan fakta diperbaiki di berita yang sama, dan waktu pembaruannya dicantumkan.
+- Setiap laporan pembaca dicocokkan lagi dengan sumbernya. Bila laporannya benar, beritanya diperbaiki di semua bahasa dengan catatan koreksi, dan pengirimnya bisa melihat hasilnya.
 - Berita tidak dihapus diam-diam. Pencabutan hanya dilakukan dengan alasan yang diatur [Pedoman Pemberitaan Media Siber](/pedoman-media-siber).
 
 ## Hak jawab
 
-Orang atau lembaga yang merasa dirugikan berhak memberi tanggapan. Tanggapan dimuat secara proporsional dan ditautkan ke berita yang dimaksud.
+Orang atau lembaga yang merasa dirugikan berhak memberi tanggapan. Tanggapan dimuat secara proporsional di bawah berita yang dimaksud, sesudah diperiksa redaksi.
 
 ## Cara mengajukan
 
@@ -151,7 +152,8 @@ Buka [halaman Kirim berita](/lapor), pilih Koreksi berita atau Hak jawab, lalu t
 - Berita dengan penulis Redaksi AI disusun dengan bantuan AI dari sumber yang disebutkan di akhir berita.
 - AI tidak boleh menambah fakta, kutipan, atau angka yang tidak ada di sumbernya.
 - Sebelum tayang, setiap kalimat berisi fakta dicocokkan otomatis dengan sumbernya, dan kalimat yang tidak didukung dibuang. Berita yang melewati pemeriksaan ini diberi tanda „Dicocokkan otomatis dengan sumbernya“.
-- Berita yang tidak memenuhi syarat panjang, sumber, atau gambar ditahan untuk ditinjau redaksi.
+- Berita yang tidak memenuhi syarat panjang, sumber, atau gambar ditahan dan tidak tayang.
+- Komentar dan laporan koreksi pembaca diperiksa dengan bantuan AI. Berita hanya diubah bila sumbernya mendukung koreksi itu.
 
 ## Gambar
 
@@ -175,7 +177,7 @@ Semua berita bebas dibaca. Kutipan sebagian isi diperbolehkan dengan menyebut Me
 
 ## Komentar dan kiriman
 
-Komentar dan kiriman tayang setelah diperiksa redaksi. Isinya tidak boleh:
+Komentar langsung tampil sesudah disaring otomatis. Kabar yang Anda kirim menjadi bahan liputan redaksi dan tidak langsung ditayangkan. Isinya tidak boleh:
 
 1. memuat kebohongan, fitnah, kesadisan, atau pornografi;
 2. memuat kebencian terkait suku, agama, ras, dan antargolongan, atau menganjurkan kekerasan;
@@ -213,7 +215,9 @@ Anda juga dapat menghapus atau memblokir kuki lewat pengaturan peramban. Semua b
 
 ## Saat mengirim berita, komentar, atau pilihan
 
-Nama, kontak, tulisan, dan foto yang Anda kirim disimpan supaya redaksi dapat memeriksa dan menghubungi Anda. Kontak tidak pernah ditayangkan. Kiriman yang tidak dimuat dihapus oleh redaksi.
+Nama, kontak, tulisan, dan foto yang Anda kirim disimpan supaya redaksi dapat memeriksa dan menghubungi Anda. Kontak tidak pernah ditayangkan.
+
+Isi komentar dan kiriman diperiksa lebih dulu secara otomatis dengan bantuan layanan AI pihak ketiga, antara lain Google Gemini dan Groq. Kontak Anda tidak dikirim ke sana. Kiriman yang melanggar syarat langsung dibuang. Kabar yang layak diliput disimpan redaksi paling lama satu tahun, dan kiriman lain yang sudah selesai dihapus sesudah 60 hari.
 
 Untuk mencegah kiriman berlebihan dan pilihan ganda pada jajak pendapat, alamat IP diubah menjadi kode acak yang tidak dapat dibaca kembali. Alamat aslinya tidak kami simpan.
 

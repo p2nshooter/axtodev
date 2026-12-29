@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Perawat Media Bahari: berjalan di GitHub Actions (gratis) setiap tiga jam, sesudah mesin berita, dan sesudah situs dipasang.
+ * Perawat Media Bahari: berjalan di GitHub Actions (gratis) setiap jam, sesudah mesin berita, dan sesudah situs dipasang.
  * Pekerjaan berat dikerjakan di sini supaya halaman situs cukup membaca satu sampai tiga berkas kecil.
  *
  *   gambar    varian kecil (-k.webp 400 px) dan JPEG untuk media sosial (-og.jpg; Instagram hanya menerima JPEG)
@@ -21,12 +21,12 @@ const SITUS = process.env.SITUS || 'https://media-bahari.pages.dev', PUBLIK = pr
 const TOKEN = process.env.TANDA_PINTU || '', MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
 const tidur = (ms) => new Promise((s) => setTimeout(s, ms)), sidik = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12);
 
-/** Ambil dengan pengulangan; kesalahan 4xx tidak diulang. */
+/** Ambil dengan pengulangan; kesalahan 4xx tidak diulang, kecuali 401 dalam tiga menit pertama: situsnya mungkin sedang dipasang. */
 async function ambil(url, o = {}, coba = 4) {
   for (let i = 1; ; i += 1) {
     const r = await fetch(url, { ...o, signal: AbortSignal.timeout(o.batas || 60_000) }).catch((e) => e);
     if (r instanceof Response && r.ok) return r;
-    const kode = r instanceof Response ? r.status : r?.name;
+    const kode = r instanceof Response ? r.status : r?.name; if (kode === 401 && TOKEN && Date.now() - MULAI < 18e4) { i -= 1; await tidur(15_000); continue; }
     if (i >= coba || (r instanceof Response && r.status >= 400 && r.status < 500 && r.status !== 429)) throw new Error(`${new URL(url).pathname.slice(0, 60)}: ${kode}`);
     await tidur(1500 * 2 ** i);
   }

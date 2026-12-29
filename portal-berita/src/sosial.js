@@ -27,6 +27,7 @@ export const KANAL = {
   ig: { nama: 'Instagram', i: 'ig', akun: '@jurnalseru2an', on: 1, bs: '', maks: 15, jeda: 60, dari: 6, sampai: 23, v: 1, puncak: 45 },
   ig2: { nama: 'Instagram', i: 'ig', akun: '@flagship_2026', on: 1, bs: 'en', maks: 15, jeda: 60, dari: 0, sampai: 24, v: 1, puncak: 45 },
   th: { nama: 'Threads', i: 'th', akun: '', on: 1, bs: 'en', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 1, puncak: 100, tombol: 'threads' },
+  x: { nama: 'X', i: 'ex', akun: '@media_bahari', on: 1, bs: 'en', maks: 16, jeda: 80, dari: 0, sampai: 24, v: 0, puncak: 30 },
   pin: { nama: 'Pinterest', i: 'pin', akun: '', on: 1, bs: 'en', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 0, puncak: 50, tombol: 'pinterest' },
   li: { nama: 'LinkedIn', i: 'li', akun: '', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tombol: 'linkedin' },
 };
@@ -76,6 +77,9 @@ const tagar = (l, n) => [...new Set(['MediaBahari', ...l.map(tag)].filter((x) =>
 const potong = (t, n) => { const h = [...t]; return h.length <= n ? t : `${h.slice(0, n - 1).join('').replace(/[,;:]?\s+\S*$/u, '')}…`; };
 /** Paragraf utuh dari isi beritanya, tanpa subjudul, sampai batasnya. */
 const petik = (isi, maks) => { let n = 0; const l = []; for (const p of String(isi || '').split('\n\n')) { if (p.length < 70) continue; if (n + p.length > maks) break; l.push(p); n += p.length + 2; } return l.join('\n\n'); };
+/** Panjang menurut X: tautan dihitung 23, dan huruf seperti Mandarin dihitung dua. */
+export const bobotX = (t) => [...String(t).replace(/https?:\/\/\S+/g, 'x'.repeat(23))].reduce((n, h) => { const c = h.codePointAt(0); return n + (c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247) ? 1 : 2); }, 0);
+const muatX = (t, maks) => { let n = [...t].length; while (n > 1 && bobotX(potong(t, n)) > maks) n -= 1; return potong(t, n); };
 const susun = (bagian, maks) => { const ekor = bagian.slice(1).filter(Boolean).join('\n\n'); return [potong(bagian[0], Math.max(40, maks - [...ekor].length - 2)), ekor].filter(Boolean).join('\n\n'); };
 /** Keterangan lengkap satu bahan untuk satu kanal. */
 export function keterangan(k, x, bs) {
@@ -83,6 +87,7 @@ export function keterangan(k, x, bs) {
   if (k === 'fb') return susun([`${x.t}\n\n${isi(1500)}`, ajak, tagar(x.tag, 5)], 5000);
   if (k.startsWith('ig')) return susun([`${x.t}\n\n${isi(1300)}`, ajak, tagar(x.tag, 5)], 2150);
   if (k === 'th') return susun([[...`${x.t}\n\n${x.e}`].length + [...x.url].length < 440 ? `${x.t}\n\n${x.e}` : x.t, x.url, tagar(x.tag.length ? [x.tag[0]] : [], 2).split(' ').at(-1)], 495);
+  if (k === 'x') { const ekor = `${x.url}\n\n${tagar(x.tag, 3)}`, sisa = 276 - bobotX(ekor); return `${bobotX(`${x.t}\n\n${x.e}`) <= sisa ? `${x.t}\n\n${x.e}` : muatX(x.t, sisa)}\n\n${ekor}`; }
   if (k === 'li') return susun([`${x.t}\n\n${isi(900)}`, x.url, tagar(x.tag, 5)], 2900);
   return susun([x.e, tagar(x.tag, 5)], 790);
 }
@@ -127,6 +132,15 @@ async function pinBuffer({ f, R, S, st }, x, teks) {
   const h = (await gql('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.pb.id, schedulingType: 'automatic', mode: 'shareNow', text: potong(teks, 480), assets: [{ image: { id: g.id, metadata: { altText: potong(x.t, 480) } } }], metadata: { pinterest: { boardServiceId: st.pb.b, title: potong(x.t, 98), url: x.url } } } }, 'membuat pin')).createPost || {};
   if (!h.post?.id) { delete st.pb; throw new Galat(`Pinterest menolak: ${String(h.message || 'tanpa alasan').slice(0, 180)}`, { tunda: 2 * JAM }); } return { id: String(h.post.id), url: h.post.externalLink || '' };
 }
+/** Satu posting lewat akun yang tersambung di Buffer. Nomor kanalnya disimpan di st; akun yang disambungkan ulang bernomor baru, jadi yang tidak dikenal dicari sekali lagi. */
+async function lewatBuffer({ f, R, S, st }, nama, layanan, urut, isi, saran) {
+  for (let ulang = false; ; ulang = true) {
+    if (!st.buf || !kunciDari(R, S, st.bs || 'gh')) { const k = await kanalBuffer(nama, f, R, S, layanan, urut); if (!k) throw new Galat(`Akun ${nama} tidak ada di Buffer. ${saran}`, { tunda: 6 * JAM }); st.buf = k.c.id; st.bs = k.s; }
+    const h = (await tanyaBuffer(nama, f, kunciDari(R, S, st.bs || 'gh'))('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.buf, schedulingType: 'automatic', mode: 'shareNow', ...isi } }, 'memposting')).createPost || {};
+    if (h.post?.id) return { id: String(h.post.id), url: h.post.externalLink || '' }; const pesan = String(h.message || 'tanpa alasan').slice(0, 180);
+    delete st.buf; delete st.bs; if (ulang || !/not found|disconnect/i.test(pesan)) throw new Galat(`${nama} menolak: ${pesan}`, { tunda: 2 * JAM });
+  }
+}
 const KIRIM = {
   async fb(a, x, teks) {
     const h = a.S.facebook, j = x.video ? await kirimLah('Facebook', a.f, `${G}/${h.id}/videos`, isian({ file_url: x.video, title: x.t.slice(0, 250), description: `${teks}\n\n${x.url}`, access_token: h.token }), 'mengirim video')
@@ -154,19 +168,16 @@ const KIRIM = {
       let r; try { r = await f('https://api.linkedin.com/rest/posts', { method: 'POST', headers: h, body: JSON.stringify({ author: `urn:li:person:${S.linkedin.sub}`, commentary: lolos, visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, content: { article: { source: x.url, title: potong(x.t, 390), description: potong(x.e, 3900) } }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false }) }); } catch { throw new Galat('LinkedIn tidak menjawab saat memposting', { pasti: false }); }
       if (!r.ok) await jawab('LinkedIn', r, 'memposting', false); const id = r.headers.get('x-restli-id') || ''; return { id, url: id ? `https://www.linkedin.com/feed/update/${id}/` : '' };
     }
-    if (!st.buf || !kunciDari(R, S, st.bs || 'gh')) {
-      const k = await kanalBuffer('LinkedIn', f, R, S, 'linkedin', ['gh', 'r2']); if (!k) throw new Galat('Akun LinkedIn belum tersambung', { tunda: 6 * JAM }); st.buf = k.c.id; st.bs = k.s;
-    }
-    const gql = tanyaBuffer('LinkedIn', f, kunciDari(R, S, st.bs || 'gh'));
-    const h = (await gql('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.buf, schedulingType: 'automatic', mode: 'shareNow', text: teks, metadata: { linkedin: { linkAttachment: { url: x.url, title: potong(x.t, 190) } } } } }, 'memposting')).createPost || {};
-    if (!h.post?.id) throw new Galat(`LinkedIn menolak: ${String(h.message || 'tanpa alasan').slice(0, 180)}`, { tunda: 2 * JAM }); return { id: String(h.post.id), url: h.post.externalLink || '' };
+    return lewatBuffer({ f, R, S, st }, 'LinkedIn', 'linkedin', ['gh', 'r2'], { text: teks, metadata: { linkedin: { linkAttachment: { url: x.url, title: potong(x.t, 190) } } } }, 'Tekan Sambungkan LinkedIn di kartu ini; sesudah itu berangkat sendiri');
   },
+  // kartu berita di X dibuat X sendiri dari tautannya
+  x: (a, x, teks) => lewatBuffer(a, 'X', 'twitter', ['r2', 'gh'], { text: teks, metadata: { twitter: { isAiGenerated: true } } }, 'Sambungkan akun X di publish.buffer.com; sesudah itu berangkat sendiri'),
 };
 
 /* ── keadaan setiap kanal ── */
 /** Nama sambungan sebuah kanal di kunci/sosial.json; kosong bila kuncinya dari pengaturan GitHub. */
 const laci = (a) => a?.tombol || a?.kunci || '';
-export const tersambung = (k, R, S) => ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), pin: !!S.pinterest?.token, li: !!(S.linkedin?.token || R.buf || S.buffer?.token) })[k];
+export const tersambung = (k, R, S) => ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), pin: !!S.pinterest?.token, li: !!(S.linkedin?.token || R.buf || S.buffer?.token), x: !!(R.buf || S.buffer?.token) })[k];
 /** Alasan sebuah kanal belum memposting sekarang; kosong = gilirannya tiba. minta = diminta dari portal: jarak, jam, dan jatah tidak dihitung. */
 export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta = false) {
   if (!tersambung(k, R, S)) return 'sambung'; if (st.w) return ''; if (minta) return '';
@@ -177,7 +188,7 @@ export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta
 /** Semua yang dibutuhkan halaman portal. */
 export async function ringkasan(env) {
   const [A, s, S, l] = await Promise.all([aturan(env, 0), baca(env, KEADAAN, 0), bacaSambungan(env), baca(env, LOG, 0)]), R = kunciTetap(env), hari = tgl(0, 'iso');
-  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && !(k === 'li' && R.buf) && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!S[laci(a)]?.token, namaAkun: S[laci(a)]?.nama || a.akun, segarkan: S[laci(a)]?.data || 0 }; }) };
+  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!S[laci(a)]?.token, namaAkun: S[laci(a)]?.nama || a.akun, segarkan: S[laci(a)]?.data || 0 }; }) };
 }
 
 /* ── memilih bahan ── */
