@@ -4,13 +4,13 @@
  */
 import { esc, ikon, tgl, waktu } from './alat.js';
 import { baca } from './data.js';
-import { KANAL, ringkasan, simpanAtur, mintaKirim, lepasJeda, putuskan, tempelToken } from './sosial.js';
+import { KANAL, ringkasan, simpanAtur, mintaKirim, lepasJeda, putuskan, tempelToken, kembaliDari } from './sosial.js';
 import { PENYEDIA, daftarKunci, simpanTeks, simpanBerkas, ujiKunci, hapusKunci } from './pena.js';
 
 const BAHASA = [['', 'Indonesia'], ['en', 'Inggris'], ['zh', 'Mandarin'], ['es', 'Spanyol'], ['ar', 'Arab'], ['hi', 'Hindi']], jamWib = (ms) => tgl(new Date(ms).toISOString(), 'jam'), pilih = (l, kini) => l.map(([k, n]) => `<option value="${k}"${String(k) === String(kini) ? ' selected' : ''}>${n}</option>`).join('');
 const CARA = { fb: 'Masuk dengan akun Facebook pemilik Halaman, lalu centang Halaman Media Bahari. Cukup sekali.', th: 'Masuk dengan akun Threads yang akan dipakai, lalu izinkan. Cukup sekali, izinnya diperbarui sendiri.', li: 'Masuk dengan akun LinkedIn yang akan dipakai, lalu izinkan.' };
 
-const TEMPEL = { fb: 'Token pengguna, system user, atau Halaman dengan izin pages_show_list, pages_read_engagement, dan pages_manage_posts. Disimpan terenkripsi.', th: 'Token dari User Token Generator di aplikasi Threads. Disimpan terenkripsi dan diperbarui sendiri.' };
+const TEMPEL = { fb: 'Token pengguna, system user, atau Halaman dengan izin pages_show_list, pages_read_engagement, dan pages_manage_posts. Disimpan terenkripsi.', th: `Bila Threads menjawab „URL Blocked“, daftarkan alamat ini di aplikasi Meta (Use cases, Access the Threads API, Settings, kolom Redirect Callback URLs), lalu tekan Sambungkan lagi: <code>${kembaliDari('threads')}</code> Atau tekan Generate Access Token di halaman yang sama dan tempel tokennya di sini. Disimpan terenkripsi dan diperbarui sendiri.` };
 function keadaan(x) {
   if (x.hal === 'sambung') return ['review', 'Perlu disambungkan']; if (x.hal === 'mati') return ['', 'Dimatikan'];
   if (x.hal === 'jeda') return ['bahaya', `Istirahat sampai ${jamWib(x.jedaSampai)}`]; if (x.hal === 'jam') return ['jadwal', `Mulai lagi pukul ${String(x.dari).padStart(2, '0')}.00`];
