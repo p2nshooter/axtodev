@@ -57,7 +57,7 @@ export function periksa(a) {
 
 function bingkai(env, { judul, isi, status = 200, aku, aktif, aksi = '', kelas = '' }) {
   const { P, cfg } = env, bos = aku && aku.r !== 'writer', n = esc(cfg.name), nonce = buatNonce();
-  const menu = aku ? [['', 'rumah', 'Dasbor'], ['berita', 'indeks', 'Berita'], ...(bos ? [['tim', 'orang', 'Tim berita'], ['kiriman', 'lonceng', 'Kiriman', env.kiriman], ['statistik', 'grafik', 'Statistik'], ['halaman', 'berkas', 'Halaman'], ['tampilan', 'kuas', 'Tampilan'], ['pengaturan', 'gir', 'Pengaturan']] : []), ...(aku.r === 'owner' || aku.master ? [['akun', 'kunci', 'Akun']] : []), ...(aku.master ? [] : [['pin', 'kunci', 'PIN saya']])] : [];
+  const menu = aku ? [['', 'rumah', 'Dasbor'], ['berita', 'indeks', 'Berita'], ...(bos ? [['tim', 'orang', 'Tim berita'], ['kiriman', 'lonceng', 'Kiriman', env.kiriman], ['statistik', 'grafik', 'Statistik'], ['halaman', 'berkas', 'Halaman'], ['tampilan', 'kuas', 'Tampilan'], ['pengaturan', 'gir', 'Pengaturan']] : []), ...(aku.r === 'owner' || aku.master ? [['karya', 'bingkai', 'Karya NFT'], ['akun', 'kunci', 'Akun']] : []), ...(aku.master ? [] : [['pin', 'kunci', 'PIN saya']])] : [];
   const tautan = ([k, i, l, jml]) => `<a href="${P}${k && `?t=${k}`}"${k === aktif ? ' aria-current="page"' : ''}>${ikon(i)}<span>${l}</span>${jml ? `<b class="jml">${jml}</b>` : ''}</a>`;
   const kepala = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(judul)} - Ruang Redaksi ${n}</title><meta name="robots" content="noindex, nofollow, noarchive"><link rel="icon" href="/aset/ikon-48.png"><meta name="theme-color" content="${cfg.c1}"><link rel="stylesheet" href="${ASET.rcss}"><style>${tema(cfg)}</style><script nonce="${nonce}">${ASET.gelap}</script><script nonce="${nonce}" src="${ASET.rjs}" defer></script></head>`;
   const badan = aku ? `<body data-p="${P}">${SPRITE}<a class="lewat" href="#isi">Langsung ke isi</a><aside class="sisi" id="sisi"><a class="merek" href="${P}">${MB}<span><b>${n}</b><small>Ruang redaksi</small></span></a><nav aria-label="Menu redaksi">${menu.map(tautan).join('')}</nav><div class="aku"><span class="av">${esc(aku.n.slice(0, 1).toUpperCase())}</span><p><b>${esc(aku.n)}</b><small>${aku.master ? 'Admin utama' : PERAN[aku.r]}</small></p><form method="post" action="${P}/keluar"><button class="tk" aria-label="Keluar" title="Keluar">${ikon('keluar')}</button></form></div></aside><div class="tirai" data-sisi hidden></div>
@@ -113,6 +113,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
       const url = await simpanGambar(env, b); return url ? json({ url }) : json({ error: 'Gambar harus JPG, PNG, atau WebP, paling besar 5 MB.' }, 400);
     }
     if (jalan === '/simpan') return simpanBerita();
+    if (jalan === '/karya' && kelola) { const r = await (await import('./karya-red.js')).aksiKarya(env, f); if (r.catat) jejak(env, ctx, aku.n, ...r.catat); return r.json ? json(r.json, r.json.error ? 400 : 200) : r.kabar ? kabar(r.kabar, 400, 'karya') : ke(`${P}?t=karya${r.ke || ''}`); }
     if (jalan === '/hapus') {
       const a = await satu(env, f('slug', 90)); if (!a || (!bos && (!milik(a) || a.s === 'published'))) return tidak();
       await env.DATA.put(`backup/${tgl(0, 'iso')}/a/${a.slug}.json`, JSON.stringify(a)); await buang(env, a.slug); jejak(env, ctx, aku.n, 'menghapus', a.t);
@@ -159,6 +160,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   if (t === 'halaman') return halamanTetap();
   if (t === 'tampilan') return tampilan();
   if (t === 'pengaturan') return halPengaturan();
+  if (t === 'karya' && kelola) return lihat({ judul: 'Karya NFT', aktif: 'karya', isi: await (await import('./karya-red.js')).isiKarya(env, P, q) });
   if (t === 'akun' && kelola) return halAkun();
   if (t === 'pin' && !aku.master) return lihat({ judul: 'PIN saya', aktif: 'pin', isi: `<form class="kartu borang sempit" method="post" action="${P}/pin"><label>PIN baru, 5 angka<input name="pin" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" required></label><p class="redup">Setelah disimpan, masuk lagi dengan PIN baru.</p><button class="t">Simpan PIN</button></form>` });
   return dasbor();

@@ -24,6 +24,23 @@
   ketuk('[data-salin]', async (b) => { try { await navigator.clipboard.writeText(b.dataset.salin); pesan('Tautan disalin'); } catch { prompt('', b.dataset.salin); } });
   ketuk('[data-j]', (b) => { $$('[data-j]').forEach((x) => x.classList.toggle('on', x === b)); $$('[data-jenis]').forEach((x) => { x.hidden = !!b.dataset.j && x.dataset.jenis !== b.dataset.j; }); });
 
+  /* ── serah terima karya berbayar rupiah: ditandatangani dompet pencipta, tanpa biaya ── */
+  const serah = $('[data-serah-karya]'), dompet = []; if (serah) {
+    addEventListener('eip6963:announceProvider', (e) => dompet.push(e.detail.provider)); dispatchEvent(new Event('eip6963:requestProvider'));
+    serah.addEventListener('submit', async (e) => {
+      e.preventDefault(); const kabar = $('[data-kabar]', serah), isi = new URLSearchParams(new FormData(serah)); isi.set('act', 'serah');
+      const kirim = async () => { const r = await fetch(`${P}/karya`, { method: 'POST', body: isi }); return r.json(); };
+      try {
+        const w = window.ethereum || dompet[0]; if (!w) { kabar.textContent = 'Buka portal ini di aplikasi dompet pencipta, misalnya MetaMask, lalu ulangi.'; return; }
+        const x = await kirim(); if (x.error) { kabar.textContent = x.error; return; }
+        const [akun] = await w.request({ method: 'eth_requestAccounts' }); if (akun.toLowerCase() !== x.alamat.toLowerCase()) { kabar.textContent = 'Dompet yang terhubung bukan dompet pencipta. Ganti akunnya di dompet, lalu ulangi.'; return; }
+        await w.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x2105' }] }).catch(() => 0); kabar.textContent = 'Tanda tangani di dompet. Tidak ada biaya.';
+        isi.set('ttd', await w.request({ method: 'eth_signTypedData_v4', params: [akun, x.pesan] })); isi.set('batas', x.batas); const y = await kirim();
+        kabar.textContent = y.ok ? `Selesai. Kirim tautan ini ke pembeli: ${location.origin}/karya/${isi.get('k').toUpperCase()}?terima=1` : y.error;
+      } catch (g) { kabar.textContent = g?.code === 4001 ? 'Dibatalkan di dompet.' : 'Belum berhasil. Ulangi sebentar lagi.'; }
+    });
+  }
+
   /* ── tampilan ── */
   const contoh = $('.contoh'); if (contoh) D.addEventListener('input', (e) => { const f = e.target.form, n = e.target.name; if (n === 'preset') { const [a, b] = e.target.value.split(','); f.elements.c1.value = a; f.elements.c2.value = b; } if (/^(preset|c1|c2)$/.test(n)) { contoh.style.setProperty('--a', f.elements.c1.value); contoh.style.setProperty('--b', f.elements.c2.value); } });
 

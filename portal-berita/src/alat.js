@@ -1,6 +1,6 @@
 /** Alat kecil bersama. Tanggal dihitung sendiri (WIB = UTC+7): Intl terlalu berat untuk batas 10 ms CPU paket gratis. */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '');
+export const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '');
 export const cut = (v, n) => String(v ?? '').trim().slice(0, n);
 export const ikon = (id, kelas = '') => `<svg class="i ${kelas}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 

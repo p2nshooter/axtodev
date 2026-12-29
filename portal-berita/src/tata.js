@@ -70,7 +70,7 @@ ${cfg.brand ? `<section class="bahari">${PERAHU}<b>${esc(merek.brand)}</b><small
 <footer class="kaki"><div class="w"><div class="k1"><a class="merek" href="${l('/')}">${MB}<span><b>${n}</b><small>${esc(merek.tagline)}</small></span></a><p>${esc(merek.kaki)}</p><div class="sos">${sos.map(([k, x, h]) => `<a href="${esc(h)}" target="_blank" rel="noopener" aria-label="${x}">${ikon(k)}</a>`).join('')}</div></div><div><p class="jdl">${t('Kanal', 'Sections')}</p><div class="dua">${kan()}</div></div><div><p class="jdl">${n}</p>${tetap(['tentang', 'redaksi', 'kontak', 'pedoman-media-siber', 'koreksi', 'kecerdasan-buatan', 'disclaimer', 'syarat', 'privasi'])}${tambahan.map(([k, x]) => `<a href="${l(`/${k}`)}">${esc(x)}</a>`).join('')}</div><div class="k-l"><p class="jdl">${t('Layanan', 'Services')}</p><div class="dua">${[...CEPAT.slice(1), ...LAYANAN].map(([j, x, y]) => `<a href="${l(j)}">${t(x, y)}</a>`).join('')}<a href="${l('/feed.xml')}">RSS</a></div></div></div><div class="hak"><div class="w"><span>© ${tgl(0, 'iso').slice(0, 4)} ${n}</span><span>${t('Data cuaca dan gempa: BMKG', 'Weather and earthquake data: BMKG')}</span></div></div></footer>
 <div class="pesan" role="status" aria-live="polite" hidden></div></body></html>`;
   const simpan = o.simpan !== false;
-  return new Response(kepala + badan, { status: o.status || 200, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': !simpan ? 'no-store' : (o.status || 200) >= 400 ? 'public, max-age=20' : SIMPAN, ...keamanan(nonce, iklan) } });
+  return new Response(kepala + badan.replaceAll('nonce="__N__"', `nonce="${nonce}"`), { status: o.status || 200, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': !simpan ? 'no-store' : (o.status || 200) >= 400 ? 'public, max-age=20' : SIMPAN, ...keamanan(nonce, iklan) } });
 }
 /**
  * Satu susunan menu untuk semua perangkat; hanya letaknya yang menyesuaikan layar.
@@ -79,7 +79,7 @@ ${cfg.brand ? `<section class="bahari">${PERAHU}<b>${esc(merek.brand)}</b><small
  *   LAYANAN  ubin di beranda, kolom di menu, dan kaki halaman
  */
 const CEPAT = [['/', 'Beranda', 'Home', 'rumah'], ['/indeks', 'Terbaru', 'Latest', 'jam'], ['/terpopuler', 'Terpopuler', 'Most read', 'api'], ['/video', 'Video', 'Video', 'putar'], ['/tersimpan', 'Untuk Anda', 'For you', 'simpan']];
-const LAYANAN = [['/rangkuman', 'Rangkuman', 'Briefing', 'berkas'], ['/topik', 'Topik', 'Topics', 'indeks'], ['/info-bahari', 'Info Bahari', 'Sea Info', 'jangkar'], ['/info-harian', 'Info Harian', 'Daily Info', 'kalender'], ['/cari', 'Cari berita', 'Search', 'cari'], ['/galeri', 'Galeri', 'Gallery', 'kamera'], ['/lapor', 'Kirim berita', 'Send a story', 'pena'], ['/aplikasi', 'Aplikasi', 'App', 'ponsel']];
+const LAYANAN = [['/rangkuman', 'Rangkuman', 'Briefing', 'berkas'], ['/topik', 'Topik', 'Topics', 'indeks'], ['/info-bahari', 'Info Bahari', 'Sea Info', 'jangkar'], ['/info-harian', 'Info Harian', 'Daily Info', 'kalender'], ['/cari', 'Cari berita', 'Search', 'cari'], ['/galeri', 'Galeri', 'Gallery', 'kamera'], ['/karya', 'Karya asli', 'Original works', 'bingkai'], ['/lapor', 'Kirim berita', 'Send a story', 'pena'], ['/aplikasi', 'Aplikasi', 'App', 'ponsel']];
 const tautan = (l, bs, kini) => l.map(([j, x, y, i]) => `<a href="${al(bs, j)}"${j === kini ? ' aria-current="page"' : ''}>${ikon(i)}<span>${pl(bs)(x, y)}</span></a>`).join('');
 /**
  * Bola dunia dengan info viral dan penting di kiri dan kanannya: sama di setiap halaman dan perangkat, lebih tinggi di beranda dan Info
