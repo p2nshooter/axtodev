@@ -145,9 +145,9 @@ async function pinBuffer({ f, R, S, st }, x, teks) {
 /** Satu posting lewat akun yang tersambung di Buffer. Nomor kanalnya disimpan di st; akun yang disambungkan ulang bernomor baru, jadi yang tidak dikenal dicari sekali lagi. */
 async function lewatBuffer({ f, R, S, st }, nama, layanan, urut, isi, saran) {
   for (let ulang = false; ; ulang = true) {
-    if (!st.buf || !kunciDari(R, S, st.bs || 'gh')) { const k = await kanalBuffer(nama, f, R, S, layanan, urut); if (!k) throw new Galat(`Akun ${nama} tidak ada di Buffer. ${saran}`, { tunda: 6 * JAM }); st.buf = k.c.id; st.bs = k.s; }
+    if (!st.buf || !kunciDari(R, S, st.bs || 'gh')) { const k = await kanalBuffer(nama, f, R, S, layanan, urut); if (!k) { delete st.lewat; throw new Galat(`Akun ${nama} tidak ada di Buffer. ${saran}`, { tunda: 6 * JAM }); } st.buf = k.c.id; st.bs = k.s; }
     const h = (await tanyaBuffer(nama, f, kunciDari(R, S, st.bs || 'gh'))('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.buf, schedulingType: 'automatic', mode: 'shareNow', ...isi } }, 'memposting')).createPost || {};
-    if (h.post?.id) return { id: String(h.post.id), url: h.post.externalLink || '' }; const pesan = String(h.message || 'tanpa alasan').slice(0, 180);
+    if (h.post?.id) { st.lewat = 'buffer'; return { id: String(h.post.id), url: h.post.externalLink || '' }; } const pesan = String(h.message || 'tanpa alasan').slice(0, 180);
     delete st.buf; delete st.bs; if (ulang || !/not found|disconnect/i.test(pesan)) throw new Galat(`${nama} menolak: ${pesan}`, { tunda: 2 * JAM });
   }
 }
@@ -191,7 +191,7 @@ export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta
 /** Semua yang dibutuhkan halaman portal. */
 export async function ringkasan(env) {
   const [A, s, S, l] = await Promise.all([aturan(env, 0), baca(env, KEADAAN, 0), bacaSambungan(env), baca(env, LOG, 0)]), R = kunciTetap(env), hari = tgl(0, 'iso');
-  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!S[laci(a)]?.token, namaAkun: S[laci(a)]?.nama || a.akun, segarkan: S[laci(a)]?.data || 0 }; }) };
+  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}; return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, diBuffer: !!(st.lewat || st.buf), bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!S[laci(a)]?.token, namaAkun: S[laci(a)]?.nama || a.akun, segarkan: S[laci(a)]?.data || 0 }; }) };
 }
 
 /* ── memilih bahan ── */
