@@ -1,0 +1,58 @@
+name: Tim berita Media Bahari
+# Pemilik, 28–29 Des 2026: lebih dari 100 berita panjang sehari dari seluruh dunia, setiap menu, lengkap enam bahasa sejak dicetak, sumber
+# dicantumkan, bergambar, otomatis dan gratis, dengan tim yang khusus bekerja untuk Media Bahari.
+# Perancang (mesin-berita/perancang.py) menghitung kekurangan hari ini per menu lalu memilih topik terhangat; juru tulis, pelukis, dan juru
+# bahasa bekerja di GPU gratis Google Colab dan jatah gratis Workers AI; penerbit menayangkan setiap berita begitu lengkap (tim.py).
+on:
+  schedule:
+    - cron: '7 20 * * *'  # 03.07 WIB
+    - cron: '7 0 * * *'   # 07.07
+    - cron: '7 4 * * *'   # 11.07
+    - cron: '7 8 * * *'   # 15.07
+    - cron: '7 12 * * *'  # 19.07
+    - cron: '7 15 * * *'  # 22.07: hanya menambal bila target hari ini belum tercapai
+  workflow_dispatch:
+    inputs:
+      jumlah: {description: 'paling banyak berita di giliran ini (kosong: secukupnya, maks. 28)', default: ''}
+      per_menu: {description: 'target per menu hari ini (kosong: dari portal)', default: ''}
+      menit: {description: 'batas menit di GPU', default: '110'}
+permissions: {contents: read}
+concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan juru bahasa
+jobs:
+  giliran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    defaults: {run: {working-directory: mesin-berita}}
+    env:
+      PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      SESI: berita
+      COLAB_CLI_PUBLIC_API: '1'
+      JUMLAH: ${{ inputs.jumlah }}
+      PER_MENU: ${{ inputs.per_menu }}
+      MENIT: ${{ inputs.menit || '110' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Perancang memilih topik dan mengumpulkan sumber
+        id: rencana
+        run: python3 perancang.py
+      - if: steps.rencana.outputs.jumlah > 0
+        run: pip install -q google-colab-cli==0.8.1
+      - name: Buka GPU Colab
+        if: steps.rencana.outputs.jumlah > 0
+        env:
+          CID: ${{ secrets.COLAB_CLIENT_ID }}
+          CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
+          RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
+        run: python3 colab_masuk.py && python3 colab_runtime.py buka
+      - name: Tulis, lukis, terjemahkan, terbitkan
+        if: steps.rencana.outputs.jumlah > 0
+        run: python3 tim.py
+      - name: Matikan GPU Colab
+        if: ${{ always() && steps.rencana.outputs.jumlah > 0 }}
+        run: python3 colab_runtime.py tutup || true

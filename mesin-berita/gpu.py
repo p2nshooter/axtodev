@@ -1,5 +1,5 @@
-"""Pengendali GPU: kirim pabrik.py dan daftar tugasnya ke runtime Colab, pantau, dan serahkan setiap hasil begitu jadi."""
-import json, os, re, subprocess, sys, tarfile, time
+"""Pengendali GPU: kirim pabrik.py dan daftar tugasnya ke runtime Colab (mulai, nyalakan), pantau, dan serahkan setiap hasil begitu jadi."""
+import json, os, re, subprocess, sys, tarfile, tempfile, time
 
 SESI = os.environ.get("SESI") or "berita"
 
@@ -15,16 +15,32 @@ def colab(*a, timeout=300):
 
 
 def jalankan(kode, timeout=180):
-    with open("/tmp/sekali.py", "w") as f: f.write(kode)
-    try: return colab("exec", "-s", SESI, "-f", "/tmp/sekali.py", "--timeout", "150", timeout=timeout)
-    finally: os.remove("/tmp/sekali.py")
+    with tempfile.NamedTemporaryFile("w", suffix=".py") as f:  # nama unik: penulis di runner dan pemantau bisa mengirim bersamaan
+        f.write(kode); f.flush(); return colab("exec", "-s", SESI, "-f", f.name, "--timeout", "150", timeout=timeout)
+
+
+def unggah(lokal, jauh, coba=3):
+    for i in range(coba):
+        k, o = colab("upload", "-s", SESI, lokal, jauh)
+        if not k: return True
+        time.sleep(5 * (i + 1))
+    print("unggah ke Colab gagal: " + sensor(o)[-300:], flush=True); return False
 
 
 def mulai(tugas):
+    sini = os.path.dirname(os.path.abspath(__file__))
     with open("/tmp/tugas.json", "w") as f: json.dump(tugas, f, ensure_ascii=False)
-    for a, b in ((os.path.join(os.path.dirname(os.path.abspath(__file__)), "pabrik.py"), "/content/pabrik.py"), ("/tmp/tugas.json", "/content/tugas.json")):
-        k, o = colab("upload", "-s", SESI, a, b)
-        if k: sys.exit("unggah ke Colab gagal: " + sensor(o)[-300:])
+    for a, b in ((sini + "/pabrik.py", "/content/pabrik.py"), (sini + "/juru_tulis.py", "/content/juru_tulis.py"), ("/tmp/tugas.json", "/content/tugas.json")):
+        if not unggah(a, b): sys.exit(1)
+
+
+def susulan(isi):
+    """Berkas tambahan untuk pabrik yang sudah berjalan; ditulis dengan nama sementara supaya tidak terbaca setengah jadi."""
+    with open("/tmp/susulan.json", "w") as f: json.dump(isi, f, ensure_ascii=False)
+    return unggah("/tmp/susulan.json", "/content/susulan.tmp") and "beres" in jalankan("import os\nos.replace('/content/susulan.tmp', '/content/susulan.json')\nprint('beres')\n")[1]
+
+
+def nyalakan():
     hf = os.environ.get("HF_TOKEN", "").strip()
     k, o = jalankan("import os, subprocess\nos.makedirs('/content/hasil', exist_ok=True)\n" + (f"os.environ['HF_TOKEN'] = {hf!r}\n" if hf else "")
                     + "subprocess.Popen('nohup python3 /content/pabrik.py > /content/log.txt 2>&1 &', shell=True)\nprint('mulai')\n")
@@ -36,7 +52,7 @@ CEK = """import json, os, tarfile
 D, ACK = '/content/hasil', __ACK__
 p = '/content/.sudah.json'; s = set(json.load(open(p))) if os.path.exists(p) else set()
 if ACK and os.path.exists('/content/.kirim.json'): s |= set(json.load(open('/content/.kirim.json'))); json.dump(sorted(s), open(p, 'w'))
-b = [f for f in sorted(os.listdir(D)) if f[0] != '.' and f.endswith(('.json', '.webp')) and f not in s][:400]
+b = [f for f in sorted(os.listdir(D)) if f[0] != '.' and f.endswith(('.json', '.webp', '.jpg')) and f not in s][:400]
 json.dump(b, open('/content/.kirim.json', 'w'))
 if b:
     with tarfile.open('/content/kirim.tar', 'w') as t:

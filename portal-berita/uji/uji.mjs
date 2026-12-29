@@ -94,6 +94,17 @@ r = await g(`${R}/akun`, F({ act: 'baru', name: 'Pemilik Uji', role: 'owner', pi
 await g(`${R}/keluar`, F({})); kuki = '';
 r = await g(`${P}/masuk`, F({ peran: 'owner', nama_owner: 'pemilik-uji', sandi: '99999' })); ok('PIN salah', (await r.text()).includes('sisa 4'));
 r = await g(`${P}/masuk`, F({ peran: 'owner', nama_owner: 'pemilik-uji', sandi: '12345' })); R = r.headers.get('location'); ok('masuk PIN', r.status === 303 && /^\/[\w-]{64}$/.test(R));
+// halaman Tim berita: sebelum giliran pertama, selagi berjalan, dan sesudah selesai
+{
+  const pw = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), new TextEncoder().encode('mesin')))));
+  const buka = async () => (await g(`${R}?t=tim`)).text(), tulis = async (k, v) => ok(`tim: pintu menerima ${k}`, (await situs.fetch(new Request(`${S}/api/mesin/berkas?k=${encodeURIComponent(k)}`, { method: 'PUT', headers: { authorization: `Bearer ${pw}` }, body: JSON.stringify(v) }), env, { waitUntil() {} })).status === 200);
+  let h = await buka(); ok('tim: sebelum giliran pertama', h.includes('Tim sedang istirahat') && h.includes('Belum mulai') && !h.includes('data-segar'));
+  await tulis('mesin/rencana.json', { sinyal: { judul: 2885, media: 169, dunia: 1153 }, menu: { Bahari: { ada: 0, perlu: 4, topik: [{ j: 'Topik <b>uji</b>', s: 81, m: 3, alasan: ['3 media memberitakan'], st: 'rencana', ket: '', sumber: ['BBC', 'DW'] }] } }, tren: [{ k: 'ferry', n: 5000, g: 'Inggris' }] });
+  await tulis('mesin/tim.json', { at: Date.now(), mulai: Date.now(), giliran: 2, jalan: true, target: 22, tayang: 3, anggota: { pelukis: { st: 'kerja', jadi: 8, ket: '' } }, berita: [{ t: 'Judul uji', c: 'Bahari', slug: 'judul-uji' }], riwayat: [{ at: Date.now(), tayang: 21, ditolak: 2, sisa: 1, menit: 55 }] });
+  h = await buka();
+  ok('tim: sedang berjalan', h.includes('Giliran 2 sedang berjalan') && h.includes('3 dari 22 berita tayang') && h.includes('data-segar="60"') && h.includes('BBC, DW') && h.includes('2.885 judul') && h.includes('21 berita tayang'), h.length);
+  ok('tim: isi dari luar tidak menjadi HTML', !h.includes('<b>uji</b>') && h.includes('&#60;b'));
+}
 for (const q of ['', '?t=berita', '?t=berita&s=review&c=Bahari&q=kapal', '?t=kiriman', '?t=statistik', '?t=rencana', '?t=halaman', '?t=halaman&h=tentang', '?t=halaman&h=baru', '?t=tampilan', '?t=pengaturan', '?t=akun', '?t=pin', '?e=baru', `?e=${slug}`, `?v=${slug}`]) { r = await g(R + q); t = await r.text(); ok(`portal ${q || 'dasbor'}`, r.status === 200 && !/undefined|\[object|NaN|\$\{/.test(t.replace(/<script[\s\S]*?<\/script>/g, '')), (t.match(/.{30}(?:undefined|\[object|NaN|\$\{).{30}/) || [r.status])[0]); }
 
 // ── menulis, menerbitkan, menarik, menghapus ──
