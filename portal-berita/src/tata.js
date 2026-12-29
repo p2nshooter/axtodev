@@ -44,6 +44,7 @@ export function ikuti({ cfg }, bs) {
  * o: { judul, desc, isi, jalur, bs, ada, status, simpan, noindex, aktif, gambar, altGambar, tipe, artikel, ld, kitar, kelas, prev, next, umpan }
  * jalur, prev, next = alamat Indonesianya; bs = bahasa halaman ('' = Indonesia); ada = bahasa yang tersedia untuk halaman ini (bawaan: semua).
  * alamat = (bahasa) => alamat halaman ini, bila katanya bergantung pada judul atau nama topik (bawaan: jalur diterjemahkan al()).
+ * cadang = halaman yang dibuka saat pembaca memilih bahasa yang belum punya halaman ini (bawaan: beranda), supaya tidak pernah buntu.
  */
 export function halaman(env, asal, o) {
   const { cfg } = env, n = esc(cfg.name), bs = o.bs || '', t = pl(bs), [lang, namaBs, og] = BAHASA[bs], l = (j) => al(bs, j), merek = teksMerek(cfg, bs), di = o.alamat || ((k) => al(k, o.jalur)), url = asal + di(bs), ada = (o.ada || ['', ...KODE]).filter((k) => !env.siap || env.siap.includes(k)), dasar = o.jalur.split('?')[0];
@@ -52,7 +53,7 @@ export function halaman(env, asal, o) {
   const kanal = cfg.cats.map((c) => [slugify(c), namaKanal(slugify(c), c, bs)]);
   const kan = (kelas) => kanal.map(([s, x]) => `<a href="${l(`/${s}`)}"${o.aktif === s ? ' aria-current="page"' : ''}${kelas ? ` class="${kelas}"` : ''}>${esc(x)}</a>`).join('');
   const tetap = (keys) => keys.map((k) => `<a href="${l(`/${k}`)}">${esc((!bs ? TETAP : bs === 'en' ? TETAP_EN : TETAP_LAIN[bs])[k][0])}</a>`).join('');
-  const lingua = (kelas) => `<nav class="${kelas}" aria-label="${t('Pilih bahasa', 'Choose a language')}">${Object.entries(BAHASA).filter(([k]) => k === bs || !env.siap || env.siap.includes(k)).map(([k, [h, x]]) => `<a href="${esc(o.alamat ? di(k) : al(k, dasar))}" hreflang="${h}" lang="${h}"${k === 'ar' ? ' dir="rtl"' : ''}${k === bs ? ' aria-current="true"' : ''}>${x}</a>`).join('')}</nav>`;
+  const lingua = (kelas) => `<nav class="${kelas}" aria-label="${t('Pilih bahasa', 'Choose a language')}">${Object.entries(BAHASA).filter(([k]) => k === bs || !env.siap || env.siap.includes(k)).map(([k, [h, x]]) => `<a href="${esc(!o.alamat ? al(k, dasar) : ada.includes(k) || k === bs ? di(k) : al(k, o.cadang || '/'))}" hreflang="${h}" lang="${h}"${k === bs ? ' aria-current="true"' : ''}><bdi>${x}</bdi></a>`).join('')}</nav>`;
   const nonce = buatNonce(), iklan = cfg.adsense, sos = sosial(cfg), tambahan = halTambahan(cfg, bs);
   // AdSense: tag meta di setiap halaman, cuplikan kode di halaman berisi yang diindeks (bukan 404, pencarian, atau formulir)
   const ads = iklan ? `<meta name="google-adsense-account" content="ca-${iklan}">${o.noindex || o.iklan === false || (o.status || 200) >= 400 ? '' : `<script nonce="${nonce}" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-${iklan}" crossorigin="anonymous"></script>`}` : '';
