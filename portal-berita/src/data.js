@@ -11,6 +11,7 @@
  *   populer.json           terpopuler hari ini dan sepekan + laju cuplikan hitungan pembaca
  *   info/laut.json         cuaca pelabuhan, peringatan dini (BMKG)
  *   video/daftar.json      video YouTube, ditulis mesin-video/
+ *   kabar/, idx/kabar.json   langganan dan catatan notifikasi (kabar.js) · iklan/   hitungan iklan langsung (iklan.js) · idx/koreksi.json   semua catatan koreksi
  *   cfg.json, p/<hal>.json, users.json, k/ kiriman, kf/ foto kiriman, m/ media, v/ hitungan pembaca, poll/, backup/
  *
  * Satu halaman publik hanya membaca satu sampai tiga objek; tidak ada list() saat dibuka pembaca.
@@ -45,7 +46,7 @@ export const AWAL = (env) => ({
   name: env.SITE_NAME, tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', brand: 'Semangat Bahari', motto: 'Berani berlayar, jujur mengabarkan', tick: 'Terkini', find: 'Cari berita',
   tagline_en: 'Timely, Trusted, and Inspiring News', brand_en: 'Spirit of the Sea', motto_en: 'Sail bravely, report honestly', tick_en: 'Latest', find_en: 'Search the news',
   kaki: 'Portal berita umum Indonesia dengan perhatian khusus pada laut dan masyarakat pesisir.', kaki_en: 'News from Indonesia and the world, with a special eye on the sea and coastal communities.',
-  cats: CATS, c1: '#0b2a5b', c2: '#1f8fd1', target_hari: 100, adsense: env.ADSENSE || '', adstxt: '',
+  cats: CATS, c1: '#0b2a5b', c2: '#1f8fd1', target_hari: 100, kabar_hari: 3, adsense: env.ADSENSE || '', adstxt: '',
   fb: 'https://www.facebook.com/media.bahari', yt: 'https://www.youtube.com/@mediabahari', ig: '', tt: '', ex: '', th: '',
 });
 export async function pengaturan(env, segar) {
@@ -153,7 +154,21 @@ export async function simpan(env, slug, m, isi, syarat, tunda) {
 }
 export async function buang(env, slug) { const s = slugify(slug); await env.DATA.delete([key(s), `s/${kode(s)}`, ...LAIN.map((k) => `b/${k}/${s}.json`)]); await catat(env, [[s, null]]); }
 /** Pisahkan isi panjang dari ringkasan yang masuk metadata. */
-export const pisah = ({ body, body_en, refs, kom, jl, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(jl ? { jl } : {}), ...(kom?.length ? { kom } : {}) }];
+export const pisah = ({ body, body_en, refs, kom, jl, kor, slug, etag, ada, ...m }) => [m, { body, body_en, refs, ...(jl ? { jl } : {}), ...(kom?.length ? { kom } : {}), ...(kor?.length ? { kor } : {}) }];
+/**
+ * Catatan koreksi satu berita: { d, j, b, t, t_en }, tersimpan di beritanya (kor) dan di daftar umum idx/koreksi.json. Yang sama persis tidak
+ * dicatat dua kali. Pemanggil yang menyimpan beritanya sendiri cukup memakai daftarnya (hanyaDaftar).
+ */
+export async function koreksi(env, slug, x, hanyaDaftar) {
+  const s = slugify(slug), isi = { d: x.d || new Date().toISOString(), j: x.j || 'teks', ...(x.b?.length ? { b: x.b.filter((k) => KODE.includes(k)) } : {}), ...(x.t ? { t: String(x.t).slice(0, 400) } : {}), ...(x.t_en ? { t_en: String(x.t_en).slice(0, 400) } : {}) }, sama = (y) => y.j === isi.j && (y.t || '') === (isi.t || '') && (y.b || []).join() === (isi.b || []).join();
+  if (!hanyaDaftar) { const a = await satu(env, s); if (!a) return false; const [m, k] = pisah(a); if (!(k.kor || []).some(sama)) { k.kor = [isi, ...(k.kor || [])].slice(0, 12); if (!await simpan(env, s, m, k, { etagMatches: a.etag })) return false; } }
+  for (let i = 0; i < 5; i += 1) {
+    const o = await env.DATA.get('idx/koreksi.json'), d = o ? await o.json() : { a: [] }; if (d.a.some((y) => y.slug === s && sama(y))) return true; d.a = [{ slug: s, ...isi }, ...d.a].slice(0, 300);
+    if (await env.DATA.put('idx/koreksi.json', JSON.stringify(d), { onlyIf: match(o?.etag) })) { lupakan('idx/koreksi.json'); return true; }
+    await new Promise((r) => setTimeout(r, 40 * 2 ** i));
+  }
+  return false;
+}
 /** Potongan alamat setiap bahasa selain Inggris, dari judul terjemahannya; disimpan di berita induk (jl) supaya satu halaman cukup membaca satu objek. */
 export async function judulLain(env, slug, l) {
   const o = await Promise.all(l.map((k) => env.DATA.head(`b/${k}/${slug}.json`)));

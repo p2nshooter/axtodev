@@ -99,7 +99,7 @@
    * ── daftar ringkas semua berita dalam bahasa ini ── diambil sekali saat pertama dibutuhkan, lalu dicari di perangkat pembaca,
    * jadi pencarian langsung tidak pernah membebani server walau ribuan orang mencari bersamaan.
    */
-  let janji; const semuaBerita = () => janji ||= fetch(`${awal}/cari.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(({ k, t: tp, a }) => { const l = a.map(([s, t, e, c, m, i, n]) => { const tg = n.map((x) => tp[x]); return { s, u: alamatB(s, t), t, e, k: k[c][0], c: k[c][1], d: m * 6e4, i, tg, cari: `${t} ${e} ${k[c][1]} ${tg.map((x) => x[1]).join(' ')} ${k[c][2] || ''}`.toLowerCase(), judul: t.toLowerCase() }; }); l.kanal = new Map(k); l.topik = new Map(tp); return l; }).catch(() => { janji = null; return null; });
+  let janji; const semuaBerita = () => janji ||= fetch(`${awal}/cari.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(({ k, t: tp, w: kw, a }) => { const l = a.map(([s, t, e, c, m, i, n, w]) => { const tg = n.map((x) => tp[x]); return { s, u: alamatB(s, t), t, e, k: k[c][0], c: k[c][1], d: m * 6e4, i, tg, kw: w || [], cari: `${t} ${e} ${k[c][1]} ${tg.map((x) => x[1]).join(' ')} ${k[c][2] || ''}`.toLowerCase(), judul: t.toLowerCase() }; }); l.kanal = new Map(k); l.topik = new Map(tp); l.kawasan = new Map(kw); return l; }).catch(() => { janji = null; return null; });
   /** Catatan pembaca disimpan menurut alamat beritanya, jadi judulnya selalu tampil dalam bahasa yang sedang dibaca. → [daftar, jumlah yang belum ada dalam bahasa ini] */
   const sebahasa = async (l) => { const peta = new Map((await semuaBerita() || []).map((x) => [x.s, x])), ada = l.map((r) => { const s = kunciB(r); return peta.get(s) || ((r.b ?? String(r.u).split('/berita/')[0]) === awal ? { s, u: alamatB(s, r.t), t: r.t, i: r.i, d: 0 } : null); }).filter(Boolean); return [ada, l.length - ada.length]; };
   const lainnya = (n) => n ? [bikin('p', { className: 'redup' }, p(`${n} lainnya belum tersedia dalam bahasa ini.`, `${n} more are not available in this language yet.`, `另有 ${n} 条暂无此语言版本。`, `${n} más aún no están disponibles en este idioma.`, `هناك ${n} أخرى غير متاحة بهذه اللغة بعد.`, `${n} और अभी इस भाषा में उपलब्ध नहीं हैं।`))] : [];
@@ -146,7 +146,7 @@
   /* ── mengikuti kanal dan topik, berita untuk Anda, tersimpan, riwayat: semuanya hanya di perangkat ini ── */
   const ikut = () => kotak.ambil('ikut', []), tandaiIkut = () => $$('[data-ikut]').forEach((b) => { const on = ikut().some((x) => x.v === b.dataset.ikut); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); $('span', b).textContent = on ? p('Diikuti', 'Following', '已关注', 'Siguiendo', 'متابَع', 'फ़ॉलो कर रहे हैं') : p('Ikuti', 'Follow', '关注', 'Seguir', 'متابعة', 'फ़ॉलो करें'); }); tandaiIkut();
   ketuk('[data-ikut]', (b) => { const { ikut: v, nama: t } = b.dataset, l = ikut(), ada = l.some((x) => x.v === v); kotak.taruh('ikut', ada ? l.filter((x) => x.v !== v) : [{ v, t, b: awal }, ...l].slice(0, 40)); tandaiIkut(); pesan(ada ? p(`${t} tidak diikuti lagi`, `Unfollowed ${t}`, `已取消关注 ${t}`, `Ha dejado de seguir ${t}`, `أُلغيت متابعة ${t}`, `${t} को अनफ़ॉलो किया`) : p(`${t} muncul di Untuk Anda`, `${t} now appears in For you`, `${t} 将出现在“为您推荐”`, `${t} aparecerá en Para usted`, `سيظهر ${t} في «لك»`, `${t} अब “आपके लिए” में दिखेगा`)); });
-  const untuk = async () => { const l = ikut(); if (!l.length) return []; const v = new Set(l.map((x) => x.v)), a = await semuaBerita(), sudah = new Set(kotak.ambil('riwayat', []).map(kunciB)); return (a || []).filter((x) => v.has(`kanal:${x.k}`) || x.tg.some(([s]) => v.has(`topik:${s}`))).sort((x, y) => sudah.has(x.s) - sudah.has(y.s) || y.d - x.d); };
+  const untuk = async () => { const l = ikut(); if (!l.length) return []; const v = new Set(l.map((x) => x.v)), a = await semuaBerita(), sudah = new Set(kotak.ambil('riwayat', []).map(kunciB)); return (a || []).filter((x) => v.has(`kanal:${x.k}`) || x.tg.some(([s]) => v.has(`topik:${s}`)) || x.kw.some((s) => v.has(`kawasan:${s}`))).sort((x, y) => sudah.has(x.s) - sudah.has(y.s) || y.d - x.d); };
   const blokUntuk = $('[data-untuk]'); if (blokUntuk) untuk().then((l) => { if (!l.length) return; $('.untuk-isi', blokUntuk).replaceChildren(...l.slice(0, 6).map((x) => barisBerita(x))); blokUntuk.hidden = false; });
   const wadah = $('#untuk'); if (wadah) {
     const kosong = (t) => [bikin('p', { className: 'redup' }, t)], hapus = (k, x, f) => bikin('button', { type: 'button', className: 'tautan', onclick: () => { kotak.taruh(k, kotak.ambil(k, []).filter((y) => kunciB(y) !== x.s)); f(); } }, p('Hapus', 'Remove', '删除', 'Quitar', 'إزالة', 'हटाएँ'));
@@ -186,6 +186,26 @@
   /* ── pilihan bahasa di baris atas menutup sendiri ── */
   const lidah = $('.pilih-b'); if (lidah) { D.addEventListener('click', (e) => { if (!lidah.contains(e.target)) lidah.open = false; }); lidah.addEventListener('keydown', (e) => { if (e.key === 'Escape') { lidah.open = false; $('summary', lidah).focus(); } }); }
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+  /* ── notifikasi berita penting: hanya menyala setelah pembaca mengetuk tombolnya ── */
+  const genta = $$('[data-kabar]'); if (genta.length && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
+    const kirim = (isi) => fetch('/api/kabar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(isi) }).then((r) => { if (!r.ok) throw new Error(r.status); });
+    const langganan = async () => (await navigator.serviceWorker.ready).pushManager, tandaiG = (on) => genta.forEach((b) => { b.hidden = Notification.permission === 'denied' && !on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    langganan().then((m) => m.getSubscription()).then((s) => tandaiG(!!s && Notification.permission === 'granted')).catch(() => {});
+    ketuk('[data-kabar]', async (b) => {
+      if (b.disabled) return; genta.forEach((x) => { x.disabled = true; });
+      try {
+        const m = await langganan(), lama = await m.getSubscription();
+        if (lama && Notification.permission === 'granted') { await kirim({ e: lama.endpoint, henti: 1 }).catch(() => {}); await lama.unsubscribe(); tandaiG(false); pesan(p('Notifikasi dimatikan', 'Alerts are off', '通知已关闭', 'Avisos desactivados', 'تم إيقاف الإشعارات', 'सूचनाएँ बंद हैं')); } else if (await Notification.requestPermission() === 'granted') {
+          const { k } = await (await fetch('/api/kabar')).json(), s = lama || await m.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) });
+          await (await caches.open('mb-atur')).put('/bahasa-kabar', new Response(awal)); await kirim({ e: s.endpoint, b: awal.slice(1) }); tandaiG(true); pesan(p('Notifikasi menyala', 'Alerts are on', '通知已开启', 'Avisos activados', 'تم تشغيل الإشعارات', 'सूचनाएँ चालू हैं'));
+        } else { tandaiG(false); pesan(p('Izin notifikasi belum diberikan di peramban ini', 'Notifications are not allowed in this browser', '此浏览器未允许通知', 'Este navegador no permite notificaciones', 'لم يُسمح بالإشعارات في هذا المتصفح', 'इस ब्राउज़र में सूचनाओं की अनुमति नहीं है')); }
+      } catch { pesan(p('Belum berhasil, coba lagi nanti', 'That did not work, please try again later', '未成功，请稍后再试', 'No ha funcionado, inténtelo más tarde', 'لم ينجح ذلك، حاول لاحقًا', 'यह नहीं हो सका, बाद में फिर कोशिश करें')); }
+      genta.forEach((x) => { x.disabled = false; });
+    });
+  }
+  /* ── iklan langsung: dihitung tampil sekali per halaman, saat sekurangnya separuhnya terlihat ── */
+  const papan = $$('[data-iklan]'); if (papan.length && 'IntersectionObserver' in window) { const laju = +D.body.dataset.laju || 1, io = new IntersectionObserver((l) => l.forEach((x) => { if (!x.isIntersecting) return; io.unobserve(x.target); if (Math.random() < laju) navigator.sendBeacon('/lihat', `iklan:${x.target.dataset.iklan} ${laju}`); }), { threshold: 0.5 }); papan.forEach((x) => io.observe(x)); }
 
   /**
    * ── Bola dunia hidup dan info yang mengitarinya ── (pemilik, 28 Des 2026: „di tambahin info2 yg berputar, dan globe nya jg muter2 pelan

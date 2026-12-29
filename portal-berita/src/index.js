@@ -12,6 +12,7 @@ import { umpan } from './umpan.js';
 import { redaksi } from './redaksi.js';
 import { TETAP } from './tetap.js';
 import * as H from './halaman.js';
+import { sponsor, hitung } from './iklan.js';
 
 const LAMA = 'media-bahari.pages.dev';
 
@@ -33,7 +34,8 @@ async function film(req, env, p) {
 /** Denyut lima menit dari jam situs (jam/): autopost bekerja di sini. Tandanya secret JAM, tidak pernah dari pembaca. */
 async function denyut(req, env, asal) {
   if (req.method !== 'POST' || !env.JAM || req.headers.get('authorization') !== `Bearer ${env.JAM}`) return new Response('Tidak ada', { status: 404 });
-  return json(await (await import('./sosial.js')).tik(env, asal));
+  const r = await (await import('./sosial.js')).tik(env, asal), kabar = await (await import('./kabar.js')).lanjutKabar(env, asal, 20).catch(() => null); // sisa notifikasi yang belum terkirim
+  return json({ ...r, ...(kabar?.n ? { kabar: kabar.n } : {}) });
 }
 /** Kembali dari halaman izin Facebook, Threads, Pinterest, atau LinkedIn. Halamannya membuka portal lagi dari situs sendiri, supaya tanda masuknya ikut. */
 async function kembaliSosial(env, p, q) {
@@ -76,9 +78,11 @@ async function pilih(req, env, bs) {
   }
   return pindah(`${al(bs, '/')}#jajak`, 303);
 }
+const mesinCari = (req) => /bot|crawl|spider|preview|monitor/i.test(req.headers.get('user-agent') || '');
 async function lihat(req, env, ctx) {
-  const [s, l] = (await req.text()).slice(0, 100).split(' '), slug = slugify(s), bobot = { 1: 1, 0.5: 2, 0.2: 5, 0.1: 10, 0.02: 50 }[l] || 1;
-  if (slug && !/bot|crawl|spider|preview|monitor/i.test(req.headers.get('user-agent') || '')) ctx.waitUntil((async () => { if (!await env.DATA.head(`a/${slug}.json`)) return; const o = await env.DATA.head(`v/${slug}`); await env.DATA.put(`v/${slug}`, '', { customMetadata: { n: String(bobot + (+o?.customMetadata?.n || 0)) } }).catch(() => null); })());
+  const [s, l] = (await req.text()).slice(0, 100).split(' '), slug = slugify(s), bobot = { 1: 1, 0.5: 2, 0.2: 5, 0.1: 10, 0.02: 50 }[l] || 1, ad = /^iklan:([a-z0-9]{6,12})$/.exec(s)?.[1];
+  if (ad) { if (!mesinCari(req) && ((await pengaturan(env)).iklanku || []).some((x) => x.k === ad)) ctx.waitUntil(hitung(env, ad, 't', bobot)); return new Response(null, { status: 204 }); }
+  if (slug && !mesinCari(req)) ctx.waitUntil((async () => { if (!await env.DATA.head(`a/${slug}.json`)) return; const o = await env.DATA.head(`v/${slug}`); await env.DATA.put(`v/${slug}`, '', { customMetadata: { n: String(bobot + (+o?.customMetadata?.n || 0)) } }).catch(() => null); })());
   return new Response(null, { status: 204 });
 }
 
@@ -100,6 +104,7 @@ async function jawab(req, env, ctx) {
   if (/^\/(?:en|pinterest\/callback)$/.test(p) && !kirim && /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '')) return kembaliSosial(env, p === '/en' ? 'en' : 'mb', u.searchParams);   // Pinterest
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
+  if (p === '/api/kabar') return (await import('./kabar.js')).langganan(req, env);
   if (p.startsWith('/api/karya/')) return (await import('./karya.js')).layanan(req, env, ctx, p, u);
   if (p.length > 1 && p.endsWith('/')) return pindah(p.replace(/\/+$/, '') + u.search || '/');
   env = { ...env, cfg: await pengaturan(env) };
@@ -116,6 +121,8 @@ async function jawab(req, env, ctx) {
   if (p === '/search') return pindah(`${al(bs, '/cari')}${u.search}`);
   const segar = { 'cache-control': 'public, max-age=120, stale-while-revalidate=600, stale-if-error=86400' };
   if (p === '/putaran.json') return json(await H.putaranJson(env, bs), 200, segar);
+  if (p === '/kabar.json') { const x = await (await import('./kabar.js')).kabarKini(env, asal, bs); return json(x || {}, 200, { 'cache-control': 'public, max-age=20' }); }
+  if (p.startsWith('/sponsor/') && !bs) return await sponsor(env, ctx, p.slice(9), mesinCari(req)) || H.hilang(env, asal, '/', bs);
   if (p === '/cari.json') return json(await H.cariJson(env, bs), 200, segar);
   if (p === '/unduh/media-bahari.apk' && !bs) return unduhan(env);
   const f = /\.(?:xml|json|txt|webmanifest)$/.test(p) && await umpan(env, asal, p, bs); if (f) return f;
@@ -136,6 +143,8 @@ async function jawab(req, env, ctx) {
   else if (p === '/karya') r = await (await import('./karya-hal.js')).galeriKarya(env, asal, u, bs);
   else if (a === 'karya') r = await (await import('./karya-hal.js')).halKarya(env, asal, s, bs);
   else if (Object.hasOwn(TETAP, p.slice(1)) || halTambahan(env.cfg).some((x) => `/${x[0]}` === p)) r = await H.halTetap(env, asal, p.slice(1), bs);
+  else if (p === '/dunia') r = await H.dunia(env, asal, bs);
+  else if (a === 'dunia') r = await H.halKawasan(env, asal, u, s, bs);
   else if (p === '/topik') r = await H.semuaTopik(env, asal, bs);
   else if (p === '/indeks') r = await H.indeks(env, asal, '', bs);
   else if (p === '/terpopuler') r = await H.terpopuler(env, asal, bs);

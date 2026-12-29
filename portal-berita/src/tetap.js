@@ -195,6 +195,8 @@ Ketentuan ini dapat diperbarui. Versi terbaru selalu ada di halaman ini.`],
 - Bahasa, berita tersimpan, riwayat baca, kanal dan topik yang diikuti, ukuran huruf, mode malam, dan kota jadwal salat hanya disimpan di perangkat Anda.
 - Bila Anda mengetuk Kota terdekat, lokasi hanya dipakai di perangkat Anda dan tidak pernah dikirim kepada kami.
 - Penyedia jaringan kami, Cloudflare, memproses alamat IP untuk mengantarkan halaman dan menangkal serangan.
+- Bila Anda menyalakan notifikasi, kami menyimpan alamat kirim dari peramban Anda dan bahasanya, tanpa nama. Alamat itu dihapus begitu notifikasinya Anda matikan.
+- Iklan yang kami pasang sendiri hanya dihitung berapa kali tampil dan diketuk per hari, tanpa kuki dan tanpa data pembaca.
 
 ## Iklan dan kuki pihak ketiga
 
