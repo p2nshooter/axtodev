@@ -1,5 +1,5 @@
-"""Model bahasa Gemma 4 lewat pintu milik Media Bahari sendiri (portal-berita/src/pena.js): satu kunci Google AI Studio milik pemilik,
-tersimpan terenkripsi di R2 Media Bahari, di dalam batas gratis satu proyek.
+"""Model bahasa Gemma 4 lewat pintu milik Media Bahari sendiri (portal-berita/src/pena.js): satu kunci milik pemilik per penyedia,
+tersimpan terenkripsi di R2 Media Bahari, di dalam batas gratisnya.
 
 Kuncinya tidak pernah sampai ke repositori ini maupun ke runner; mesin membuktikan diri dengan tanda dari kata sandi portal. Jawabannya
 datang mengalir (SSE). Batas per menit ditunggu, batas harian satu model membuat model itu berhenti sampai besok; bila semuanya habis,
@@ -8,8 +8,9 @@ import base64, hashlib, hmac, json, os, random, re, threading, time, urllib.erro
 
 URL = os.environ.get("PENA_URL") or "https://media-bahari.pages.dev/api/mesin"
 KUAT, CEPAT = "gemma-4-31b-it", "gemma-4-26b-a4b-it"
+BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek saat Gemma menunggu
 _g, _t = threading.Lock(), {}
-_m = {m: {"habis": False, "jeda": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0} for m in (KUAT, CEPAT)}
+_m = {m: {"habis": False, "jeda": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0} for m in (KUAT, CEPAT, *BANTU)}
 
 
 class Habis(Exception): pass
@@ -34,7 +35,12 @@ def _dengar(r):
     t, tuntas, masuk, keluar = [], False, 0, 0
     for b in r:
         if not b.startswith(b"data:"): continue
-        j = json.loads(b[5:]); u = j.get("usageMetadata") or {}; masuk, keluar = u.get("promptTokenCount") or masuk, u.get("candidatesTokenCount") or keluar
+        b = b[5:].strip()
+        if b == b"[DONE]": break
+        j = json.loads(b); u = j.get("usageMetadata") or j.get("usage") or {}; masuk, keluar = u.get("promptTokenCount") or u.get("prompt_tokens") or masuk, u.get("candidatesTokenCount") or u.get("completion_tokens") or keluar
+        for c in (j.get("choices") or [])[:1]:
+            t.append((c.get("delta") or {}).get("content") or "")
+            if c.get("finish_reason"): tuntas = c["finish_reason"] == "stop"
         for c in (j.get("candidates") or [])[:1]:
             t += [p.get("text") or "" for p in (c.get("content") or {}).get("parts") or [] if not p.get("thought")]
             if c.get("finishReason"): tuntas = c["finishReason"] == "STOP"
@@ -46,7 +52,8 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=10)
     sebab = ""
     for i in range(coba):
         with _g:
-            ada = [x for x in (model, *(y for y in _m if y != model)) if not _m[x]["habis"]]
+            pendek = (len(sistem) + len(isi)) / 2.6 + n < 7000
+            ada = [x for x in (model, *(y for y in (KUAT, CEPAT) if y != model), *(BANTU if pendek else ())) if not _m[x]["habis"]]
             m = min(ada, key=lambda x: max(0, _m[x]["jeda"] - time.time())) if ada else None
         if not m: raise Habis("batas gratis hari ini habis")
         tunggu = _m[m]["jeda"] - time.time()
@@ -64,12 +71,18 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=10)
             if e.code == 429:
                 with _g:
                     _m[m]["tunda"] += 1
-                    if j.get("harian"): _m[m]["habis"] = True; print(f"pena: {m} mencapai batas harian", flush=True)
+                    if j.get("harian"): _m[m]["habis"] = True; print(f"pena: {m} mencapai batas harian{' ' + str(j['besar']) if j.get('besar') else ''}", flush=True)
                     else: _m[m]["jeda"] = max(_m[m]["jeda"], time.time() + float(j.get("detik") or 30))
                 continue
             if e.code == 401: raise Habis("pintu menolak tanda mesin")
-            if e.code == 503 and "kunci" in str(j.get("error", "")): raise Habis(str(j["error"]))
-            if e.code in (400, 422): raise RuntimeError(f"pena: {sebab}")
+            if e.code == 503 and "terpasang" in str(j.get("error", "")):
+                with _g: _m[m]["habis"] = True
+                if all(_m[x]["habis"] for x in (KUAT, CEPAT)): raise Habis(str(j["error"]))
+                continue
+            if e.code in (400, 422):
+                if m not in BANTU: raise RuntimeError(f"pena: {sebab}")
+                with _g: _m[m]["jeda"] = time.time() + 600
+                continue
         except (OSError, ValueError, KeyError) as e: sebab = type(e).__name__
         time.sleep(min(45, 3 * 2 ** i) + random.random() * 2)
     raise RuntimeError(f"pena tidak menjawab: {sebab}")
@@ -81,4 +94,4 @@ def siap():
     except Exception as e: print("pena belum bisa dipakai:", type(e).__name__, str(e)[:90], flush=True); return False
 
 
-def catatan(): return "pena: " + ", ".join(f"{m} {x['n']} permintaan, {x['masuk']} token masuk, {x['keluar']} token keluar{f", {x['tunda']} kali menunggu" if x['tunda'] else ''}{' (habis)' if x['habis'] else ''}" for m, x in _m.items())
+def catatan(): return "pena: " + ", ".join(f"{m} {x['n']} permintaan, {x['masuk']} token masuk, {x['keluar']} token keluar{f", {x['tunda']} kali menunggu" if x['tunda'] else ''}{' (habis)' if x['habis'] else ''}" for m, x in _m.items() if x["n"] or m not in BANTU)

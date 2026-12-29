@@ -25,11 +25,11 @@ const API = 'https://apikeys.googleapis.com/v2/', D = `${API}projects/${proyek}/
 let l; for (let i = 0; i < 12; i += 1) { l = await minta(`${D}?pageSize=100`, { headers: H }); if (l.s === 200) break; await tidur(10); } if (l.s !== 200) gagal('daftar kunci', l);
 let k = (l.j.keys || []).find((x) => x.displayName === NAMA && (x.restrictions?.apiTargets || []).some((y) => y.service === 'generativelanguage.googleapis.com'));
 if (k) console.log('kunci: sudah ada, dipakai lagi'); else { k = await selesai('kunci', await minta(`${D}?keyId=${KODE}-${Date.now().toString(36)}`, { method: 'POST', headers: H, body: JSON.stringify({ displayName: NAMA, restrictions: { apiTargets: [{ service: 'generativelanguage.googleapis.com' }] } }) }), API); console.log('kunci: dibuat'); }
-const s = await minta(`${API}${k.name}/keyString`, { headers: H }), kunci = s.j?.keyString; if (!kunci) gagal('isi kunci', s); samar(kunci);
+let s; for (let i = 0; i < 18; i += 1) { s = await minta(`${API}${k.name}/keyString`, { headers: H }); if (s.j?.keyString) break; await tidur(10); } const kunci = s.j?.keyString;   // layanan yang baru dinyalakan butuh beberapa menit if (!kunci) gagal('isi kunci', s); samar(kunci);
 
 let ok = false; for (let i = 0; i < 12 && !ok; i += 1) {
   const r = await minta('https://generativelanguage.googleapis.com/v1beta/models/gemma-4-31b-it:generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': kunci }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Jawab satu kata saja: siap' }] }], generationConfig: { maxOutputTokens: 30, thinkingConfig: { thinkingLevel: 'minimal' } } }) });
   ok = r.s === 200; if (ok) console.log('Gemma menjawab:', bersih((r.j.candidates?.[0]?.content?.parts || []).map((x) => x.text || '').join(' ')).slice(0, 40)); else if (i === 11) gagal('Gemma', r); else await tidur(10);
 }
-const p = await minta(PINTU, { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'kunci-ai', k: kunci, asal: 'akun Google pemilik' }) }); if (!p.j?.ok) gagal('simpan', p);
+const p = await minta(PINTU, { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'kunci-ai', k: kunci, asal: 'proyek Google pemilik' }) }); if (!p.j?.ok) gagal('simpan', p);
 console.log('tersimpan terenkripsi di R2 Media Bahari');
