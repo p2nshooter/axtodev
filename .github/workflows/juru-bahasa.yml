@@ -7,6 +7,7 @@ on:   # waktunya diatur ops/jam.mjs
       jumlah: {description: 'paling banyak berita', default: '60'}
       menit: {description: 'batas menit', default: '100'}
       ulang: {description: 'bahasa yang dikerjakan ulang untuk semua berita, misalnya zh,ar', default: ''}
+      sebelum: {description: 'ulang hanya untuk berita yang tayang sebelum waktu ini, misalnya 2026-12-28T12:00', default: ''}
       hanya_periksa: {description: 'isi 1: hanya mencocokkan terjemahan dengan edisi Inggrisnya', default: ''}
       catat: {description: 'terjemahan tertukar yang ditemukan sebelumnya dan perlu catatan koreksi: slug:zh,hi dipisah spasi', default: ''}
 permissions: {contents: read, id-token: write}
@@ -23,6 +24,7 @@ jobs:
       JUMLAH: ${{ inputs.jumlah || '60' }}
       MENIT: ${{ inputs.menit || '60' }}
       ULANG: ${{ inputs.ulang }}
+      SEBELUM: ${{ inputs.sebelum }}
       HANYA_PERIKSA: ${{ inputs.hanya_periksa }}
       CATAT: ${{ inputs.catat }}
     steps:

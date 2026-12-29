@@ -66,6 +66,7 @@ GAYA = {"id": "Indonesian", "en": "international news English", "zh": "Simplifie
 def perintah(dari, ke):
     return (f"You are a senior news translator at Media Bahari, a world news site. Translate the {BHS[dari][0]} news text into {GAYA[ke]}. It must read as if a native journalist wrote it, not word for word. "
             "Keep every fact, name, date, and number (write numbers in Western digits); add nothing, omit nothing. Use the established local names of countries, institutions, people, and places; translate Indonesian institutions by their meaning. "
+            + ("In Indonesian fuel news the word solar means diesel fuel, not solar energy. " if dari == "id" else "")
             + ("Readers may know nothing about Indonesia: use official English names of institutions with the acronym in brackets at first mention, and leave no Indonesian word untranslated except proper names. " if (dari, ke) == ("id", "en") else "Do not add explanations in brackets. ") +
             "Every block of the text starts with a number in double square brackets, like [[7]]. Answer with exactly the same blocks: the same number first, then the translation of that block and of no other block. Keep the marks '## ', '### ' and '- ' at the start of lines. "
             "A block of one to four words is a headline, a topic name, or a subheading: translate it just as briefly. Output only the numbered blocks.")

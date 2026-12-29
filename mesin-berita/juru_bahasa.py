@@ -14,6 +14,7 @@ if sys.argv[1] == "cari":
     l = [(n[:-5], json.loads(m)) for n, m in portal.indeks("a/")]
     l = sorted(((s, m, [b for b in LAIN if b not in (m.get("bh") or [])]) for s, m in l if m.get("s") == "published"), key=lambda x: x[1]["d"], reverse=True)
     ulang = {x for x in os.environ.get("ULANG", "").split(",") if x}  # bahasa yang dikerjakan ulang untuk semua berita, misalnya sesudah modelnya diganti
+    sebelum = os.environ.get("SEBELUM") or "9"   # …atau hanya untuk berita yang tayang sebelum waktu ini (ISO, UTC): terjemahan dari model lama
     catatan = portal.baca("mesin/bahasa.json") or {}; cocok, dulu, tukar = (catatan.get("a") or {}) if catatan.get("v") == 2 else {}, catatan.get("tukar") or {}, {}   # {slug: bahasa}: yang terbukti cocok, yang pernah tertukar, dan yang tertukar sekarang
     for x in os.environ.get("CATAT", "").split(): s, _, b = x.partition(":"); dulu[s] = sorted({*dulu.get(s, []), *(y for y in b.split(",") if y in LAIN)})
 
@@ -35,7 +36,7 @@ if sys.argv[1] == "cari":
     if nilai: print("judul paling jauh dari isinya:", *sorted(nilai)[:14], sep="\n  ")
     print(f"dicocokkan dengan edisi Inggris: {sum(map(len, cocok.values()))} terjemahan cocok, {sum(map(len, tukar.values()))} tidak")
     if os.environ.get("HANYA_PERIKSA"): sys.exit()
-    kurang = [(s, m, ke + [b for b in LAIN if b not in ke and (b in ulang or b in tukar.get(s, []))]) for s, m, ke in l]; kurang = [x for x in kurang if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
+    kurang = [(s, m, ke + [b for b in LAIN if b not in ke and (b in ulang and m["d"] < sebelum or b in tukar.get(s, []))]) for s, m, ke in l]; kurang = [x for x in kurang if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
     for s, m, ke in kurang:
         a = portal.baca(f"a/{s}.json")
         if a and a.get("body_en"): tugas.append({"id": s, "dari": "en", "dari_tn": "id", "ke": ke, "t": a["t_en"], "e": a["e_en"], "tn": a["tn_en"] if a.get("tn_en") and len(a["tn_en"]) == len(a.get("tg") or []) else a.get("tg") or [], "body": a["body_en"], "nama": bool(a.get("tg")) and len(a.get("tn_en") or []) != len(a["tg"])})
