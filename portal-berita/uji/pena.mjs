@@ -1,0 +1,21 @@
+/** Uji pintu model bahasa (src/pena.js): kunci tersimpan terenkripsi, batas gratis dihormati, kunci tidak pernah keluar. */
+import { createHmac } from 'node:crypto';
+import { R2 } from './r2.mjs';
+const { tulis, simpanKunci, daftarKunci, hapusKunci, bacaBatas } = await import('../src/pena.js'), { default: situs } = await import('../dist/_worker.js/index.js');
+let gagal = 0, n = 0; const ok = (nama, v, x = '') => { n += 1; if (!v) { gagal += 1; console.log('GAGAL', nama, x); } };
+const DATA = R2(), env = { DATA, KUNCI_DATA: 'rahasia-uji', ADMIN_PASSWORD: 'sandi-uji-12345', SITE_NAME: 'Media Bahari', SITUS: 'https://mediabahari.id' }, K1 = `AIza${'a'.repeat(35)}`, K2 = `AQ.${'b'.repeat(40)}`;
+const jawab = (s, t, h = {}) => async (u, o) => { terakhir = { u, o }; return new Response(t, { status: s, headers: h }); }; let terakhir;
+ok('tanpa kunci', (await tulis(env, { prompt: 'x' })).status === 503); ok('kunci asal ditolak', (await simpanKunci(env, 'rahasia')).error);
+ok('kunci tersimpan', (await simpanKunci(env, ` ${K1} `, 'uji')).ok && (await simpanKunci(env, K1, 'uji')).n === 1 && (await simpanKunci(env, K2, 'cadangan')).n === 2);
+const isi = await (await DATA.get('kunci/ai.json')).text(); ok('kunci tidak terbaca di R2', !isi.includes(K1) && !isi.includes(K2) && !JSON.stringify(await daftarKunci(env)).includes('AIza'));
+const SSE = 'data: {"candidates":[{"content":{"parts":[{"text":"si"}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"ap"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2}}\n\n';
+let r = await tulis(env, { prompt: 'halo', system: 'sopan', maxTokens: 99999 }, jawab(200, SSE)), b = JSON.parse(terakhir.o.body); ok('diteruskan mengalir', r.status === 200 && r.headers.get('content-type') === 'text/event-stream' && await r.text() === SSE); ok('kunci pertama dipakai', terakhir.o.headers['x-goog-api-key'] === K1 && /gemma-4-31b-it:streamGenerateContent/.test(terakhir.u) && b.generationConfig.maxOutputTokens === 16384);
+ok('model lain ditolak', (await tulis(env, { prompt: 'x', model: 'gemini-3-pro' }, jawab(200, SSE))).status === 400); ok('naskah terlalu panjang', (await tulis(env, { prompt: 'x'.repeat(90001) })).status === 400);
+r = await tulis(env, { prompt: 'x' }, jawab(429, '{"error":{"details":[{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier","retryDelay":"17s"}]}}')); let j = await r.json(); ok('batas menit', r.status === 429 && !j.harian && j.detik === 17, JSON.stringify(j));
+ok('batas harian', bacaBatas('GenerateRequestsPerDayPerProjectPerModel-FreeTier').harian); r = await tulis(env, { prompt: 'x' }, jawab(500, '{}')); ok('Google sibuk', r.status === 503 && (await r.json()).error === 'sibuk'); ok('kunci belum dianggap mati', (await daftarKunci(env)).every((x) => !x.m));
+r = await tulis(env, { prompt: 'x' }, jawab(400, `{"error":{"message":"API key not valid ${K1}"}}`)); j = await r.json(); ok('kunci mati ditandai', r.status === 503 && /kunci/.test(j.error) && !JSON.stringify(j).includes('AIza') && (await daftarKunci(env)).filter((x) => x.m).length === 1);
+await tulis(env, { prompt: 'x' }, jawab(200, SSE)); ok('cadangan menggantikan', terakhir.o.headers['x-goog-api-key'] === K2); ok('hapus', await hapusKunci(env, (await daftarKunci(env))[0].s) && (await daftarKunci(env)).length === 1);
+const g = (h, d) => situs.fetch(new Request('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(d) }), env, { waitUntil() {} }), T = { authorization: `Bearer ${createHmac('sha256', env.ADMIN_PASSWORD).update('mesin').digest('base64')}` };
+ok('pintu tertutup tanpa tanda', (await g({}, { act: 'tulis', prompt: 'x' })).status === 401); r = await (await g(T, { act: 'kunci-cek' })).json(); ok('pintu menghitung kunci', r.ok && r.n === 1); ok('pintu menyimpan kunci', (await (await g(T, { act: 'kunci-ai', k: K1, asal: 'uji' })).json()).ok);
+ok('kunci tidak bisa dibaca lewat pintu', (await g(T, { act: 'baca', k: 'kunci/ai.json' })).status !== 200);
+console.log(gagal ? `${gagal} dari ${n} pemeriksaan pena GAGAL` : `Semua ${n} pemeriksaan pena lulus`); process.exit(gagal ? 1 : 0);

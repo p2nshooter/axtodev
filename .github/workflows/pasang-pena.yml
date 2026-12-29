@@ -1,0 +1,20 @@
+name: Pasang kunci pena
+# Satu kunci Gemini API gratis di proyek Google pemilik untuk mesin berita, disimpan terenkripsi di R2 Media Bahari (ops/pasang-pena.mjs).
+# Boleh diulang kapan saja; penjaga menjalankannya bila pintu pena menjawab tidak punya kunci.
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+concurrency: {group: pasang-pena, cancel-in-progress: false}
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node ops/pasang-pena.mjs
+        env:
+          CID: ${{ secrets.COLAB_CLIENT_ID }}
+          CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
+          RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
+          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
