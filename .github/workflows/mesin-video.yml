@@ -16,7 +16,7 @@ on:
       jenis: {description: 'jenis video', type: choice, options: [pendek, kabar, bersih], default: pendek}
       jumlah: {description: 'berapa video pendek; untuk bersih: id videonya', default: '1'}
       unggah: {description: 'unggah ke YouTube', type: boolean, default: true}
-permissions: {contents: read}
+permissions: {contents: read, id-token: write}   # id-token: bukti diri untuk pintu penulis (mesin-berita/pena.py)
 concurrency: {group: mesin-video, cancel-in-progress: false}
 jobs:
   video:

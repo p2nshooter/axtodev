@@ -9,8 +9,7 @@ import { baca, depan, tayang, targetMenu } from './data.js';
 export const JADWAL = ['03.07', '07.07', '11.07', '15.07', '19.07', '22.07'];
 const ANGGOTA = [
   ['perancang', 'indeks', 'Perancang', 'Membaca umpan berita dunia dan kata yang ramai dicari, lalu memilih topik paling hangat untuk setiap menu', 'topik dipilih'],
-  ['tulis_awan', 'pena', 'Juru tulis 1', 'Menulis berita panjang dari beberapa sumber dan memeriksa faktanya', 'naskah jadi'],
-  ['tulis_gpu', 'pena', 'Juru tulis 2', 'Menulis berita panjang dari beberapa sumber dan memeriksa faktanya', 'naskah jadi'],
+  ['tulis', 'pena', 'Juru tulis', 'Menulis berita panjang dari beberapa sumber dan memeriksa faktanya', 'naskah jadi'],
   ['pelukis', 'kuas', 'Pelukis', 'Melukis dua ilustrasi untuk setiap berita', 'gambar jadi'],
   ['bahasa', 'bola', 'Juru bahasa', 'Menerjemahkan isi berita ke bahasa Mandarin, Spanyol, Arab, dan Hindi', 'terjemahan jadi'],
   ['penerbit', 'bagikan', 'Penerbit', 'Menayangkan berita begitu enam bahasa dan gambarnya lengkap', 'berita tayang'],

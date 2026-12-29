@@ -14,7 +14,7 @@ Menu, target, dan nama situs dibaca dari pengaturan portal; tidak ada yang ditul
 import collections, concurrent.futures as cf, datetime as dt, email.utils, html, itertools, json, math, os, re, threading, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 from xml.etree import ElementTree as ET
 
-import awan, portal
+import awan, pena, portal
 
 WIB = dt.timezone(dt.timedelta(hours=7))
 KINI = dt.datetime.now(WIB)
@@ -252,7 +252,9 @@ def kelompokkan(semua, ramai, wiki):
 
 # ── 3. redaktur ──
 def tanya_json(sistem, isi_, n):
-    t = awan.tanya([{"role": "system", "content": sistem}, {"role": "user", "content": isi_}], n, True, 0.2); return json.loads(t[t.find("{"):t.rfind("}") + 1])
+    try: t = pena.tanya(sistem, isi_, n + 200, True, 0.2, pena.CEPAT, 4)
+    except Exception as e: print("pintu penulis:", type(e).__name__, str(e)[:80]); t = awan.tanya([{"role": "system", "content": sistem}, {"role": "user", "content": isi_}], n, True, 0.2)
+    return json.loads(t[t.find("{"):t.rfind("}") + 1])
 
 
 def redaktur(calon, menu, uraian):
@@ -431,7 +433,7 @@ def utama():
     peta["redaktur"] = {"dinilai": len(nilai), "calon": len(calon)}; json.dump(peta, open("rencana.json", "w"), ensure_ascii=False)
     print(f"rencana: {pokok} berita + {len(briefs) - pokok} cadangan, {sum(b['dunia'] for b in briefs)} dari luar Indonesia ·", {m: perlu[m] for m in menu if perlu[m]})
     for b in briefs: print(f"  {'cadangan' if b['cadangan'] else 'utama   '} {b['s']:3d} {b['kategori']:15s} {b['judul'][:88]} · {len(b['refs'])} sumber, {sum(len(r['teks'].split()) for r in b['refs'])} kata")
-    print(awan.catatan()); return pokok
+    print(pena.catatan(), "|", awan.catatan()); return pokok
 
 
 if __name__ == "__main__":

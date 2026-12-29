@@ -30,14 +30,8 @@ def unggah(lokal, jauh, coba=3):
 def mulai(tugas):
     sini = os.path.dirname(os.path.abspath(__file__))
     with open("/tmp/tugas.json", "w") as f: json.dump(tugas, f, ensure_ascii=False)
-    for a, b in ((sini + "/pabrik.py", "/content/pabrik.py"), (sini + "/juru_tulis.py", "/content/juru_tulis.py"), ("/tmp/tugas.json", "/content/tugas.json")):
+    for a, b in ((sini + "/pabrik.py", "/content/pabrik.py"), (sini + "/juru_tulis.py", "/content/juru_tulis.py"), (sini + "/bahasa.py", "/content/bahasa.py"), ("/tmp/tugas.json", "/content/tugas.json")):
         if not unggah(a, b): sys.exit(1)
-
-
-def susulan(isi):
-    """Berkas tambahan untuk pabrik yang sudah berjalan; ditulis dengan nama sementara supaya tidak terbaca setengah jadi."""
-    with open("/tmp/susulan.json", "w") as f: json.dump(isi, f, ensure_ascii=False)
-    return unggah("/tmp/susulan.json", "/content/susulan.tmp") and "beres" in jalankan("import os\nos.replace('/content/susulan.tmp', '/content/susulan.json')\nprint('beres')\n")[1]
 
 
 def nyalakan():

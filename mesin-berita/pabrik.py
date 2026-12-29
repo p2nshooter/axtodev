@@ -6,13 +6,15 @@ Membaca /content/tugas.json dan menulis setiap hasil begitu selesai ke /content/
 menayangkannya tanpa menunggu yang lain:
 
   terjemah   [{id, dari, ke: [bahasa], t, e, tn: [topik], body}]   ->  <id>.<bahasa>.json {t, e, tn, body}
-  berita     {briefs, jatah: {menu: jumlah}, susulan: true bila runner masih menulis sebagian}
+  lukis      [naskah]                                              ->  hanya gambarnya: dipakai saat jatah gratis Workers AI habis
+  berita     {briefs, topik, penulis}                              ->  semuanya di GPU: dipakai saat pintu penulis (pena.py) tertutup
              juru tulis  -> <id>.naskah.json (juru_tulis.py) atau <id>.tolak.json {sebab}
              pelukis     -> <nama>-1.webp, <nama>-2.webp, versi kecil, versi media sosial, naskah asli bersih, <id>.gambar.json
              juru bahasa -> <id>.<bahasa>.json {body}
 
 Setiap terjemahan diperiksa: aksaranya benar, angkanya lengkap, panjangnya wajar, jumlah paragrafnya sama. Yang tidak lolos diulang, lalu dilewati."""
 import concurrent.futures as cf, json, os, re, shutil, subprocess, sys, threading, time, unicodedata, urllib.request
+from bahasa import BHS, KET, potong, wajar
 
 T0 = float(os.environ.get("MULAI") or time.time())
 OUT = os.environ.get("OUT_DIR") or "/content/hasil"
@@ -65,45 +67,6 @@ def tanya(model, isi, n=1200, suhu=0.1, fmt=None, sistem=None):
 
 
 # ── juru bahasa ──
-BHS = {"id": ("Indonesian", "id"), "en": ("English", "en"), "zh": ("Chinese", "zh-Hans"), "es": ("Spanish", "es"), "ar": ("Arabic", "ar"), "hi": ("Hindi", "hi")}
-AKSARA = {"zh": r"[\u4e00-\u9fff]", "ar": r"[\u0600-\u06ff]", "hi": r"[\u0900-\u097f]"}
-# kata tugas: tanda bahwa teks beraksara Latin memang dalam bahasa tujuannya
-KATA = {"es": "de la que el en los las por con para una del se su al como más fue han entre sobre", "en": "the of and to in for that with was were is by from on as at has have",
-        "id": "yang dan di dari untuk dengan pada ini itu akan tidak dalam oleh juga telah"}
-# panjang wajar (huruf) dibanding teks Inggris atau Indonesianya
-RASIO = {"zh": (0.2, 0.75), "es": (0.75, 1.7), "ar": (0.55, 1.4), "hi": (0.65, 1.7), "en": (0.6, 1.6), "id": (0.6, 1.6)}
-
-
-def wajar(asli, hasil, bs, singkat=False):
-    """Kosong bila hasilnya baik, atau alasan penolakannya."""
-    if not hasil: return "kosong"
-    if re.search(r"(?i)\b(here is the translation|translation:|as an ai|i cannot)\b|```", hasil): return "catatan model"
-    huruf = re.findall(r"[^\W\d_]", hasil)
-    if bs in AKSARA:
-        # singkatan dan nama merek boleh tetap Latin; satu nama yang seluruhnya singkatan juga
-        n = len(re.findall(AKSARA[bs], hasil)); perlu = 0.55 if bs == "zh" else 0.7
-        if huruf and n / len(huruf) < perlu and not (singkat and re.fullmatch(r"[A-Z0-9 .&/-]{2,}", asli)): return f"aksara {n}/{len(huruf)}"
-    elif not singkat and len(hasil) > 160:
-        w = re.findall(r"[^\W\d_]+", hasil.lower()); ada = sum(x in KATA[bs].split() for x in w) / max(1, len(w))
-        lain = max(sum(x in KATA[k].split() for x in w) / max(1, len(w)) for k in KATA if k != bs)
-        if ada < 0.12 or lain > ada: return f"bahasa {ada:.2f}/{lain:.2f}"
-    if len(asli) > 60:
-        a, b = RASIO[bs]; r = len(hasil) / len(asli)
-        if not a <= r <= b: return f"panjang {r:.2f}"
-    if re.search(r"(.{12,}?)\1{3,}", hasil): return "berulang"
-    if not singkat:
-        # angka tiga digit ke atas wajib ikut; keterangan dalam kurung tidak boleh ditambah sendiri oleh model
-        hilang = angka(asli) - angka(hasil); kurung = lambda t: len(re.findall(r"[(（]", t))
-        if len(hilang) > (1 if bs in ("zh", "ar", "hi") else 0) + len(angka(asli)) // 5: return f"angka hilang {len(hilang)}"
-        if kurung(hasil) > kurung(asli) + (1 if bs == "zh" else 0): return "tambahan kurung"
-    return ""
-
-
-def angka(t):
-    """Angka tiga digit ke atas dalam digit Latin, tanpa pemisah ribuan; ribuan dan jutaan yang ditulis dengan kata tidak dihitung."""
-    t = "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in t); return {x for x in (re.sub(r"\D", "", x) for x in re.findall(r"\d[\d.,٬٫]*\d", t)) if len(x) >= 3 and not x.endswith("000")}
-
-
 def terjemahkan(model, teks, dari, ke, singkat=False):
     """Satu potong teks; tiga kali coba. Hasil None bila tetap tidak baik."""
     (a, ak), (b, bk) = BHS[dari], BHS[ke]
@@ -117,21 +80,6 @@ def terjemahkan(model, teks, dari, ke, singkat=False):
         if not sebab: return h
     with kunci: hitung[f"gagal {ke} {sebab.split()[0]}"] = hitung.get(f"gagal {ke} {sebab.split()[0]}", 0) + 1
     return None
-
-
-KET = {"id": "Ilustrasi AI bergaya animasi", "en": "AI illustration, anime style", "zh": "AI 插图，动画风格", "es": "Ilustración de IA, estilo anime", "ar": "رسم توضيحي بالذكاء الاصطناعي بأسلوب الأنمي", "hi": "एआई चित्रण, एनीमे शैली"}
-
-
-def potong(body, maks=1500):
-    """Paragraf berurutan digabung sampai `maks` huruf; tanda subjudul, daftar, dan kutipan dilepas dulu lalu dipasang lagi. Gambar berdiri sendiri: [(None, alamat)]."""
-    kel, kini, n = [], [], 0
-    for x in [x.strip() for x in re.split(r"\n\s*\n", body) if x.strip()]:
-        g = re.fullmatch(r"!\[[^\]]*\]\((/media/[\w.-]+)\)", x)
-        if g: kel += [kini] * bool(kini) + [[(None, g[1])]]; kini, n = [], 0; continue
-        m = re.match(r"(### |## |> |- )?(.*)", x, re.S)
-        if kini and n + len(x) > maks: kel.append(kini); kini, n = [], 0
-        kini.append((m[1] or "", m[2].replace("\n", " ") if (m[1] or "")[:1] == "#" else m[2])); n += len(x)
-    return kel + ([kini] if kini else [])
 
 
 class Jadi:
@@ -264,13 +212,6 @@ def produksi(tugas):
     # model penerjemah diunduh selagi juru tulis bekerja, sesudah model penulisnya sendiri
     tarik = threading.Thread(target=lambda: (time.sleep(200 if tugas.get("briefs") else 0), unduh("translategemma:4b"))); tarik.start()
     naskah = menulis(tugas) if tugas.get("briefs") else []
-    if tugas.get("susulan"):  # naskah dari Workers AI yang ditulis runner; yang gagal di sana ditulis di sini
-        batas = time.time() + 900
-        while not os.path.exists("/content/susulan.json") and time.time() < batas: time.sleep(5)
-        if os.path.exists("/content/susulan.json"):
-            x = json.load(open("/content/susulan.json")); log("dari runner:", len(x["naskah"]), "naskah,", len(x["briefs"]), "topik dikembalikan")
-            if x["briefs"]: naskah += menulis({**tugas, "briefs": x["briefs"], "menit_tulis": (time.time() - T0) / 60 + 15})
-            naskah += x["naskah"]
     if not naskah: log("tidak ada naskah"); srv.terminate(); return
     naskah.sort(key=lambda h: -h["pn"]); tarik.join(); srv.terminate(); srv.wait(60); latar.join(900)
     # melukis di proses tersendiri: seluruh memori GPU-nya pasti kembali sebelum juru bahasa mulai
@@ -284,6 +225,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["lukis"]:
 elif __name__ == "__main__":
     try:
         if TUGAS.get("berita"): produksi(TUGAS["berita"])
+        if TUGAS.get("lukis"): siapkan_lukis(); melukis(TUGAS["lukis"])
         if TUGAS.get("terjemah"): srv = nyalakan(PARALEL, 4096); terjemah(TUGAS["terjemah"]); srv.terminate()
     except BaseException as e: log("berhenti:", type(e).__name__, str(e)[:300]); raise
     finally:
