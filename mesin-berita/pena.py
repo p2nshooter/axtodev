@@ -17,6 +17,7 @@ KELAS = {
 KECIL = ("gemini-3.8-flash", "gemini-3.6-flash")   # jatahnya hanya 20 permintaan sehari
 BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek
 _g, _t = threading.Lock(), {}
+BATAS = [float("inf")]   # sesudah waktu ini tidak ada permintaan baru: satu giliran tidak pernah melewati waktunya
 _m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0, "sibuk": 0, "ber": 0} for m in (*KELAS[KUAT], *BANTU)}
 
 
@@ -67,6 +68,7 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=24)
     """Jawaban sebagai teks. Tanda tangan sama dengan juru_tulis.py; `model` adalah kelasnya: KUAT untuk menulis, CEPAT untuk pekerjaan ringan."""
     sebab, kelas, separuh, putus = "", model if model in KELAS else KUAT, "", 0
     for i in range(coba):
+        if time.time() > BATAS[0]: raise Habis("waktu giliran ini habis")
         m, tunggu = _pilih(kelas, (len(sistem) + len(isi)) / 2.6 + n)
         if not m: raise Habis("batas gratis hari ini habis")
         if tunggu > 0: time.sleep(min(tunggu, 90) + random.random() * 2)

@@ -9,14 +9,14 @@ on:   # waktunya diatur ops/jam.mjs
     inputs:
       jumlah: {description: 'paling banyak berita di giliran ini (kosong: secukupnya, maks. 28)', default: ''}
       per_menu: {description: 'target per menu hari ini (kosong: dari portal)', default: ''}
-      menit: {description: 'batas menit satu giliran', default: '110'}
+      menit: {description: 'batas menit satu giliran', default: '150'}
       coba: {description: 'hanya mencoba: berapa berita ditulis dan diterjemahkan tanpa ditayangkan (kosong: giliran biasa)', default: ''}
 permissions: {contents: read, id-token: write, actions: write}   # id-token: bukti diri untuk pintu penulis dan akun kedua; actions: pengatur jadwal
 concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji-tim' || '' }}", cancel-in-progress: false}   # bergantian dengan juru bahasa; uji di cabang tidak menghalangi
 jobs:
   giliran:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 185
     defaults: {run: {working-directory: mesin-berita}}
     env:
       PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
@@ -28,7 +28,7 @@ jobs:
       COLAB_CLI_PUBLIC_API: '1'
       JUMLAH: ${{ inputs.jumlah }}
       PER_MENU: ${{ inputs.per_menu }}
-      MENIT: ${{ inputs.menit || '110' }}
+      MENIT: ${{ inputs.menit || '150' }}
       LUKIS_CPU: '1'
       COBA: ${{ inputs.coba }}
     steps:
