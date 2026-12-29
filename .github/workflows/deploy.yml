@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     # Media Bahari punya workflow sendiri; perubahannya tidak menyentuh platform axto.dev
-    paths-ignore: ['portal-berita/**', 'mesin-berita/**', 'mesin-video/**', 'nft-bahari/**', '.github/workflows/portal-berita.yml', '.github/workflows/rawat-berita.yml', '.github/workflows/mesin-berita.yml', '.github/workflows/juru-bahasa.yml', '.github/workflows/atur-bahari.yml', '.github/workflows/mesin-video.yml', '.github/workflows/nft-bahari.yml']
+    paths-ignore: ['portal-berita/**', 'mesin-berita/**', 'mesin-video/**', 'nft-bahari/**', '.github/workflows/portal-berita.yml', '.github/workflows/rawat-berita.yml', '.github/workflows/mesin-berita.yml', '.github/workflows/tim-berita.yml', '.github/workflows/juru-bahasa.yml', '.github/workflows/atur-bahari.yml', '.github/workflows/mesin-video.yml', '.github/workflows/nft-bahari.yml']
   workflow_dispatch: {}
 concurrency:
   group: deploy-production

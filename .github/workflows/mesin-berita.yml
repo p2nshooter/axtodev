@@ -6,11 +6,9 @@ name: Mesin berita Media Bahari
 # berita hari ini di setiap menu situs dan hanya mencari kekurangannya: giliran pagi 1 per menu, sore dan malam sampai 2 per menu.
 # Alur: RSS berita asli per menu -> tolak yang sudah tayang -> GPU Colab (Ollama menulis ID+EN dari sumber, SDXL-Lightning melukis)
 # -> tolak judul ganda -> terbit ke situs -> catatan .ipynb di cabang colab-hasil (dibuka di Colab).
+# Sejak 29 Des 2026 tugasnya diambil alih tim-berita.yml (enam bahasa, sumber dunia, 100 berita sehari). Alur ini tidak berjadwal lagi;
+# hanya dipakai untuk menarik berita mesin ke draf (masukan „tarik“).
 on:
-  schedule:
-    - cron: '30 21 * * *' # 04.30 WIB
-    - cron: '30 6 * * *'  # 13.30 WIB
-    - cron: '0 12 * * *'  # 19.00 WIB: hanya bekerja bila masih ada menu yang kurang dari 2 berita hari ini
   workflow_dispatch:
     inputs:
       per_menu: { description: "berita per menu hari ini (kosong: pagi 1, mulai pukul 12.00 WIB 2)", default: "" }

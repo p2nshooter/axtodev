@@ -53,7 +53,7 @@ export async function umpan(env, asal, p, bs = '') {
   // isi lengkap satu berita sebagai teks polos, untuk autopost (Facebook dan lainnya memuat isi beritanya, bukan hanya tautan)
   const q = /^\/isi\/([a-z0-9-]+)\.json$/.exec(p); if (q) {
     const a = await satu(env, q[1]); if (!a || !tayang(a)) return null;
-    const polos = (t) => String(t || '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !/^!\[|^https:\/\/(?:www\.|m\.)?youtu/.test(x)).map((x) => x.replace(/^(?:## |> )/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).join('\n\n'), r = teks(JSON.stringify({ id: a.slug, url: `${asal}/berita/${a.slug}`, title: a.t, summary: a.e, content_text: polos(a.body), image: gambar(asal, a.i) || undefined, date_published: iso(a.d), tags: [a.c, ...topikDari(a)], sources: (a.refs || []).map((x) => x.n) }), 'application/json');
+    const polos = (t) => String(t || '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !/^!\[|^https:\/\/(?:www\.|m\.)?youtu/.test(x)).map((x) => x.replace(/^(?:#{2,3} |> )/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')).join('\n\n'), r = teks(JSON.stringify({ id: a.slug, url: `${asal}/berita/${a.slug}`, title: a.t, summary: a.e, content_text: polos(a.body), image: gambar(asal, a.i) || undefined, date_published: iso(a.d), tags: [a.c, ...topikDari(a)], sources: (a.refs || []).map((x) => x.n) }), 'application/json');
     r.headers.set('x-robots-tag', 'noindex'); return r;
   }
   // umpan autopost aisign: gambar JPEG, menu, topik, dan alamat isi lengkap setiap berita

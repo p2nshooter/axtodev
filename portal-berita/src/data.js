@@ -106,7 +106,7 @@ export async function berita(env, bs = '') {
   const l = (await depan(env)).a.filter(tayang); if (!bs) return l;
   if (bs === 'en') return l.map(inggris).filter(Boolean);
   const p = (await baca(env, PETA(bs), 20))?.a || {};
-  return l.filter((a) => p[a.slug]).map((a) => ({ ...a, t: p[a.slug][0], e: p[a.slug][1], tn: p[a.slug][2] }));
+  return l.filter((a) => p[a.slug] && a.bh?.includes(bs)).map((a) => ({ ...a, t: p[a.slug][0], e: p[a.slug][1], tn: p[a.slug][2] }));
 }
 /** Simpan satu terjemahan dan catat judulnya di peta bahasa itu. */
 export async function simpanBahasa(env, bs, slug, m, body) {

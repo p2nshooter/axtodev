@@ -3,13 +3,13 @@ import { pl } from './bahasa.js';
 /** Kanal bawaan: nama Inggris, uraian pendek, dan uraian Inggris (dipakai di halaman kanal dan mesin pencari). Kanal baru dari portal tetap jalan. */
 export const KANAL = {
   nasional: ['National', 'Kabar nasional terkini: kebijakan pemerintah, hukum, transportasi, dan peristiwa penting dari seluruh Indonesia.', 'National news from Indonesia: government policy, law, transport, and the events that matter across the country.'],
-  bahari: ['Maritime', 'Berita laut Indonesia: pelabuhan, pelayaran, nelayan, keselamatan kapal, cuaca laut, dan ekonomi pesisir.', 'Indonesia’s sea: ports, shipping, fishing communities, vessel safety, marine weather, and the coastal economy.'],
-  daerah: ['Regions', 'Peristiwa dari provinsi, kota, dan kabupaten di seluruh Indonesia, dari Sabang sampai Merauke.', 'Stories from the provinces, cities, and regencies of Indonesia, from Sabang to Merauke.'],
-  'layanan-publik': ['Public Services', 'Informasi layanan publik: transportasi, tarif, administrasi, kesehatan, dan bantuan yang perlu diketahui warga.', 'Public services: transport, fares, paperwork, health, and assistance residents should know about.'],
+  bahari: ['Maritime', 'Berita laut dunia: pelabuhan, pelayaran, nelayan, keselamatan kapal, cuaca laut, dan ekonomi pesisir.', 'The world’s seas: ports, shipping, fishing communities, vessel safety, marine weather, and the coastal economy.'],
+  daerah: ['Regions', 'Peristiwa dari kota, provinsi, dan daerah, di Indonesia maupun di negara lain.', 'Stories from cities, provinces, and regions, in Indonesia and around the world.'],
+  'layanan-publik': ['Public Services', 'Layanan publik di berbagai negara: kesehatan, transportasi, tarif, administrasi, cuaca, dan bantuan yang perlu diketahui warga.', 'Public services around the world: health, transport, fares, paperwork, weather, and assistance people should know about.'],
   'suara-warga': ['Citizens’ Voice', 'Laporan, aspirasi, dan pengalaman warga. Anda juga dapat mengirim kabar dari lingkungan Anda.', 'Reports, hopes, and experiences from residents. You can send news from your own neighbourhood too.'],
-  politik: ['Politics', 'Perkembangan politik Indonesia: pemerintahan, parlemen, partai, dan pemilihan umum.', 'Politics in Indonesia: government, parliament, parties, and elections.'],
+  politik: ['Politics', 'Politik Indonesia dan dunia: pemerintahan, parlemen, partai, pemilihan umum, dan diplomasi.', 'Politics in Indonesia and the world: government, parliament, parties, elections, and diplomacy.'],
   ekonomi: ['Economy', 'Berita ekonomi dan bisnis: harga, pasar, investasi, usaha kecil, dan ekonomi biru.', 'Economy and business: prices, markets, investment, small enterprises, and the blue economy.'],
-  internasional: ['World', 'Peristiwa dunia dan pelayaran internasional yang berdampak bagi Indonesia.', 'World events and international shipping news that matter to Indonesia.'],
+  internasional: ['World', 'Peristiwa dunia: diplomasi, keamanan, kemanusiaan, lingkungan, dan pelayaran internasional.', 'World events: diplomacy, security, humanitarian affairs, the environment, and international shipping.'],
   olahraga: ['Sports', 'Hasil pertandingan, transfer, dan kabar atlet Indonesia maupun dunia.', 'Results, transfers, and news about Indonesian and international athletes.'],
   teknologi: ['Technology', 'Gawai, internet, keamanan siber, dan inovasi digital.', 'Devices, the internet, cyber security, and digital innovation.'],
   'gaya-hidup': ['Lifestyle', 'Hiburan, kesehatan, psikologi, perjalanan, dan keseharian.', 'Entertainment, health, psychology, travel, and everyday life.'],

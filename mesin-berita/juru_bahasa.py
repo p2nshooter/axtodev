@@ -38,7 +38,7 @@ def terima(p):
     if jadi[s] == perlu[s]: catat(s)
 
 
-gpu.mulai({"terjemah": tugas, "menit": menit - 6, "paralel": int(os.environ.get("PARALEL") or 10)})
+gpu.mulai({"terjemah": tugas, "menit": menit - 6, "paralel": int(os.environ.get("PARALEL") or 10)}); gpu.nyalakan()
 tuntas = gpu.pantau(terima, menit)
 for s in jadi:
     if jadi[s] and jadi[s] != perlu[s] or s in nama and not jadi[s]: catat(s)

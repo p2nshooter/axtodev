@@ -60,3 +60,5 @@
     const wadah = $('[data-foto]'), foto = el.photo; foto.addEventListener('change', async () => { const b = foto.files[0], s = $('[data-unggah]'), g = $('img', wadah); if (!b) return; s.textContent = 'Mengunggah foto'; try { const u = await unggah(b); el.image.value = u; foto.value = ''; g.src = u; g.hidden = false; s.textContent = 'Foto terpasang. Isi keterangan dan sumbernya.'; cek(); } catch (e) { s.textContent = e.message; } });
   }
 })();
+// halaman Tim berita menyegarkan diri selagi tim bekerja
+{ const s = document.querySelector('[data-segar]'); if (s) setInterval(() => { if (!document.hidden) location.reload(); }, s.dataset.segar * 1000); }

@@ -32,6 +32,7 @@ export function blok(t, bs = '') {
   return String(t || '').replace(/Media Bahri/g, 'Media Bahari').split(/\n\s*\n/).map((x) => x.replace(/^\n+|\s+$/g, '')).filter(Boolean).map((x) => {
     const yt = /^https:\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/))([\w-]{11})\S*$/.exec(x.trim()); if (yt) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" title="Video" loading="lazy" allowfullscreen></iframe></div>`;
     const g = /^!\[([^\]]*)\]\((\/media\/[\w.-]+)\)$/.exec(x.trim()); if (g) return `<figure><img src="${g[2]}" srcset="${varian(g[2], '-k.webp')} 400w, ${g[2]} 1200w" sizes="(max-width:760px) 100vw, 720px" alt="${esc(g[1])}" width="1200" height="675" loading="lazy" decoding="async"><figcaption>${esc(g[1])}</figcaption></figure>`;
+    if (x.startsWith('### ')) return `<h3>${sebaris(x.slice(4), bs)}</h3>`;
     if (x.startsWith('## ')) return `<h2>${sebaris(x.slice(3), bs)}</h2>`;
     if (x.startsWith('> ')) return `<blockquote>${sebaris(x.slice(2), bs)}</blockquote>`;
     const baris = x.split('\n'); if (baris.every((b) => BUTIR.test(b))) return senarai(baris, bs);
