@@ -37,7 +37,7 @@ async function denyut(req, env, asal) {
 }
 /** Kembali dari halaman izin Facebook, Threads, Pinterest, atau LinkedIn. Halamannya membuka portal lagi dari situs sendiri, supaya tanda masuknya ikut. */
 async function kembaliSosial(env, p, q) {
-  const r = /^(?:facebook|instagram|threads|linkedin|pinterest|en)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
+  const r = /^(?:facebook|instagram|threads|linkedin|mb|en)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
   return new Response(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="${r.ok ? 3 : 9};url=${esc(ke)}"><title>${r.ok ? 'Tersambung' : 'Belum tersambung'}</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${r.ok ? 'Tersambung' : 'Belum tersambung'}</h1><p>${esc(r.teks)}</p><p><a href="${esc(ke)}">Kembali ke portal</a></p></body></html>`, { status: r.ok ? 200 : 400, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
 }
 /** APK terbaru dari R2 (dibangun workflow aplikasi-android.yml); alamatnya tetap, isinya mengikuti versi terakhir. */
@@ -97,7 +97,7 @@ async function jawab(req, env, ctx) {
   }
   if (p.startsWith('/film/')) return film(req, env, p);
   if (p.startsWith('/api/sosial/kembali/') && !kirim) return kembaliSosial(env, p.slice(20), u.searchParams);
-  if (p === '/en' && !kirim && /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '')) return kembaliSosial(env, 'en', u.searchParams);   // Pinterest
+  if (/^\/(?:en|pinterest\/callback)$/.test(p) && !kirim && /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '')) return kembaliSosial(env, p === '/en' ? 'en' : 'mb', u.searchParams);   // Pinterest
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p.startsWith('/api/karya/')) return (await import('./karya.js')).layanan(req, env, ctx, p, u);

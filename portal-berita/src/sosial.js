@@ -39,9 +39,9 @@ const IZIN = {
 /** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
 const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), 
   // alamat kembali yang terdaftar di aplikasi Meta (pemilik, 29 Des 2026); yang kedua dicoba lewat „Jalur lain“ bila yang pertama ditolak. Sambungan yang diminta diketahui dari state-nya
-  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], pinterest: ['en', 'pinterest'] },
-  // aplikasi Pinterest pemilik mendaftarkan halaman Inggris situs ini sebagai alamat kembalinya (index.js menangkapnya)
-  alamatKembali = (j) => ({ en: 'https://mediabahari.id/en', pinterest: 'https://xaa.es/pinterest/callback' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
+  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], pinterest: ['mb', 'en'] },
+  // aplikasi Pinterest pemilik mendaftarkan alamat di situs ini sendiri (index.js menangkapnya)
+  alamatKembali = (j) => ({ mb: 'https://mediabahari.id/pinterest/callback', en: 'https://mediabahari.id/en' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
 export const kembaliDari = (p, r = 0) => alamatKembali(JALUR[p][r] || JALUR[p][0]);
 const LANJUT = { '': 'Baca selengkapnya di mediabahari.id', en: 'Read the full story at mediabahari.id', es: 'Lea la nota completa en mediabahari.id', zh: '阅读全文：mediabahari.id', ar: 'اقرأ الخبر كاملاً في mediabahari.id', hi: 'पूरी ख़बर पढ़ें: mediabahari.id' };
 const TONTON = { '': 'Tonton di mediabahari.id', en: 'Watch at mediabahari.id', es: 'Véalo en mediabahari.id', zh: '观看：mediabahari.id', ar: 'شاهد على mediabahari.id', hi: 'यहाँ देखें: mediabahari.id' };
