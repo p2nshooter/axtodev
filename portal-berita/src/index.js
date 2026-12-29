@@ -3,7 +3,7 @@
  * Halaman publik disimpan CDN (tata.js SIMPAN) sehingga ribuan pembaca tidak menyentuh jatah 100.000 permintaan Functions sehari.
  */
 import { esc, slugify, cut, tgl, json, pindah } from './alat.js';
-import { al, indo, bakukan } from './alamat.js';
+import { al, alBerita, indo, bakukan } from './alamat.js';
 import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
 import { SANDI, siap, pintu, bukaPintu, tanda, kunciIndeks, jaga } from './kunci.js';
@@ -133,8 +133,11 @@ async function jawab(req, env, ctx) {
   else if (a === 'berita') {
     if (!x.kode && slugify(s) !== s) return pindah(al(bs, `/berita/${slugify(bs ? s : decodeURIComponent(s))}`));
     const slug = x.kode ? await dariKode(env, x.kode) : s; r = slug && await H.halBerita(env, asal, slug, bs, minta);
-    // belum diterjemahkan ke bahasa ini: bahasa halaman tidak pernah berganti sendiri, pembaca yang memilih
-    if (!r && slug && bs) { const y = await satu(env, slug); if (y && tayang(y)) r = await H.belumAda(env, asal, y, bs); }
+    if (!r && slug) {
+      const y = await satu(env, slug), g = y && !tayang(y) && y.ke ? await satu(env, y.ke) : null;
+      if (g && tayang(g)) return pindah(alBerita(bs, g.slug)); // salinan ganda yang ditarik: ke berita yang dipertahankan
+      if (bs && y && tayang(y)) r = await H.belumAda(env, asal, y, bs); // belum diterjemahkan ke bahasa ini: bahasa halaman tidak pernah berganti sendiri, pembaca yang memilih
+    }
   } else if (a === 'topik') { const t = x.topik ? await dariTopik(env, bs, x.topik) : slugify(s); r = t && await H.halTopik(env, asal, u, t, bs, minta); }
   else if (a === 'penulis') r = await H.penulis(env, asal, u, slugify(s), bs);
   else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah(al(bs, '/indeks'), 302) : await H.indeks(env, asal, s, bs);
