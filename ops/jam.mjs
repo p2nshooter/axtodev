@@ -60,13 +60,18 @@ async function putaran() {
   if (PW.trim()) await fetch(`${PINTU}/berkas?k=mesin/jam.json`, { method: 'PUT', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(kabar), signal: AbortSignal.timeout(30_000) }).catch(() => null);
   console.log(`${jam(Date.now())} ${JADWAL.map((j) => `${j.nama}: ${j.st}`).join(' · ')}`); return { dinyalakan, sibuk: sibuk.size };
 }
+/** Keadaan autopost untuk catatan: jumlah hari ini, jam terakhir, dan penolakan setiap kanal. */
+async function autopost() {
+  if (!PW.trim()) return; const s = await fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: '{"act":"baca","k":"pos/keadaan.json"}', signal: AbortSignal.timeout(30_000) }).then((r) => r.json()).catch(() => null);
+  console.log(`autopost: denyut ${s?.at ? jam(s.at) : 'belum ada'}${Object.entries(s?.k || {}).map(([k, x]) => ` · ${k} ${x.n || 0} terkirim, terakhir ${x.at ? jam(x.at) : '-'}${x.g ? `, ${String(x.g).replace(/[\w-]{24,}/g, '…').slice(0, 140)}` : ''}`).join('')}`);
+}
 /** Pastikan yang baru dinyalakan benar-benar mendapat pekerjaan; bila hantu, nyalakan lagi. */
 async function pastikan(l) { for (let i = 0; i < 3 && l.length; i += 1) { await tidur(80_000); const lagi = []; for (const j of l) { const r = (await jalanDari(j.alur))[0]; if (r && !r.hantu && (r.status !== 'queued' || Date.now() - r.at < 2 * MENIT)) continue; await nyalakan(j); lagi.push(j); console.log(`${j.nama}: macet sebelum mulai, dinyalakan lagi`); } l = lagi; } }
 /** Jam Cloudflare sedang bekerja? Jalan pengatur yang dinyalakan pemilik token, bukan oleh GitHub sendiri, dalam 25 menit terakhir. */
 async function jamLuar() { const l = (await gh('GET', 'workflows/jam.yml/runs?per_page=10&event=workflow_dispatch')).workflow_runs || []; return l.filter((r) => r.triggering_actor?.type === 'User' && Date.now() - Date.parse(r.created_at) < 25 * MENIT).length >= 2; }
 
 if (process.argv[1]?.endsWith('/ops/jam.mjs')) {
-  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); let galat = 0;
+  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); await autopost(); let galat = 0;
   for (;;) {
     try {
       const { dinyalakan, sibuk } = await putaran(); galat = 0; if (dinyalakan.length) await pastikan(dinyalakan);

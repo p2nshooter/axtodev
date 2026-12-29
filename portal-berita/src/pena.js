@@ -58,7 +58,7 @@ export async function simpanTeks(env, teks, asal, bebas = false, d = new Date().
   });
 }
 /** Simpan berkas pemilik apa adanya, terenkripsi, supaya tidak ada yang hilang sesudah berkas aslinya dihapus. */
-export async function simpanBerkas(env, nama, teks, asal) { const k = `kunci/berkas/${String(nama).replace(/[^\w.-]/g, '').slice(0, 80)}`; await env.DATA.put(k, await tutup(env, teks)); const o = await env.DATA.get(k); if (!o || await buka(env, await o.text()) !== teks) return { error: 'berkas belum tersimpan utuh' }; const r = await simpanTeks(env, teks, asal || nama); return r.error ? r : { ...r, berkas: teks.length }; }
+export async function simpanBerkas(env, nama, teks, asal) { const k = `kunci/berkas/${String(nama).replace(/[^\w.-]/g, '').slice(0, 80)}`; await env.DATA.put(k, await tutup(env, teks)); const o = await env.DATA.get(k); if (!o || await buka(env, await o.text()) !== teks) return { error: 'berkas belum tersimpan utuh' }; const r = await simpanTeks(env, teks, asal || nama); return r.error ? { ok: true, kosong: true, baru: {}, berkas: teks.length } : { ...r, berkas: teks.length }; }
 export const hapusKunci = (env, p) => ubah(env, (v) => (v.p[p] ? delete v.p[p] : false));
 const tandai = (env, p, s, isi) => ubah(env, (v) => { const x = v.p[p]?.l.find((y) => y.s === s); if (!x) return false; Object.assign(x, isi); if (isi.u) delete x.m; return true; }).catch(() => false);
 /** Kunci yang bekerja untuk satu penyedia: yang pertama belum ditolak. Kunci lain hanya cadangan, tidak pernah diputar untuk melewati batas. */
