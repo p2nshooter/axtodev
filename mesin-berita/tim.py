@@ -109,7 +109,7 @@ def jaga_sisa():
 # ── di runner: menulis, menerjemahkan, dan melukis tanpa GPU ──
 def di_runner(f, Habis, utama, cadangan, penulis, penerjemah, alih=None, ringan=None):
     """Tiga kelompok bekerja bersamaan; setiap naskah langsung dilukis dan diterjemahkan begitu jadi."""
-    batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; lukis.BATAS[0] = batas; antre, cad, habis = list(utama), list(cadangan), threading.Event()
+    batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; lukis.BATAS[0] = batas; pena.BATAS[0] = T0 + MENIT * 60 * 0.95; antre, cad, habis = list(utama), list(cadangan), threading.Event()
     P, L, B = cf.ThreadPoolExecutor(penulis), cf.ThreadPoolExecutor(2), cf.ThreadPoolExecutor(penerjemah); belum_hari_ini = lambda: max(0, rencana["target"] - sum(m["ada"] for m in rencana["menu"].values()) - len(gambar))
 
     def melukis(i):
