@@ -1,0 +1,6 @@
+/* Halaman Autopost di portal situs asli: keadaan setiap kanal dan riwayat postingnya (tanpa kunci). */
+const A = 'https://mediabahari.id', UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' };
+let kuki = ''; const w = async (p, o = {}) => { const r = await fetch(A + p, { redirect: 'manual', ...o, headers: { ...UA, origin: A, ...(kuki && { cookie: kuki }) } }), c = r.headers.get('set-cookie'); if (c) kuki = c.split(';')[0]; return r; };
+const P = await (await w('/api/pintu', { method: 'POST' })).text(), m = await w(`${P}/masuk`, { method: 'POST', body: new URLSearchParams({ sandi: process.env.PW.trim() }) }), R = (m.headers.get('location') || '').split('?')[0]; console.log('masuk portal:', m.status, R ? 'berhasil' : 'gagal');
+const h = (await (await w(`${R}?t=pos`)).text()).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<form[\s\S]*?<\/form>/g, ' '), i = h.indexOf('<main'), t = h.slice(i < 0 ? 0 : i).replace(/<a [^>]*href="(https:\/\/[^"]+)"[^>]*>/g, ' [$1] ').replace(/<\/(?:p|li|h2|h3|div|article|section|header)>/g, '\n').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+console.log(t.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 90).join('\n').slice(0, 6500));
