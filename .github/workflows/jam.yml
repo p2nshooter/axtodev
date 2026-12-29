@@ -13,5 +13,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: ops, fetch-depth: 1}
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - run: node ops/jam.mjs
         env: {GH_TOKEN: '${{ github.token }}', PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}'}

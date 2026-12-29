@@ -10,15 +10,15 @@
  *   rapi      topik berita yang belum punya, menu yang berganti nama, IndexNow, catatan lama
  *   karya     gambar dan film berita menjadi karya asli 1/1 beserta harganya, tanda air gambar lama, berkas untuk pembeli (karya.mjs)
  *
- * Token = HMAC-SHA256('mesin') dari kata sandi admin (PW). Repository publik: yang dicetak hanya jumlah.
+ * Tandanya TANDA_PINTU dari ops/pintu.sh. Repository publik: yang dicetak hanya jumlah.
  */
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { slugify, terpotong, tgl, topikDari } from './src/alat.js';
 import { kode, slugU } from './src/alamat.js';
 import { karyaAsli } from './karya.mjs';
 
 const SITUS = process.env.SITUS || 'https://media-bahari.pages.dev', PUBLIK = process.env.PUBLIK || 'https://mediabahari.id', AGEN = 'MediaBahari/1.0 (+https://mediabahari.id)';
-const TOKEN = createHmac('sha256', (process.env.PW || '').trim()).update('mesin').digest('base64'), MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
+const TOKEN = process.env.TANDA_PINTU || '', MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
 const tidur = (ms) => new Promise((s) => setTimeout(s, ms)), sidik = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12);
 
 /** Ambil dengan pengulangan; kesalahan 4xx tidak diulang. */

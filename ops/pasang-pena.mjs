@@ -8,13 +8,12 @@
  *
  * Kunci, token, dan nomor proyek tidak pernah dicetak.
  */
-import { createHmac } from 'node:crypto';
 
-const { CID = '', CSEC = '', RT = '', PW = '' } = process.env, NAMA = 'Media Bahari', KODE = 'mediabahari-berita', PINTU = 'https://media-bahari.pages.dev/api/mesin';
+const { CID = '', CSEC = '', RT = '', TANDA_PINTU = '' } = process.env, NAMA = 'Media Bahari', KODE = 'mediabahari-berita', PINTU = 'https://media-bahari.pages.dev/api/mesin';
 const tidur = (d) => new Promise((s) => setTimeout(s, d * 1e3)), bersih = (s) => String(s || '').replace(/AIza[\w-]+|AQ\.[\w.-]+|[\w-]{24,}/g, '…').replace(/\d{6,}/g, '#').slice(0, 260), samar = (x) => console.log(`::add-mask::${x}`);
 const gagal = (n, r) => { console.log(`${n}: ${r.s} ${(r.j?.error?.details || []).map((d) => d.reason).filter(Boolean).join('/')} ${bersih(r.j?.error?.message || r.j?.error_description || r.j?.error)}`); process.exit(1); };
 async function minta(u, o = {}) { try { const r = await fetch(u, { ...o, signal: AbortSignal.timeout(60_000) }), t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* bukan JSON */ } return { s: r.status, j }; } catch (e) { return { s: 0, j: { error: { message: e.name } } }; } }
-if (!CID || !CSEC || !RT || !PW) { console.log('rahasia belum lengkap'); process.exit(1); }
+if (!CID || !CSEC || !RT || !TANDA_PINTU) { console.log('rahasia belum lengkap'); process.exit(1); }
 
 const a = await minta('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: CID.trim(), client_secret: CSEC.trim(), refresh_token: RT.trim(), grant_type: 'refresh_token' }) }); if (!a.j?.access_token) gagal('masuk Google', a);
 samar(a.j.access_token); const proyek = /^\d+/.exec(CID.trim())[0]; samar(proyek); const H = { authorization: `Bearer ${a.j.access_token}`, 'content-type': 'application/json' };
@@ -33,5 +32,5 @@ let ok = false; for (let i = 0; i < 12 && !ok; i += 1) {
 }
 let t; for (let i = 0; i < 12; i += 1) { t = await minta(`https://cloudbilling.googleapis.com/v1/projects/${proyek}/billingInfo`, { headers: H }); if (t.s === 200) break; await tidur(10); }
 const bebas = t.s === 200 && t.j.billingEnabled !== true; console.log(`penagihan proyek: ${t.s === 200 ? (bebas ? 'mati, tidak mungkin ada tagihan' : 'MENYALA, hanya Gemma yang dipakai') : `tidak terbaca (${t.s} ${bersih(t.j?.error?.message)}), hanya Gemma yang dipakai`}`);
-const p = await minta(PINTU, { method: 'POST', headers: { authorization: `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'kunci-ai', k: kunci, asal: 'proyek Google pemilik', bebas }) }); if (!p.j?.ok) gagal('simpan', p);
+const p = await minta(PINTU, { method: 'POST', headers: { authorization: `Bearer ${TANDA_PINTU}`, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'kunci-ai', k: kunci, asal: 'proyek Google pemilik', bebas }) }); if (!p.j?.ok) gagal('simpan', p);
 console.log('tersimpan terenkripsi di R2 Media Bahari');

@@ -10,7 +10,8 @@ import { kanalEn, uraianKanal } from './kanal.js';
 import { SPRITE, MB } from './ikon.js';
 import { TETAP } from './tetap.js';
 import { TETAP_EN } from './tetap-en.js';
-import { tanda, tandaTetap, sandiUtama, pintu, kunciIndeks } from './kunci.js';
+import { tandaTetap, sandiUtama, pintu, kunciIndeks, sama } from './kunci.js';
+import { izinMasuk } from './masuk.js';
 import { kabari } from './umpan.js';
 import { blok } from './halaman.js';
 import { JADWAL, berikutnya, isiTim } from './tim.js';
@@ -76,28 +77,22 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   const hash = (k, pw) => hashPin(env, k, pw), simpanAkun = () => env.DATA.put('users.json', JSON.stringify(akun), { onlyIf: match(U?.etag) }).catch(() => null);
 
   /* ── masuk ── */
-  let terkunci = false;
-  if (form && jalan === '/masuk') {
-    const k = form.has('peran') ? f(`nama_${f('peran')}`, 80) : '', x = punya(k); let h = '';
-    if (!k && !form.has('peran')) { // admin utama: lima kali salah, tunggu 15 menit
-      const kk = `kunci/${slugify(await tanda(env, `ip${req.headers.get('cf-connecting-ip')}`))}`, { n = 0, d = 0 } = (await env.DATA.head(kk))?.customMetadata || {}, salah = Date.now() - d < 9e5 ? +n : 0;
-      if (salah < 5 && (await tanda(env, f('sandi')) === await tanda(env, sandiUtama(env)) || (await (await env.DATA.get(UTAMA))?.json())?.h === await tandaTetap(env, `utama|${f('sandi')}`))) h = 'master';
-      else if (salah < 5) await env.DATA.put(kk, '', { customMetadata: { n: String(salah + 1), d: String(Date.now()) } }).catch(() => null);
-      else terkunci = true;
-    }
-    if (x && !x.off && !(x.lock > Date.now())) {
-      const h1 = await hash(k, f('sandi')), benar = x.h === h1 || (!!x.p && x.p === f('sandi')); x.fail = benar ? 0 : (x.fail || 0) + 1; if (benar) x.h = h1; // PIN lama disegel ulang dengan kunci tetap
-      if (x.fail >= 5) { x.lock = Date.now() + 9e5; x.fail = 0; }
-      if (await simpanAkun() && benar) h = x.h;
+  const sandi2 = async () => (await (await env.DATA.get(UTAMA))?.json())?.h || '', kunciUtama = async (h2) => (await tandaTetap(env, `sesi utama|${sandiUtama(env)}|${h2}`)).slice(0, 32); let tunggu = 0, sisa = null;
+  if (form && jalan === '/masuk') { // penjagaannya di masuk.js
+    const pin = form.has('peran'), k = pin ? f(`nama_${f('peran')}`, 80) : '', x = punya(k), sandi = f('sandi'), izin = (pin ? x && !x.off : true) ? await izinMasuk(env, req, k, x, simpanAkun) : null; let h = '';
+    if (izin && !izin.tunggu) {
+      if (x) { const h1 = await hash(k, sandi), ubah = x.h !== h1 || (!izin.kenal && (x.tk || x.lock)); if (sama(x.h, h1) || (!!x.p && sama(x.p, sandi))) { x.h = h1; if (!izin.kenal) { x.tk = 0; x.lock = 0; } if (!ubah || await simpanAkun()) h = h1; } } // PIN lama disegel ulang dengan kunci tetap
+      else { const h2 = await sandi2(), s = await tandaTetap(env, `utama|${sandi}`); if (sama(s, await tandaTetap(env, `utama|${sandiUtama(env)}`)) || (h2 && sama(s, h2))) h = await kunciUtama(h2); }
     }
     if (h) {
-      const sampai = Date.now() + 432e5, baru = await pintu(env, 730); jejak(env, ctx, x ? x.n : 'Admin utama', 'masuk', '');
-      return ke(baru + (Object.keys(akun).length ? '' : '?t=akun'), { 'set-cookie': kuki(`${k}.${sampai}.${await tanda(env, `${k}|${sampai}|${h}`)}`) });
+      const sampai = Date.now() + 432e5, baru = await pintu(env, 730); jejak(env, ctx, x ? x.n : 'Admin utama', izin.kenal ? 'masuk' : 'masuk dari peramban baru', '');
+      const r = ke(baru + (Object.keys(akun).length ? '' : '?t=akun'), { 'set-cookie': kuki(`${k}.${sampai}.${await tandaTetap(env, `sesi|${k}|${sampai}|${h}`)}`) }); r.headers.append('set-cookie', await izin.benar()); return r;
     }
+    if (izin) { tunggu = izin.tunggu || await izin.salah(); sisa = izin.sisa; }
   }
   const [, id, exp, sig] = /(?:^|; )__Host-mb=([a-z0-9-]*)\.(\d+)\.([^;]+)/.exec(req.headers.get('cookie') || '') || [];
-  const aku = id ? punya(id) : { n: 'Redaksi', r: 'admin', h: 'master', master: true };
-  if (!(exp > Date.now() && aku && !aku.off && sig === await tanda(env, `${id}|${exp}|${aku.h}`))) return halMasuk(env, { form, f, q, akun, punya, terkunci });
+  const aku = id ? punya(id) : { n: 'Redaksi', r: 'admin', h: sig ? await kunciUtama(await sandi2()) : '', master: true };
+  if (!(exp > Date.now() && aku && !aku.off && sama(sig, await tandaTetap(env, `sesi|${id}|${exp}|${aku.h}`)))) return halMasuk(env, { form, q, akun, tunggu, sisa });
 
   const bos = aku.r !== 'writer', kelola = aku.r === 'owner' || aku.master, milik = (a) => a.u ? a.u === id || !!aku.ku?.includes(a.u) : a.by === aku.n || !!aku.lama?.includes(a.by);
   if (bos) env.kiriman = (await env.DATA.list({ prefix: 'k/', limit: 99 })).objects.length;
@@ -335,20 +330,20 @@ ${lama?.s === 'published' ? `<section class="kartu"><h2>Catatan koreksi</h2><p c
       akun[k] = { n, r, p: f('pin'), h: await hash(k, f('pin')) }; jejak(env, ctx, aku.n, 'membuat akun', n); return await simpanAkun() ? ke(`${P}?t=akun`) : bentrok();
     }
     const k = f('id', 80), x = punya(k); if (!x || !(aku.master || x.r !== 'owner' || (k === id && ['simpan', 'pin', 'acak'].includes(act)))) return ke(`${P}?t=akun`);
-    const p = act === 'acak' ? acakPin() : f('pin'); if (['simpan', 'pin', 'acak'].includes(act)) { if (!/^\d{5}$/.test(p)) return kabar('PIN harus 5 angka.'); Object.assign(x, { p, h: await hash(k, p), fail: 0, lock: 0 }); }
+    const p = act === 'acak' ? acakPin() : f('pin'); if (['simpan', 'pin', 'acak'].includes(act)) { if (!/^\d{5}$/.test(p)) return kabar('PIN harus 5 angka.'); Object.assign(x, { p, h: await hash(k, p), lock: 0, tk: 0, g: Date.now() }); }
     if (act === 'blokir') x.off = !x.off; if (act === 'hapus') delete akun[k]; const kb = act === 'simpan' ? await gantiNama(env, akun, k, f('nama', 60)) : k; if (!kb) return kabar('Nama kosong atau sudah dipakai akun lain.');
     jejak(env, ctx, aku.n, { simpan: 'memperbarui akun', pin: 'mengganti PIN', acak: 'mengacak PIN', blokir: x.off ? 'memblokir' : 'mengaktifkan', hapus: 'menghapus akun' }[act] || 'mengubah akun', x.n);
     if (!await simpanAkun()) return bentrok();
     if (k !== id || !akun[kb]) return ke(`${P}?t=akun`); // akun sendiri: sesinya mengikuti kunci dan PIN yang baru
-    const sampai = Date.now() + 432e5; return ke(`${P}?t=akun`, { 'set-cookie': kuki(`${kb}.${sampai}.${await tanda(env, `${kb}|${sampai}|${x.h}`)}`) });
+    const sampai = Date.now() + 432e5; return ke(`${P}?t=akun`, { 'set-cookie': kuki(`${kb}.${sampai}.${await tandaTetap(env, `sesi|${kb}|${sampai}|${x.h}`)}`) });
   }
 }
 const acakPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e5).padStart(5, '0');
 
 /** Halaman masuk: pilih peran, ketuk PIN dengan angka yang selalu diacak. Nama akun disamarkan bila lebih dari satu. */
-function halMasuk(env, { form, f, q, akun, punya, terkunci }) {
-  const { P, cfg } = env, utama = q.has('sandi') || (form && !form.has('peran')), x = form && punya(f(`nama_${f('peran')}`, 80)), sisa = 5 - (x?.fail || 0);
-  const salah = !form ? '' : utama ? (terkunci ? 'Terlalu banyak percobaan. Tunggu 15 menit.' : 'Kata sandi salah.') : x?.lock > Date.now() ? `Akun terkunci sampai ${tgl(new Date(x.lock).toISOString(), 'jam')} WIB.` : sisa < 5 ? `PIN salah, sisa ${sisa} percobaan.` : 'PIN salah, atau akun diblokir.';
+function halMasuk(env, { form, q, akun, tunggu, sisa }) {
+  const { P, cfg } = env, utama = q.has('sandi') || (form && !form.has('peran'));
+  const salah = !form ? '' : tunggu ? `Terlalu banyak percobaan. Tunggu ${tunggu < 120 ? `${tunggu} menit` : `${Math.ceil(tunggu / 60)} jam`}.` : utama ? 'Kata sandi salah.' : sisa > 0 ? `PIN salah, sisa ${sisa} percobaan.` : 'PIN salah, atau akun diblokir.';
   const kabar = salah ? `<p class="kabar" role="alert">${salah}</p>` : '', samar = (n) => n.split(/\s+/).map((w) => w.slice(0, 2) + '•'.repeat(Math.min(5, Math.max(0, w.length - 2)))).join(' '), kini = form?.get('peran') || 'owner';
   const tuts = [...'0123456789'].sort(() => Math.random() - 0.5); tuts.splice(9, 0, 'b'); tuts.push('x');
   const nama = Object.entries(PERAN).map(([r, l]) => { const d = Object.entries(akun).filter(([, a]) => a.r === r && !a.off); return `<div class="nm nm-${r}">${d.length === 1 ? `<input type="hidden" name="nama_${r}" value="${d[0][0]}">` : d.length ? `<label>Akun ${l}<select name="nama_${r}"><option value="">Pilih akun</option>${d.map(([k, a]) => `<option value="${k}">${esc(samar(a.n))}</option>`).join('')}</select></label>` : `<input type="hidden" name="nama_${r}" value=""><p class="redup">Belum ada akun ${l}.</p>`}</div>`; }).join('');

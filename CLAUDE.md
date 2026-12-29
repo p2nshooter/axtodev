@@ -40,6 +40,11 @@ that axto.dev was the AXTO Coin site (the coin's transactions stay in the privat
   `src/pos-red.js` (portal page „Autopost“, Owner and main admin only) and `jam/` (Cloudflare cron every five minutes). This overrides the
   aisign rule for Media Bahari only; no other business posts from this repository. Limits of every network are respected; keys come from the
   repository secrets and from the encrypted `kunci/` store in Media Bahari's own R2.
+- **Assume every attacker has read this code** (owner, 29 Dec 2026: „Walaupun repo publik wajib aman, anti hacker“). Tokens, sessions and
+  signatures are derived from random secrets, never from a password a person chose; every login has a limit that also holds for simultaneous
+  attempts (`portal-berita/src/masuk.js`, attack tests in `uji/masuk.mjs`); password hashes, bank data and private addresses never go into the
+  code, not even as a "seed" or example; old deployments are deleted (`portal-berita/pangkas.mjs`). The engines prove themselves with
+  `ops/pintu.sh`.
 - **Schedules**: GitHub's timer skips runs for hours, so Media Bahari's engines have no schedule of their own. `ops/jam.mjs` (workflow
   `jam.yml`) holds the timetable and starts what is due; every finished engine, the Cloudflare cron and GitHub's timer wake it up.
 

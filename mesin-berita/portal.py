@@ -1,11 +1,11 @@
-"""Bicara ke mediabahari.id lewat pintu mesinnya (portal-berita/src/mesin.js). Token = HMAC kata sandi admin, tidak pernah dicetak."""
-import base64, functools, hashlib, hmac, json, os, time, urllib.error, urllib.parse, urllib.request
+"""Bicara ke mediabahari.id lewat pintu mesinnya (portal-berita/src/mesin.js). Tandanya TANDA_PINTU dari ops/pintu.sh, tidak pernah dicetak."""
+import functools, json, os, time, urllib.error, urllib.parse, urllib.request
 
 SITUS = os.environ.get("SITUS") or "https://media-bahari.pages.dev"
 
 
 @functools.cache
-def _kepala(): return {"authorization": "Bearer " + base64.b64encode(hmac.new(os.environ["PW"].strip().encode(), b"mesin", hashlib.sha256).digest()).decode(), "user-agent": "mesin-berita"}
+def _kepala(): return {"authorization": "Bearer " + os.environ["TANDA_PINTU"], "user-agent": "mesin-berita"}
 
 
 def _kirim(method, jalur, isi, tipe, coba=5):

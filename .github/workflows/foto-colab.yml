@@ -24,6 +24,9 @@ jobs:
       NASKAH: ${{ inputs.naskah }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q google-colab-cli==0.8.1
@@ -47,8 +50,6 @@ jobs:
         if: always()
         run: python3 colab_runtime.py tutup
       - name: Terbitkan ke situs
-        env:
-          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
         run: |
           for f in $(cat /tmp/foto.txt); do test -s "out/$f"; done
           python3 kirim.py terbit out

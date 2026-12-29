@@ -16,12 +16,15 @@ jobs:
     defaults: {run: {working-directory: portal-berita}}
     steps:
       - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm install --no-save --no-audit --no-fund --prefix "$PWD" sharp@0.34.5
       - id: rawat
         run: node rawat.mjs
-        env: {PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}', KERING: '${{ inputs.kering }}'}
+        env: {KERING: '${{ inputs.kering }}'}
   bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
     needs: rawat
     if: always()

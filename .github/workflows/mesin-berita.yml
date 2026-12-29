@@ -36,9 +36,11 @@ jobs:
       MENIT: ${{ inputs.menit || '240' }}
       SESI: berita
       COLAB_CLI_PUBLIC_API: "1"
-      PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Tarik berita ke draf

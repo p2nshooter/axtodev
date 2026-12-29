@@ -19,7 +19,6 @@ jobs:
     timeout-minutes: 185
     defaults: {run: {working-directory: mesin-berita}}
     env:
-      PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
       CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
@@ -33,6 +32,9 @@ jobs:
       COBA: ${{ inputs.coba }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Perancang memilih topik dan mengumpulkan sumber

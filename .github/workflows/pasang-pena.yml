@@ -10,6 +10,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Tanda pintu mesin
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: node ops/pasang-pena.mjs
@@ -17,8 +20,5 @@ jobs:
           CID: ${{ secrets.COLAB_CLIENT_ID }}
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
           RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
-          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
       - name: Model gratis yang menjawab
         run: python3 ops/cek-pena.py
-        env:
-          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}

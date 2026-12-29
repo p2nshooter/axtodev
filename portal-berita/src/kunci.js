@@ -19,6 +19,22 @@ export async function tanda(env, v) {
 /** Tanda tangan dengan kunci acak situs: PIN dan kata sandi dari portal tetap berlaku walau kata sandi utama di GitHub diganti. */
 export const tandaTetap = async (env, v) => tanda({ ADMIN_PASSWORD: await rahasia(env) }, v);
 export const siap = (env) => sandiUtama(env).length >= 6;
+/** Perbandingan yang lamanya tidak bergantung pada letak bedanya. */
+export function sama(a, b) { const e = new TextEncoder(), x = e.encode(String(a ?? '')), y = e.encode(String(b ?? '')); let d = x.length ^ y.length; for (let i = 0; i < x.length; i += 1) d |= x[i] ^ (y[i] ?? 0); return d === 0; }
+/**
+ * Tanda pintu mesin. Kode ini publik, jadi siapa pun tahu cara tandanya dibuat. Karena itu tandanya tidak pernah diturunkan dari kata sandi yang
+ * dipilih orang (bisa ditebak tanpa batas percobaan), melainkan dari secret MESIN 256 bita yang dipasang portal-berita.yml (ops/pintu.sh).
+ */
+const PERALIHAN = Date.UTC(2026, 11, 29, 16, 30); // giliran mesin yang berangkat dengan tanda lama boleh menyelesaikan pekerjaannya
+export async function mesinSah(env, req) {
+  const t = /^Bearer (\S{20,200})$/.exec(req.headers.get('authorization') || '')?.[1]; if (!t) return false;
+  return (!!env.MESIN && sama(t, env.MESIN)) || (Date.now() < PERALIHAN && siap(env) && sama(t, await tanda(env, 'mesin')));
+}
+/** Jaringan pengunjung untuk hitungan percobaan. IPv6 dihitung per /64: satu orang memegang seluruh blok itu dan bisa berganti alamat sesukanya. */
+export function jaringan(req) {
+  const ip = req.headers.get('cf-connecting-ip') || ''; if (!ip.includes(':')) return ip;
+  const [a, b] = ip.split('::'), x = a ? a.split(':') : [], y = b ? b.split(':') : []; return [...x, ...Array(b === undefined ? 0 : Math.max(0, 8 - x.length - y.length)).fill('0'), ...y].slice(0, 4).map((z) => (parseInt(z, 16) || 0).toString(16)).join(':');
+}
 /**
  * Kunci sandi untuk data rahasia di R2 (kunci AI, sambungan media sosial). Kunci induknya dibungkus dua kali, masing-masing dengan secret
  * pemasangan yang berbeda (KUNCI_DATA dan KUNCI_DATA2): bila salah satu secret diganti pemiliknya, bungkus yang lain tetap membuka datanya
@@ -58,7 +74,7 @@ export async function bukaPintu(env, sandi) {
 export const kunciIndeks = async (env) => [...atob(await tandaTetap(env, 'indexnow'))].slice(0, 16).map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 /** Hitungan per koneksi per hari tanpa menyimpan alamat IP: benar selama belum melewati batas. */
 export async function jaga(env, req, nama, maks) {
-  const k = `jaga/${new Date().toISOString().slice(0, 10)}/${nama}-${(await tanda(env, `jaga|${req.headers.get('cf-connecting-ip')}`)).replace(/\W/g, '').slice(0, 24)}`, n = +((await env.DATA.head(k))?.customMetadata?.n || 0);
+  const k = `jaga/${new Date().toISOString().slice(0, 10)}/${nama}-${(await tandaTetap(env, `jaga|${jaringan(req)}`)).replace(/\W/g, '').slice(0, 24)}`, n = +((await env.DATA.head(k))?.customMetadata?.n || 0);
   if (n >= maks) return false;
   await env.DATA.put(k, '', { customMetadata: { n: String(n + 1) } }).catch(() => null);
   return true;

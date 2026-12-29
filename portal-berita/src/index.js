@@ -6,15 +6,13 @@ import { esc, slugify, cut, tgl, json, pindah } from './alat.js';
 import { al, alBerita, indo, bakukan } from './alamat.js';
 import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
-import { SANDI, siap, pintu, bukaPintu, tanda, kunciIndeks, jaga } from './kunci.js';
+import { SANDI, siap, pintu, bukaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
 import { mesin } from './mesin.js';
 import { umpan } from './umpan.js';
 import { redaksi } from './redaksi.js';
 import { TETAP } from './tetap.js';
 import * as H from './halaman.js';
 import { sponsor, hitung } from './iklan.js';
-
-const LAMA = 'media-bahari.pages.dev';
 
 async function media(env, p) {
   const n = p.slice(7), kirim = (o, simpan) => new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/webp', 'cache-control': simpan, etag: o.httpEtag, 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' } });
@@ -70,7 +68,7 @@ async function lapor(req, env, asal, u) {
 async function pilih(req, env, bs) {
   const v = +(await req.formData()).get('v'), q = env.cfg.poll_q, n = H.pilihanJajak(env.cfg).length;
   if (q && Number.isInteger(v) && v >= 0 && v < n) {
-    const s = slugify(q), siapa = (await tanda(env, `poll|${req.headers.get('cf-connecting-ip')}`)).replace(/\W/g, '').slice(0, 32);
+    const s = slugify(q), siapa = (await tandaTetap(env, `poll|${jaringan(req)}`)).replace(/\W/g, '').slice(0, 32);
     if (await env.DATA.put(`poll/${s}/${siapa}`, '', { onlyIf: new Headers({ 'if-none-match': '*' }), customMetadata: { v: String(v) } })) for (let i = 0; i < 5; i += 1) {
       const o = await env.DATA.get(`poll/${s}.json`), d = o ? await o.json() : { n: [] }; d.n = Array.from({ length: n }, (_, k) => (d.n[k] || 0) + (k === v ? 1 : 0));
       if (await env.DATA.put(`poll/${s}.json`, JSON.stringify(d), { onlyIf: o ? { etagMatches: o.etag } : new Headers({ 'if-none-match': '*' }) })) break;
@@ -91,7 +89,8 @@ async function jawab(req, env, ctx) {
   if (p === '/api/mesin' || p.startsWith('/api/mesin/')) return mesin(req, env, ctx, u, asal);
   if (p === '/api/jam') return denyut(req, env, asal);
   // Alamat lama pindah selamanya ke mediabahari.id; pintu mesin di atas tetap melayani.
-  if (env.ALIHKAN === '1' && u.hostname === LAMA && !kirim) return pindah(asal + p + u.search);
+  // Kiriman (masuk redaksi, formulir, pembelian) hanya diterima di domainnya, tempat batas laju Cloudflare berlaku.
+  if (env.ALIHKAN === '1' && u.hostname !== new URL(asal).hostname) return kirim ? new Response('Tidak ada', { status: 404 }) : pindah(asal + p + u.search);
   if (!/^(?:GET|HEAD|POST)$/.test(req.method)) return new Response('Tidak didukung', { status: 405, headers: { allow: 'GET, HEAD, POST' } });
   if (kirim && req.headers.get('origin') !== u.origin) return new Response('Ditolak', { status: 403 });
   if (siap(env)) {

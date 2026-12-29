@@ -1,10 +1,10 @@
 """Model bahasa gratis (Gemini Flash dan Gemma 4) lewat pintu milik Media Bahari sendiri (portal-berita/src/pena.js): satu kunci milik pemilik per penyedia,
 tersimpan terenkripsi di R2 Media Bahari, di dalam batas gratisnya.
 
-Kuncinya tidak pernah sampai ke repositori ini maupun ke runner; mesin membuktikan diri dengan tanda dari kata sandi portal. Jawabannya
+Kuncinya tidak pernah sampai ke repositori ini maupun ke runner; mesin membuktikan diri dengan tanda dari ops/pintu.sh. Jawabannya
 datang mengalir (SSE). Batas per menit ditunggu sambil memakai model lain, batas harian satu model membuat model itu berhenti sampai
 besok; bila semuanya habis, `Habis` dilempar dan pekerjaan diteruskan jalur lain."""
-import base64, hashlib, hmac, json, os, random, re, threading, time, urllib.error, urllib.request
+import json, os, random, re, threading, time, urllib.error, urllib.request
 
 URL = os.environ.get("PENA_URL") or "https://media-bahari.pages.dev/api/mesin"
 # Model gratis menurut kegunaannya, yang terbaik di depan. Setiap model punya batas sendiri, jadi yang sedang penuh digantikan yang lain.
@@ -24,7 +24,7 @@ _m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar
 class Habis(Exception): pass
 
 
-def tanda(): return base64.b64encode(hmac.new((os.environ.get("PW") or "").strip().encode(), b"mesin", hashlib.sha256).digest()).decode()
+def tanda(): return os.environ.get("TANDA_PINTU") or ""
 
 
 def token(tujuan):
