@@ -96,6 +96,25 @@ async function instagram({ f, tidur, R }, id, x, teks, wadah) {
   const { id: pid } = await kirimLah('Instagram', f, `${H}/${id}/media_publish`, isian({ creation_id: w, access_token: at }), 'menerbitkan');
   const l = await f(`${H}/${pid}?${new URLSearchParams({ fields: 'permalink', access_token: at })}`).then((r) => r.json()).catch(() => ({})); return { id: String(pid), url: l.permalink || '' };
 }
+const tanyaBuffer = (nama, f, R) => async (query, variables, tahap) => (await kirimLah(nama, f, BUF, { method: 'POST', headers: { authorization: `Bearer ${R.buf}`, 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }, tahap)).data || {};
+async function pinLangsung({ f, S, st }, x, teks) {
+  const headers = { authorization: `Bearer ${S.pinterest.token}`, 'content-type': 'application/json' };
+  if (!st.papan) { const l = await jawab('Pinterest', await f(`${PIN}/boards?page_size=100`, { headers }), 'papan'); st.papan = l.items?.find((y) => /^media bahari$/i.test(String(y.name).trim()))?.id || (await jawab('Pinterest', await f(`${PIN}/boards`, { method: 'POST', headers, body: JSON.stringify({ name: 'Media Bahari', description: 'News from Indonesia and the world, mediabahari.id' }) }), 'papan baru')).id; }
+  const p = await kirimLah('Pinterest', f, `${PIN}/pins`, { method: 'POST', headers, body: JSON.stringify({ board_id: st.papan, title: potong(x.t, 98), description: teks, alt_text: potong(x.t, 480), link: x.url, media_source: { source_type: 'image_url', url: x.gambar } }) }, 'membuat pin'); return { id: String(p.id), url: `https://www.pinterest.com/pin/${p.id}/` };
+}
+/** Pin lewat akun Pinterest yang tersambung di Buffer pemilik (jalur resmi yang sama dengan LinkedIn). */
+async function pinBuffer({ f, R, st }, x, teks) {
+  const belum = () => new Galat('Pinterest belum membuka izin membuat pin untuk aplikasi baru. Sambungkan akun Pinterest di Buffer; sesudah itu pin berangkat sendiri', { tunda: 6 * JAM }); if (!R.buf) throw belum();
+  const gql = tanyaBuffer('Pinterest', f, R);
+  if (!st.pb) {
+    const o = (await gql('query { account { organizations { id } } }', {}, 'membaca akun')).account?.organizations?.[0]?.id, l = o ? (await gql('query($o: OrganizationId!) { channels(input: { organizationId: $o }) { id service isDisconnected isLocked metadata { ... on PinterestMetadata { boards { serviceId name } } } } }', { o }, 'membaca akun')).channels || [] : [];
+    const c = l.find((y) => y.service === 'pinterest' && !y.isDisconnected && !y.isLocked); if (!c) throw belum(); const papan = c.metadata?.boards || [], b = papan.find((y) => /^media bahari$/i.test(String(y.name).trim())) || papan.find((y) => /bahari|news|berita|indonesia|world|ocean/i.test(y.name)) || papan[0];
+    if (!b) throw new Galat('Akun Pinterest di Buffer belum punya papan. Buat papan Media Bahari di Pinterest', { tunda: 6 * JAM }); st.pb = { id: c.id, o, b: b.serviceId };
+  }
+  const g = await jawab('Pinterest', await f('https://uploads.buffer.com/uploads/url', { method: 'POST', headers: { authorization: `Bearer ${R.buf}`, 'content-type': 'application/json', prefer: 'wait=25' }, body: JSON.stringify({ url: x.gambar, metadata: { filename: x.gambar.split('/').pop(), organizationId: st.pb.o } }) }), 'mengirim gambar'); if (!g.id || g.status === 'processing') throw new Galat('Pinterest: gambarnya belum selesai diambil', { tunda: 10 * 6e4 });
+  const h = (await gql('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.pb.id, schedulingType: 'automatic', mode: 'shareNow', text: potong(teks, 480), assets: [{ image: { id: g.id, metadata: { altText: potong(x.t, 480) } } }], metadata: { pinterest: { boardServiceId: st.pb.b, title: potong(x.t, 98), url: x.url } } } }, 'membuat pin')).createPost || {};
+  if (!h.post?.id) { delete st.pb; throw new Galat(`Pinterest menolak: ${String(h.message || 'tanpa alasan').slice(0, 180)}`, { tunda: 2 * JAM }); } return { id: String(h.post.id), url: h.post.externalLink || '' };
+}
 const KIRIM = {
   async fb(a, x, teks) {
     const h = a.S.facebook, j = x.video ? await kirimLah('Facebook', a.f, `${G}/${h.id}/videos`, isian({ file_url: x.video, title: x.t.slice(0, 250), description: `${teks}\n\n${x.url}`, access_token: h.token }), 'mengirim video')
@@ -111,10 +130,11 @@ const KIRIM = {
     const { id } = await kirimLah('Threads', f, `${T}/v1.0/me/threads_publish`, isian({ creation_id: w, access_token: at }), 'menerbitkan');
     const l = await f(`${T}/v1.0/${id}?${new URLSearchParams({ fields: 'permalink', access_token: at })}`).then((r) => r.json()).catch(() => ({})); return { id: String(id), url: l.permalink || '' };
   },
-  async pin({ f, S, st }, x, teks) {
-    const headers = { authorization: `Bearer ${S.pinterest.token}`, 'content-type': 'application/json' };
-    if (!st.papan) { const l = await jawab('Pinterest', await f(`${PIN}/boards?page_size=100`, { headers }), 'papan'); st.papan = l.items?.find((y) => /^media bahari$/i.test(String(y.name).trim()))?.id || (await jawab('Pinterest', await f(`${PIN}/boards`, { method: 'POST', headers, body: JSON.stringify({ name: 'Media Bahari', description: 'News from Indonesia and the world, mediabahari.id' }) }), 'papan baru')).id; }
-    const p = await kirimLah('Pinterest', f, `${PIN}/pins`, { method: 'POST', headers, body: JSON.stringify({ board_id: st.papan, title: potong(x.t, 98), description: teks, alt_text: potong(x.t, 480), link: x.url, media_source: { source_type: 'image_url', url: x.gambar } }) }, 'membuat pin'); return { id: String(p.id), url: `https://www.pinterest.com/pin/${p.id}/` };
+  async pin(a, x, teks) {
+    if (!(a.st.uji > Date.now())) try { return await pinLangsung(a, x, teks); } catch (e) {
+      if (!/trial access/i.test(e.message)) throw e; a.st.uji = Date.now() + HARI;   // aplikasi baru belum boleh membuat pin; dicoba lagi setiap hari, dan begitu Pinterest membukanya jalur ini dipakai kembali
+    }
+    return pinBuffer(a, x, teks);
   },
   async li({ f, R, S, st }, x, teks) {
     if (S.linkedin?.token) {
@@ -122,7 +142,7 @@ const KIRIM = {
       let r; try { r = await f('https://api.linkedin.com/rest/posts', { method: 'POST', headers: h, body: JSON.stringify({ author: `urn:li:person:${S.linkedin.sub}`, commentary: lolos, visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, content: { article: { source: x.url, title: potong(x.t, 390), description: potong(x.e, 3900) } }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false }) }); } catch { throw new Galat('LinkedIn tidak menjawab saat memposting', { pasti: false }); }
       if (!r.ok) await jawab('LinkedIn', r, 'memposting', false); const id = r.headers.get('x-restli-id') || ''; return { id, url: id ? `https://www.linkedin.com/feed/update/${id}/` : '' };
     }
-    const gql = async (query, variables, tahap) => (await kirimLah('LinkedIn', f, BUF, { method: 'POST', headers: { authorization: `Bearer ${R.buf}`, 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }) }, tahap)).data || {};
+    const gql = tanyaBuffer('LinkedIn', f, R);
     if (!st.buf) {
       const o = (await gql('query { account { organizations { id } } }', {}, 'membaca akun')).account?.organizations?.[0]?.id, l = o ? (await gql('query($o: OrganizationId!) { channels(input: { organizationId: $o }) { id name displayName service isDisconnected isLocked } }', { o }, 'membaca akun')).channels || [] : [];
       const c = l.find((y) => y.service === 'linkedin' && !y.isDisconnected && !y.isLocked); if (!c) throw new Galat('Akun LinkedIn belum tersambung', { tunda: 6 * JAM }); st.buf = c.id;
@@ -217,7 +237,7 @@ export async function simpanAtur(env, k, isi) {
 }
 export async function mintaKirim(env, k) { if (!Object.hasOwn(KANAL, k)) return false; const o = await env.DATA.get(MINTA), v = o ? await o.json() : {}; v[k] = Date.now(); await env.DATA.put(MINTA, JSON.stringify(v)); return true; }
 /** Kanal yang diistirahatkan karena galat boleh langsung dicoba lagi sesudah pemiliknya membereskan akunnya. */
-export async function lepasJeda(env, k) { const o = await env.DATA.get(KEADAAN); if (!o) return; const s = await o.json(); if (!s.k[k]) return; Object.assign(s.k[k], { jeda: 0, gagal: 0, g: '' }); delete s.k[k].papan; delete s.k[k].buf; await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: { etagMatches: o.etag } }); lupakan(KEADAAN); }
+export async function lepasJeda(env, k) { const o = await env.DATA.get(KEADAAN); if (!o) return; const s = await o.json(); if (!s.k[k]) return; Object.assign(s.k[k], { jeda: 0, gagal: 0, g: '' }); for (const n of ['papan', 'buf', 'pb', 'uji']) delete s.k[k][n]; await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: { etagMatches: o.etag } }); lupakan(KEADAAN); }
 export const putuskan = (env, k) => tulisSambungan(env, laci(KANAL[k]), null);
 /** Alamat halaman izin sebuah platform; state sekali pakai, berlaku 15 menit. */
 export async function mulaiSambung(env, k, balik, r = 0) {
@@ -258,10 +278,21 @@ export async function tempelToken(env, k, token, f = fetch) {
   const p = laci(KANAL[k]), t = String(token || '').trim(); if (!['facebook', 'threads', 'instagram'].includes(p) || !/^[\w|.-]{40,600}$/.test(t)) return { galat: 'Itu bukan token. Salin seluruh tokennya, tanpa spasi.' };
   const s = await ({ facebook: halamanDari, threads: threadsDari, instagram: instagramDari })[p](env, t, f); if (s.galat) return s; if (!await tulisSambungan(env, p, s)) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' }; await lepasJeda(env, k); await mintaKirim(env, k); return { nama: s.nama };
 }
-/** Kembali dari halaman izin: tukar kodenya, simpan sambungannya terenkripsi. → {balik, teks, ok} */
-export async function terimaSambung(env, p, q, f = fetch) {
-  const jalur = p, state = q.get('state') || '', kn = `pos/izin/${state}.json`, o = /^mb-[0-9a-f]{40,80}$/.test(state) && await env.DATA.get(kn), v = o && await o.json(); if (!v) return { teks: 'Tautan izinnya tidak dikenal atau sudah dipakai. Ulangi dari portal.' };
-  await env.DATA.delete(kn); const gagal = (teks) => ({ balik: v.balik, teks }); p = v.p; if (!IZIN[p] || v.u !== alamatKembali(jalur) || Date.now() - v.at > 9e5) return gagal('Tautan izinnya sudah lewat 15 menit. Ulangi dari portal.');
+/**
+ * Kembali dari halaman izin → {balik, teks, ok}. Ponsel bisa membuka tautan yang sama dua kali (peramban, lalu aplikasi yang terpasang):
+ * kodenya hanya ditukar sekali, dan pembukaan berikutnya menampilkan hasil yang sama selama 15 menit.
+ */
+export async function terimaSambung(env, p, q, f = fetch, tidur = (ms) => new Promise((s) => setTimeout(s, ms))) {
+  const state = q.get('state') || '', kn = `pos/izin/${state}.json`, o = /^mb-[0-9a-f]{40,80}$/.test(state) && await env.DATA.get(kn), v = o && await o.json(); if (!v) return { teks: 'Tautan izinnya tidak dikenal. Mulai lagi dari portal, menu Autopost.' };
+  if (!IZIN[v.p] || v.u !== alamatKembali(p) || Date.now() - v.at > 9e5) return { balik: v.balik, teks: 'Tautan izinnya sudah lewat 15 menit. Ulangi dari portal.' }; if (v.hasil) return v.hasil;
+  if (v.pakai || !await env.DATA.put(kn, JSON.stringify({ ...v, pakai: Date.now() }), { onlyIf: match(o.etag) })) {
+    for (let i = 0; i < 8; i += 1) { await tidur(1000); const b = await (await env.DATA.get(kn))?.json(); if (b?.hasil) return b.hasil; } return { balik: v.balik, teks: 'Izinnya sedang diproses. Lihat hasilnya di portal, menu Autopost.' };
+  }
+  const hasil = await tukarIzin(env, v, q, f); await env.DATA.put(kn, JSON.stringify({ ...v, pakai: 1, hasil })).catch(() => {}); return hasil;
+}
+/** Tukar kode izinnya dan simpan sambungannya terenkripsi. */
+async function tukarIzin(env, v, q, f) {
+  const p = v.p, gagal = (teks) => ({ balik: v.balik, teks });
   if (!q.get('code')) return gagal(`Izinnya belum diberikan${q.get('error_description') || q.get('error_message') ? `: ${(q.get('error_description') || q.get('error_message')).slice(0, 160)}` : ''}.`); const R = kunciTetap(env), [, tukar, , a, b] = IZIN[p], id = R[a], rahasia = R[b], ambil = async (u, d) => jawab(KANAL[v.k].nama, await f(`${u}?${new URLSearchParams(d)}`), 'menukar izin');
   try {
     const pin = p === 'pinterest', t = await jawab(KANAL[v.k].nama, await f(tukar, { ...isian({ grant_type: 'authorization_code', code: q.get('code').replace(/#_$/, ''), redirect_uri: v.u, ...(pin ? { continuous_refresh: 'true' } : { client_id: id, client_secret: rahasia }) }), ...(pin && { headers: kepalaPin(R) }) }), 'menukar izin'); let s;
