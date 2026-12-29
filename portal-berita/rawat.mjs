@@ -16,7 +16,7 @@ import { slugify, tgl, topikDari } from './src/alat.js';
 import { kode, slugU } from './src/alamat.js';
 
 const SITUS = process.env.SITUS || 'https://media-bahari.pages.dev', PUBLIK = process.env.PUBLIK || 'https://mediabahari.id', AGEN = 'MediaBahari/1.0 (+https://mediabahari.id)';
-const TOKEN = createHmac('sha256', process.env.PW || '').update('mesin').digest('base64'), MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
+const TOKEN = createHmac('sha256', (process.env.PW || '').trim()).update('mesin').digest('base64'), MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
 const tidur = (ms) => new Promise((s) => setTimeout(s, ms)), sidik = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12);
 
 /** Ambil dengan pengulangan; kesalahan 4xx tidak diulang. */

@@ -9,7 +9,7 @@ import { kanalEn, uraianKanal } from './kanal.js';
 import { SPRITE, MB } from './ikon.js';
 import { TETAP } from './tetap.js';
 import { TETAP_EN } from './tetap-en.js';
-import { tanda, pintu, kunciIndeks } from './kunci.js';
+import { tanda, tandaTetap, sandiUtama, pintu, kunciIndeks } from './kunci.js';
 import { kabari } from './umpan.js';
 import { blok } from './halaman.js';
 import { JADWAL, berikutnya, isiTim } from './tim.js';
@@ -39,7 +39,7 @@ async function simpanGambar(env, b) {
 /** Catatan kerja redaksi: kunci terbalik, sehingga list() selalu mulai dari yang terbaru. */
 const jejak = (env, ctx, n, a, t) => ctx.waitUntil(env.DATA.put(`log/${1e13 - Date.now()}-${crypto.randomUUID().slice(0, 6)}`, '', { customMetadata: { m: JSON.stringify({ n, a, t: cut(t, 120), d: new Date().toISOString() }) } }).catch(() => null));
 
-const hashPin = (env, k, pin) => tanda(env, `pw|${k}|${pin}`);
+const hashPin = (env, k, pin) => tandaTetap(env, `pw|${k}|${pin}`);
 /** Ganti nama akun. Kuncinya ikut berganti; tulisan lamanya tetap dikenali lewat ku (kunci lama) dan lama (nama lama). Hasil: kunci baru, atau kosong bila namanya tidak bisa dipakai. */
 export async function gantiNama(env, akun, k, n) {
   const x = akun[k], b = slugify(n); if (!x || !b || (b !== k && Object.hasOwn(akun, b))) return '';
@@ -80,12 +80,12 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
     const k = form.has('peran') ? f(`nama_${f('peran')}`, 80) : '', x = punya(k); let h = '';
     if (!k && !form.has('peran')) { // admin utama: lima kali salah, tunggu 15 menit
       const kk = `kunci/${slugify(await tanda(env, `ip${req.headers.get('cf-connecting-ip')}`))}`, { n = 0, d = 0 } = (await env.DATA.head(kk))?.customMetadata || {}, salah = Date.now() - d < 9e5 ? +n : 0;
-      if (salah < 5 && (await tanda(env, f('sandi')) === await tanda(env, env.ADMIN_PASSWORD) || (await (await env.DATA.get(UTAMA))?.json())?.h === await tanda(env, `utama|${f('sandi')}`))) h = 'master';
+      if (salah < 5 && (await tanda(env, f('sandi')) === await tanda(env, sandiUtama(env)) || (await (await env.DATA.get(UTAMA))?.json())?.h === await tandaTetap(env, `utama|${f('sandi')}`))) h = 'master';
       else if (salah < 5) await env.DATA.put(kk, '', { customMetadata: { n: String(salah + 1), d: String(Date.now()) } }).catch(() => null);
       else terkunci = true;
     }
     if (x && !x.off && !(x.lock > Date.now())) {
-      const benar = x.h === await hash(k, f('sandi')); x.fail = benar ? 0 : (x.fail || 0) + 1;
+      const h1 = await hash(k, f('sandi')), benar = x.h === h1 || (!!x.p && x.p === f('sandi')); x.fail = benar ? 0 : (x.fail || 0) + 1; if (benar) x.h = h1; // PIN lama disegel ulang dengan kunci tetap
       if (x.fail >= 5) { x.lock = Date.now() + 9e5; x.fail = 0; }
       if (await simpanAkun() && benar) h = x.h;
     }
@@ -310,7 +310,7 @@ ${bos && a.kom?.length ? `<section class="kartu"><h2>Komentar tayang</h2>${a.kom
   async function simpanAkunBaru() {
     const act = f('act'); if (act === 'utama') {
       const s = f('sandi', 100); if (s.length < 10) return kabar('Kata sandi admin utama sedikitnya 10 huruf atau angka.');
-      await env.DATA.put(UTAMA, JSON.stringify({ h: await tanda(env, `utama|${s}`), d: new Date().toISOString() })); jejak(env, ctx, aku.n, 'mengganti kata sandi admin utama', ''); return ke(`${P}?t=akun`);
+      await env.DATA.put(UTAMA, JSON.stringify({ h: await tandaTetap(env, `utama|${s}`), d: new Date().toISOString() })); jejak(env, ctx, aku.n, 'mengganti kata sandi admin utama', ''); return ke(`${P}?t=akun`);
     }
     if (act === 'baru') {
       const n = f('name', 60), k = slugify(n), r = f('role'); if (!k || punya(k) || !/^\d{5}$/.test(f('pin')) || !['writer', 'admin', ...(aku.master ? ['owner'] : [])].includes(r)) return kabar('Nama sudah dipakai atau PIN bukan 5 angka.');
