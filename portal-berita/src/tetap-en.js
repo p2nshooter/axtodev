@@ -149,6 +149,7 @@ Open the [Send a story page](/en/lapor), choose Correction or Right of reply, an
 
 - Stories signed AI Newsroom are prepared with AI from the sources named at the end of the story.
 - AI may not add facts, quotes, or figures that are not in those sources.
+- Before a story is published, every factual sentence is checked automatically against its sources, and sentences without support are removed. Stories that pass this check carry the note “Checked automatically against its sources”.
 - Stories that do not meet our requirements for length, sources, or pictures are held for review.
 - Translations are made with AI from the original Indonesian story. If a translation differs from it, the Indonesian version prevails.
 

@@ -6,15 +6,15 @@ Dipakai di dua tempat: di GitHub Actions dengan Workers AI (awan.py) dan di GPU 
   rencana   layak atau tidak, judul, ringkasan, susunan bagian, topik, dua adegan gambar
   isi       dua babak tulisan; kalimat dengan angka atau kutipan yang tidak ada di sumber, salinan, dan pengulangan dibuang
   periksa   kalimat yang klaimnya tidak didukung sumber dibuang
-  inggris   edisi Inggris untuk pembaca dunia, paragraf demi paragraf sama
-  kepala    judul, ringkasan, dan nama topik dalam empat bahasa lainnya"""
+  inggris   edisi Inggris untuk pembaca dunia beserta judul, ringkasan, dan nama topiknya, paragraf demi paragraf sama (bahasa.py)
+
+Satu berita memakai lima sampai tujuh permintaan ke model, supaya jatah gratis sehari cukup untuk lebih dari 100 berita."""
 import datetime as dt, json, re
 
-LAIN = {"zh": "Simplified Chinese", "es": "Spanish", "ar": "Modern Standard Arabic", "hi": "Hindi"}
-AKSARA = {"zh": r"[\u4e00-\u9fff]", "ar": r"[\u0600-\u06ff]", "hi": r"[\u0900-\u097f]"}
-MIN_KATA = 1000
+import bahasa
+
+MIN_KATA, TIPIS = 1000, 1300   # bahan di bawah TIPIS kata: beritanya boleh lebih pendek, supaya tidak diisi kalimat kosong
 KATA_ID = set("yang dan di dari untuk dengan pada ini itu akan tidak dalam oleh juga telah sebagai adalah".split())
-KATA_EN = set("the of and to in for that with was were is by from on as at has have".split())
 MEDIA = ["Antara", "CNN", "Tempo", "BBC", "gCaptain", "Splash247", "Maritime Executive", "Hellenic Shipping", "Kompas", "Detik", "Reuters", "IDN Times", "Bloomberg", "Associated Press", "AFP", "Lloyd's List", "TradeWinds",
          "Kumparan", "Liputan6", "Republika", "Okezone", "Tribun", "SINDOnews", "Media Indonesia", "JPNN", "Guardian", "New York Times", "Washington Post", "Al Jazeera", "Euronews", "France 24", "Financial Times", "Xinhua", "CNBC", "ESPN", "TechCrunch", "The Verge", "Sky News", "Fox News", "NHK", "Kyodo", "Yonhap"]
 
@@ -90,14 +90,13 @@ def kalimat(p): return [k.strip() for k in re.split(r'(?<=[.!?”"])\s+(?=[A-Z�
 def urai(teks, sar, judul):
     """Jawaban model menjadi [(tanda, isi)]: subjudul „## “, pertanyaan „### “, dan paragraf yang sudah disaring."""
     out, sudah = [], {norm(judul)}
-    for x in re.split(r"\n\s*\n|\n(?=#)|(?<=\?)\n", teks.replace("\r", "")):
-        x = x.strip(); m = re.match(r"(#{2,3})\s*(.+)", x)
+    for x in re.split(r"\n\s*\n|\n(?=#)|(?<=\?)\n", re.sub(r"(?im)^\s*\(?fakta:.*$", "", teks.replace("\r", ""))):
+        x = x.strip(); m = re.match(r"(#{1,4})\s*(.+)", x)
         if m:
             j = satu(m[2].split("\n")[0]).strip(" :."); sisa = "\n".join(x.split("\n")[1:]).strip()
-            if j and norm(j) not in sudah and not angka(j) - sar.boleh: sudah.add(norm(j)); out.append(("### " if len(m[1]) == 3 else "## ", j))
+            if j and norm(j) not in sudah and not angka(j) - sar.boleh: sudah.add(norm(j)); out.append(("### " if len(m[1]) > 2 else "## ", j))
             if not sisa: continue
             x = sisa
-        elif x.startswith("#"): continue
         x = satu(re.sub(r"(?m)^\s*(?:[-*•]|\d+[.)])\s+", "", x))
         if len(x) < 40 or norm(x) in sudah: continue
         p = sar.paragraf(x)
@@ -120,6 +119,18 @@ ATURAN = ("Fakta, angka, nama, jabatan, tanggal, dan tempat HANYA dari SUMBER; d
           "Pembacanya orang Indonesia dan orang dari banyak negara: jelaskan singkatan, lembaga, dan tempat yang belum tentu dikenal.")
 
 
+def tipis(b): return sum(len(r["teks"].split()) for r in b["refs"]) < TIPIS
+
+
+def bagian_rencana(r):
+    """[(subjudul, [fakta])] dari rencana; bentuk lama (subjudul saja) tetap dikenali."""
+    out = []
+    for x in (r.get("bagian") or [])[:6]:
+        j = satu(x.get("j") if isinstance(x, dict) else x).strip(" :."); f = [satu(y)[:160] for y in (x.get("f") or []) if satu(y)][:7] if isinstance(x, dict) and isinstance(x.get("f"), list) else []
+        if j: out.append((j, f))
+    return out
+
+
 def sistem(b):
     kat = b["kategori"]; ur = (b.get("uraian") or {}).get(kat) or kat
     return (f"Anda jurnalis senior Media Bahari, portal berita dunia dalam enam bahasa. Rubrik: {kat} ({ur}). Tulis bahasa Indonesia baku, jernih, netral, dan enak dibaca. " + ATURAN
@@ -129,6 +140,7 @@ def sistem(b):
 
 def rencana(b, tanya, sumber, topik_ada=()):
     sudut = f"\nSudut yang disarankan redaktur: {b['sudut']}" if b.get("sudut") else ""
+    nb = "4 sampai 5" if tipis(b) else "5 sampai 6"
     menu = "" if b.get("pasti") else '\n"menu": menu yang paling tepat, tulis persis salah satu nama ini: ' + "; ".join(f"{k} ({v})" for k, v in (b.get("uraian") or {}).items())
     return baca_json(tanya(sistem(b), f"""SUMBER:
 {sumber}
@@ -139,29 +151,33 @@ Buat rencana berita sebagai JSON dengan kunci:
 "judul": judul berita, 45 sampai 90 huruf, jelas dan memikat tanpa melebih-lebihkan, bukan salinan judul SUMBER
 "ringkasan": 120 sampai 200 huruf, inti berita dalam satu atau dua kalimat
 "poin": array 4 sampai 5 kalimat, poin terpenting, masing-masing paling banyak 25 kata
-"bagian": array 6 subjudul, masing-masing 3 sampai 8 kata, urut: perkembangan utama, rincian, sebab, dampak, tanggapan, latar belakang
+"bagian": array {nb} objek {{"j": subjudul 3 sampai 8 kata, "f": array fakta dari SUMBER yang dibahas di bagian itu, singkat}}, urut: perkembangan utama, rincian, sebab, dampak, tanggapan, latar belakang. Satu fakta hanya boleh ada di satu bagian; lewati bagian yang tidak punya fakta sendiri
 "tanya": array 3 pertanyaan pembaca yang jawabannya ada di SUMBER
 "topik": array 4 nama topik umum untuk pengelompokan (tempat, lembaga, peristiwa, atau bidang; 1 sampai 3 kata){'; pakai nama yang sudah ada bila cocok: ' + ', '.join(topik_ada) if topik_ada else ''}
-"gambar": array 2 string bahasa Inggris, paling banyak 40 kata, dua adegan berbeda untuk ilustrasi berita ini, masing-masing menyebut negara atau kotanya serta ciri bangunan, alam, dan pakaian setempat: tempat, benda, orang tanpa nama, suasana, cahaya; tanpa tokoh nyata, tanpa tulisan, tanpa logo, tanpa darah atau kekerasan""", 1500, True, 0.4))
+"gambar": array 2 string bahasa Inggris, paling banyak 40 kata, dua adegan berbeda untuk ilustrasi berita ini, masing-masing menyebut negara atau kotanya serta ciri bangunan, alam, dan pakaian setempat: tempat, benda, orang tanpa nama, suasana, cahaya; tanpa tokoh nyata, tanpa tulisan, tanpa logo, tanpa darah atau kekerasan""", 2600, True, 0.4))
 
 
 def babak(b, tanya, sumber, r, ke, sejauh_ini):
-    bg = [satu(x) for x in r["bagian"]][:6]; tengah = (len(bg) + 1) // 2
+    bg = bagian_rencana(r); tengah = (len(bg) + 1) // 2; panjang = "2 sampai 3 paragraf dan 130 sampai 190 kata" if tipis(b) else "3 paragraf dan 180 sampai 240 kata"
+    susun = lambda l: "\n".join(f"## {j}" + (f"\n(fakta: {'; '.join(f)})" if f else "") for j, f in l)
     if ke == 1:
-        minta = ("Tulis babak pertama. Mulai langsung dengan dua paragraf pembuka tanpa subjudul (apa, siapa, di mana, kapan, mengapa, bagaimana). Lalu tulis bagian-bagian ini, masing-masing 3 paragraf dan 190 sampai 240 kata, didahului baris subjudulnya:\n"
-                 + "\n".join("## " + x for x in bg[:tengah]))
+        minta = f"Tulis babak pertama. Mulai langsung dengan dua paragraf pembuka tanpa subjudul (apa, siapa, di mana, kapan, mengapa, bagaimana). Lalu tulis bagian-bagian ini, masing-masing {panjang}, didahului baris subjudulnya:\n" + susun(bg[:tengah])
     else:
-        minta = (f"BABAK PERTAMA YANG SUDAH TAYANG:\n{sejauh_ini}\n\nLanjutkan dengan babak kedua tanpa mengulang fakta, kalimat, atau subjudul yang sudah ada. Tulis bagian-bagian ini, masing-masing 3 paragraf dan 190 sampai 240 kata, didahului baris subjudulnya:\n"
-                 + "\n".join("## " + x for x in bg[tengah:]) + "\n\nTutup dengan bagian ini; setiap jawaban satu paragraf 45 sampai 70 kata:\n## Tanya Jawab\n" + "\n".join("### " + satu(x) for x in (r.get("tanya") or [])[:3]))
-    return tanya(sistem(b), f"SUMBER:\n{sumber}\n\nJUDUL: {satu(r['judul'])}\n\n{minta}\n\nPakai paragraf biasa, tanpa daftar dan tanpa huruf tebal. Bila fakta di SUMBER sudah habis, isi dengan penjelasan umum yang menolong pembaca memahami berita ini, tanpa angka baru dan tanpa menuduh siapa pun.", 3000, False, 0.55)
+        minta = (f"BABAK PERTAMA YANG SUDAH TAYANG:\n{sejauh_ini}\n\nLanjutkan dengan babak kedua tanpa mengulang fakta, kalimat, atau subjudul yang sudah ada. Tulis bagian-bagian ini, masing-masing {panjang}, didahului baris subjudulnya:\n"
+                 + susun(bg[tengah:]) + "\n\nTutup dengan bagian ini; setiap jawaban satu paragraf 45 sampai 70 kata:\n## Tanya Jawab\n" + "\n".join("### " + satu(x) for x in (r.get("tanya") or [])[:3]))
+    return tanya(sistem(b), f"SUMBER:\n{sumber}\n\nJUDUL: {satu(r['judul'])}\n\n{minta}\n\nPakai paragraf biasa, tanpa daftar dan tanpa huruf tebal; catatan fakta di dalam kurung jangan disalin. Setiap paragraf harus memuat hal baru dari SUMBER: siapa berkata apa, kejadian, waktu, tempat, jumlah, sebab, atau urutannya. "
+                 "Bila fakta sebuah bagian sudah habis, akhiri bagian itu. Jangan mengulang fakta yang sudah disebut di bagian lain, dan jangan menulis kalimat umum yang bisa dipasang di berita apa pun. Penjelasan singkat tentang lembaga, tempat, atau istilah yang belum tentu dikenal pembaca boleh, tanpa angka baru dan tanpa menuduh siapa pun.", 3400, False, 0.5)
 
 
 def periksa(tanya, sumber, bagian):
     """Nomor kalimat yang klaimnya tidak ada di sumber. Penjelasan umum boleh. Hasil: (bagian yang bersih, jumlah yang dibuang, jumlah kalimat)."""
     ks = [(i, k) for i, (a, t) in enumerate(bagian) if not a for k in kalimat(t)]
-    try: salah = {int(x) for x in baca_json(tanya("Anda pemeriksa fakta yang teliti. Jawab hanya JSON.", f"SUMBER:\n{sumber}\n\nKALIMAT BERITA:\n" + "\n".join(f"{n}. {k}" for n, (_, k) in enumerate(ks)) + "\n\nSebutkan nomor kalimat yang menyatakan fakta khusus "
-                  '(tentang orang, lembaga, kejadian, jumlah, waktu, atau sebab) yang TIDAK didukung atau bertentangan dengan SUMBER. Penjelasan umum yang benar dan tidak menyangkut kejadian ini jangan disebut. Jawab {"salah":[nomor, …]}; bila semuanya didukung, jawab {"salah":[]}.', 500, True, 0.1)).get("salah") or [] if str(x).isdigit()}
-    except (ValueError, KeyError, TypeError, AttributeError): salah = set()
+    salah = None
+    for _ in range(2):   # jawaban yang tidak terbaca ditanyakan sekali lagi; tanpa pemeriksaan, beritanya tidak ditulis
+        try: salah = {int(x) for x in baca_json(tanya("Anda pemeriksa fakta yang teliti. Jawab hanya JSON.", f"SUMBER:\n{sumber}\n\nKALIMAT BERITA:\n" + "\n".join(f"{n}. {k}" for n, (_, k) in enumerate(ks)) + "\n\nSebutkan nomor kalimat yang menyatakan fakta khusus "
+                      '(tentang orang, lembaga, kejadian, jumlah, waktu, atau sebab) yang TIDAK didukung atau bertentangan dengan SUMBER. Penjelasan umum yang benar dan tidak menyangkut kejadian ini jangan disebut. Jawab {"salah":[nomor, …]}; bila semuanya didukung, jawab {"salah":[]}.', 500, True, 0.1)).get("salah") or [] if str(x).isdigit()}; break
+        except (ValueError, KeyError, TypeError, AttributeError): pass
+    if salah is None: return bagian, len(ks), len(ks)
     isi = {}
     for n, (i, k) in enumerate(ks):
         if n not in salah: isi.setdefault(i, []).append(k)
@@ -169,76 +185,44 @@ def periksa(tanya, sumber, bagian):
     return [b for i, b in enumerate(out) if not b[0] or (i + 1 < len(out) and (not out[i + 1][0] or (b[0] == "## " and out[i + 1][0] == "### ")))], len(salah), len(ks)
 
 
-ING = ("You are the English-language editor of Media Bahari, a world news site. Render the Indonesian text as natural, precise international news English. Keep every fact, name, and number; add nothing, omit nothing. Readers may know nothing about Indonesia: "
-       "use official English names of institutions with the acronym in brackets at first mention, and leave no Indonesian word untranslated except proper names. Keep exactly the same number of paragraphs in the same order, separated by blank lines, and keep the marks '## ', '### ' and '- ' at the start of lines. Output only the English text.")
+def inggris(tanya, t, e, topik, bagian, ringan=None):
+    """Edisi Inggris paragraf demi paragraf: ({t, e, tn}, bagian), atau None bila berkali-kali tidak lolos pemeriksaan."""
+    h = bahasa._alih(tanya, [("", t), ("", e), *(("", x) for x in topik), *bagian], "id", "en", ringan=ringan, topik=range(2, 2 + len(topik)))
+    if not h: return None
+    n = 2 + len(topik); return {"t": satu(h[0]).strip(" ."), "e": satu(h[1]), "tn": [satu(x).strip(" .") for x in h[2:n]]}, [(a, x) for (a, _), x in zip(bagian, h[n:])]
 
 
-def inggris(tanya, bagian):
-    """Edisi Inggris paragraf demi paragraf; None bila model berkali-kali tidak menjaga jumlah paragrafnya."""
-    def alih(kel, coba=2):
-        for i in range(coba):
-            h = [x.strip() for x in re.split(r"\n\s*\n", tanya(ING, rapi(kel), 300 + int(len(rapi(kel)) / 2.2), False, 0.2 + 0.2 * i)) if x.strip()]
-            if len(h) == len(kel) and all((re.match(r"#{2,3} ", x) or [""])[0] == a for x, (a, _) in zip(h, kel)): return [re.sub(r"^#{2,3} ", "", x) if a else re.sub(r"\s*\n(?!- )\s*", " ", x) for x, (a, _) in zip(h, kel)]
-        if len(kel) == 1: return None
-        t = len(kel) // 2; a, b = alih(kel[:t], 1), alih(kel[t:], 1); return a + b if a and b else None
-    out, kel, n = [], [], 0
-    for b in bagian + [None]:
-        if b is None or (n > 3800 and b[0] == "## "):
-            h = alih(kel)
-            if not h: return None
-            out += [(a, t) for (a, _), t in zip(kel, h)]; kel, n = [], 0
-        if b: kel.append(b); n += len(b[1])
-    w = re.findall(r"[a-z]+", " ".join(t for a, t in out if not a).lower())
-    return out if w and sum(x in KATA_EN for x in w) / len(w) > 0.2 else None
-
-
-def kepala(tanya, t, e, topik):
-    """Judul, ringkasan, dan nama topik dalam bahasa Inggris dan empat bahasa lain; bahasa yang tidak lolos pemeriksaan dikosongkan."""
-    minta = lambda ke: baca_json(tanya("You are a professional multilingual news editor. Reply only with JSON.", "Translate this news headline, summary, and topic names from Indonesian into " + ", ".join(ke.values()) + ". Write natural headlines as native news editors would, not word for word. "
-        "Expand Indonesian acronyms; use the established local spelling of names and places. No explanations in brackets.\n" + json.dumps({"t": t, "e": e, "tn": topik}, ensure_ascii=False) + "\n\nReply as " + json.dumps({k: {"t": "headline", "e": "summary", "tn": [f"topic {i + 1}" for i in range(len(topik))]} for k in ke}), 2200, True, 0.2))
-    out, perlu = {}, {"en": "English", **LAIN}
-    for _ in range(2):
-        try: h = minta(perlu)
-        except (ValueError, KeyError, TypeError, AttributeError): continue
-        for k in list(perlu):
-            x = h.get(k) if isinstance(h, dict) else None
-            if not isinstance(x, dict): continue
-            y = {"t": satu(x.get("t")).rstrip(".。।"), "e": satu(x.get("e")), "tn": [satu(z).strip(" .。।") for z in x.get("tn") or []]}; s = y["t"] + y["e"]
-            huruf = re.findall(r"[^\W\d_]", s); pas = len(re.findall(AKSARA[k], s)) / max(1, len(huruf)) > (0.6 if k == "zh" else 0.7) if k in AKSARA else True
-            if len(y["t"]) >= (6 if k == "zh" else 14) and len(y["e"]) >= (14 if k == "zh" else 40) and len(y["tn"]) == len(topik) and all(y["tn"]) and pas: out[k] = y; perlu.pop(k)
-        if not perlu: break
-    return out
-
-
-def tulis(b, tanya, maks=2600, topik_ada=(), lapor=print):
-    """Satu berita lengkap dari satu brief, atau (None, alasan)."""
+def tulis(b, tanya, maks=2600, topik_ada=(), lapor=print, ringan=None, cepat=None):
+    """Satu berita lengkap dari satu brief, atau (None, alasan). `cepat` dan `ringan` (bila ada) adalah model untuk edisi Inggris dan perbaikannya."""
     sumber = bahan(b, maks); seluruh = "\n\n".join(f"[{r['n']}] {r['judul']}\n{r['teks']}" for r in b["refs"])
     try: r = rencana(b, tanya, sumber, topik_ada)
     except (ValueError, KeyError, TypeError): r = rencana(b, tanya, sumber, topik_ada)
     if not r.get("layak", True): return None, "tidak layak: " + satu(r.get("alasan"))[:110]
     if not b.get("pasti") and r.get("menu") in (b.get("uraian") or {}): b = {**b, "kategori": r["menu"]}
     sar = Saringan(seluruh, b["refs"]); t, e = satu(r.get("judul")).strip(" ."), satu(r.get("ringkasan"))
-    if not 25 <= len(t) <= 130 or len(e) < 60 or len(r.get("bagian") or []) < 4: return None, "rencananya tidak lengkap"
+    if not 25 <= len(t) <= 130 or len(e) < 60 or len(bagian_rencana(r)) < 3: return None, "rencananya tidak lengkap"
     if angka(t + " " + e) - sar.boleh: return None, "angka di judul tidak ada di sumber"
     if norm(t) in {norm(x["judul"]) for x in b["refs"]}: return None, "judulnya sama dengan judul sumber"
     topik = list(dict.fromkeys(satu(x).strip(" .")[:40] for x in r.get("topik") or [] if 2 < len(satu(x)) <= 40))[:4]
     if len(topik) < 2: return None, "topiknya kurang"
     poin = [p for p in (satu(x) for x in r.get("poin") or []) if 20 < len(p) < 260 and sar.lolos(p, False)][:5]
-    satu_ = urai(babak(b, tanya, sumber, r, 1, ""), sar, t); dua = urai(babak(b, tanya, sumber, r, 2, rapi(satu_)), sar, t)
+    mentah = [babak(b, tanya, sumber, r, 1, "")]; satu_ = urai(mentah[0], sar, t); mentah.append(babak(b, tanya, sumber, r, 2, rapi(satu_))); dua = urai(mentah[1], sar, t)
     # paragraf pembuka wajib ada sebelum subjudul pertama
     while satu_ and satu_[0][0]: satu_.pop(0)
     bagian = satu_ + dua
-    if kata(bagian) < MIN_KATA * 1.12:
-        tambah = tanya(sistem(b), f"SUMBER:\n{sumber}\n\nJUDUL: {t}\n\nBERITA SEJAUH INI:\n{rapi(bagian)}\n\nTulis dua bagian tambahan yang belum dibahas, masing-masing 3 paragraf dan 200 sampai 250 kata, tanpa mengulang apa pun:\n## Mengapa Ini Penting\n## Yang Perlu Dicermati\n\nPakai paragraf biasa tanpa daftar.", 1500, False, 0.6)
-        i = next((i for i, (a, x) in enumerate(bagian) if x == "Tanya Jawab"), len(bagian)); bagian[i:i] = urai(tambah, sar, t)
+    minimal = 800 if tipis(b) else MIN_KATA
+    if kata(bagian) < minimal * 1.06:
+        tambah = tanya(sistem(b), f"SUMBER:\n{sumber}\n\nJUDUL: {t}\n\nBERITA SEJAUH INI:\n{rapi(bagian)}\n\nTulis dua bagian tambahan dari fakta di SUMBER yang belum dibahas, masing-masing 2 sampai 3 paragraf dan 150 sampai 220 kata, dengan subjudul „## “ yang sesuai isinya, tanpa mengulang apa pun dan tanpa kalimat umum yang bisa dipasang di berita apa pun. Pakai paragraf biasa tanpa daftar.", 1500, False, 0.6)
+        i = next((i for i, (a, x) in enumerate(bagian) if x == "Tanya Jawab"), len(bagian)); bagian[i:i] = urai(tambah, sar, t); mentah.append(tambah)
     bagian, salah, semua = periksa(tanya, sumber, bagian); n = kata(bagian)
     if salah > max(4, semua * 0.3): return None, f"terlalu banyak klaim tanpa dukungan sumber ({salah} dari {semua})"
-    if n < MIN_KATA: return None, f"terlalu pendek ({n} kata, {sar.buang + salah} kalimat dibuang)"
+    if n < minimal: return None, f"terlalu pendek ({n} kata dari {'+'.join(str(len(x.split())) for x in mentah)} yang ditulis, {sar.buang + salah} kalimat dibuang)"
     w = re.findall(r"[a-z]+", " ".join(x for a, x in bagian if not a).lower())
     if sum(x in KATA_ID for x in w) / max(1, len(w)) < 0.12: return None, "bukan bahasa Indonesia"
     if len(poin) >= 3:
         i = next((i for i, (a, _) in enumerate(bagian) if a), len(bagian)); bagian[i:i] = [("## ", "Poin Penting"), ("", "\n".join("- " + p for p in poin))]
-    en, kep = inggris(tanya, bagian), kepala(tanya, t, e, topik)
+    en = inggris(cepat or tanya, t, e, topik, bagian, ringan)
     if not en: return None, "edisi Inggrisnya gagal"
+    kep, en = en
     lapor(f"ditulis: {b['kategori']} | {t[:70]} · {n} kata, Inggris {kata(en)} kata, {sar.buang + salah} kalimat dibuang")
-    return {"id": b["id"], "c": b["kategori"], "t": t, "e": e, "tg": topik, "body": rapi(bagian), "body_en": rapi(en), "kepala": kep, "gambar": [satu(g)[:260] for g in r.get("gambar") or []][:2], "pn": b.get("s") or 0, "refs": [{"n": x["n"], "u": x["u"]} for x in b["refs"]], "kata": n}, ""
+    return {"id": b["id"], "c": b["kategori"], "t": t, "e": e, "tg": topik, "body": rapi(bagian), "body_en": rapi(en), "kepala": {"en": kep}, "gambar": [satu(g)[:260] for g in r.get("gambar") or []][:2], "pn": b.get("s") or 0, "ck": 1, "refs": [{"n": x["n"], "u": x["u"]} for x in b["refs"]], "kata": n}, ""

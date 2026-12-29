@@ -10,8 +10,9 @@ on:   # waktunya diatur ops/jam.mjs
       jumlah: {description: 'paling banyak berita di giliran ini (kosong: secukupnya, maks. 28)', default: ''}
       per_menu: {description: 'target per menu hari ini (kosong: dari portal)', default: ''}
       menit: {description: 'batas menit satu giliran', default: '110'}
+      coba: {description: 'hanya mencoba: berapa berita ditulis dan diterjemahkan tanpa ditayangkan (kosong: giliran biasa)', default: ''}
 permissions: {contents: read, id-token: write, actions: write}   # id-token: bukti diri untuk pintu penulis dan akun kedua; actions: pengatur jadwal
-concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan juru bahasa
+concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji-tim' || '' }}", cancel-in-progress: false}   # bergantian dengan juru bahasa; uji di cabang tidak menghalangi
 jobs:
   giliran:
     runs-on: ubuntu-latest
@@ -29,6 +30,7 @@ jobs:
       PER_MENU: ${{ inputs.per_menu }}
       MENIT: ${{ inputs.menit || '110' }}
       LUKIS_CPU: '1'
+      COBA: ${{ inputs.coba }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,10 +38,13 @@ jobs:
       - name: Perancang memilih topik dan mengumpulkan sumber
         id: rencana
         run: python3 perancang.py
-      - if: steps.rencana.outputs.jumlah > 0
+      - name: Mencoba menulis tanpa menayangkan
+        if: inputs.coba && steps.rencana.outputs.jumlah > 0
+        run: python3 coba_tulis.py "$COBA"
+      - if: ${{ !inputs.coba && steps.rencana.outputs.jumlah > 0 }}
         run: pip install -q google-colab-cli==0.8.1 pillow==12.1.0
       - name: Tulis, lukis, terjemahkan, terbitkan
-        if: steps.rencana.outputs.jumlah > 0
+        if: ${{ !inputs.coba && steps.rencana.outputs.jumlah > 0 }}
         env:
           CID: ${{ secrets.COLAB_CLIENT_ID }}
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
@@ -49,11 +54,11 @@ jobs:
           (while sleep 900; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/jam.yml/dispatches" -f ref=main > /dev/null 2>&1; done) & J=$!
           K=0; python3 tim.py || K=$?; kill $J 2> /dev/null; exit $K
       - name: Matikan GPU Colab
-        if: ${{ always() && steps.rencana.outputs.jumlah > 0 }}
+        if: ${{ always() && !inputs.coba && steps.rencana.outputs.jumlah > 0 }}
         run: python3 colab_runtime.py tutup || true
   bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
     needs: giliran
-    if: always()
+    if: always() && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {actions: write}

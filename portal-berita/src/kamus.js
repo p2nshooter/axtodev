@@ -1,6 +1,7 @@
 /** Teks antarmuka bahasa lain, dikunci oleh teks Inggrisnya: [Mandarin, Spanyol, Arab, Hindi]. Kunci yang belum ada tampil dalam bahasa Inggris. */
 export const URUT = { zh: 0, es: 1, ar: 2, hi: 3 };
 export const KAMUS = {
+  'Checked automatically against its sources': ['已自动与来源核对', 'Cotejada automáticamente con sus fuentes', 'طوبق آليًا مع مصادره', 'स्रोतों से स्वचालित मिलान किया गया'],
   'Reviewed by our editors': ['已由编辑审阅', 'Revisado por la redacción', 'راجعه المحررون', 'संपादकों द्वारा जाँची गई'],
   'World by region': ['全球地区', 'El mundo por regiones', 'العالم حسب المناطق', 'क्षेत्रवार दुनिया'],
   'The latest world news by region: Asia, the Middle East, Europe, the Americas, Africa, and Oceania.': ['按地区浏览最新国际新闻：亚洲、中东、欧洲、美洲、非洲和大洋洲。', 'Las últimas noticias del mundo por regiones: Asia, Oriente Medio, Europa, América, África y Oceanía.', 'آخر أخبار العالم حسب المناطق: آسيا والشرق الأوسط وأوروبا والأمريكتان وأفريقيا وأوقيانوسيا.', 'क्षेत्र के अनुसार दुनिया की ताज़ा खबरें: एशिया, मध्य पूर्व, यूरोप, अमेरिका महाद्वीप, अफ़्रीका और ओशिनिया।'],
