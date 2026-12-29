@@ -149,7 +149,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
 
   /* ── halaman ── */
   if (jalan === '/foto') { const k = q.get('k') || '', o = bos && /^kf\/[\w-]+\.\w+$/.test(k) && await env.DATA.get(k); return o ? new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }) : tidak(); }
-  if (jalan === '/sambung' && kelola) { const l = await (await import('./sosial.js')).mulaiSambung(env, q.get('k') || '', `${P}?t=pos`); return l ? ke(l) : tidak(); }
+  if (jalan === '/sambung' && kelola) { const l = await (await import('./sosial.js')).mulaiSambung(env, q.get('k') || '', `${P}?t=pos`, q.get('j') === '2' ? 1 : 0); return l ? ke(l) : tidak(); }
   if (jalan) return tidak();
   if (q.get('v')) return pratinjau(q.get('v'));
   if (q.get('e')) return editor(q.get('e'));
