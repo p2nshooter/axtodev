@@ -12,7 +12,7 @@ on:   # waktunya diatur ops/jam.mjs
       menit: {description: 'batas menit satu giliran', default: '110'}
       coba: {description: 'hanya mencoba: berapa berita ditulis dan diterjemahkan tanpa ditayangkan (kosong: giliran biasa)', default: ''}
 permissions: {contents: read, id-token: write, actions: write}   # id-token: bukti diri untuk pintu penulis dan akun kedua; actions: pengatur jadwal
-concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji' || '' }}", cancel-in-progress: false}   # bergantian dengan juru bahasa; uji di cabang tidak menghalangi
+concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji-tim' || '' }}", cancel-in-progress: false}   # bergantian dengan juru bahasa; uji di cabang tidak menghalangi
 jobs:
   giliran:
     runs-on: ubuntu-latest
