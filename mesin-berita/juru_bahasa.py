@@ -35,7 +35,9 @@ if sys.argv[1] == "cari":
     portal.taruh("mesin/bahasa.json", {"at": int(time.time() * 1000), "a": {s: b for s, b in cocok.items() if s in ada}, "tukar": {s: b for s, b in dulu.items() if s in ada}, "v": 2})
     if nilai: print("judul paling jauh dari isinya:", *sorted(nilai)[:14], sep="\n  ")
     print(f"dicocokkan dengan edisi Inggris: {sum(map(len, cocok.values()))} terjemahan cocok, {sum(map(len, tukar.values()))} tidak")
-    if os.environ.get("HANYA_PERIKSA"): sys.exit()
+    if os.environ.get("HANYA_PERIKSA"):   # sekalian ukuran gambar di penyimpanan, untuk menghitung kapan batas gratisnya tercapai
+        for p in ("m/", "asli/"): u = [x for _, x in portal.indeks(p) if isinstance(x, int)]; print(f"{p} {len(u)} berkas terukur, {sum(u) / 1e6:.0f} MB")
+        sys.exit()
     kurang = [(s, m, ke + [b for b in LAIN if b not in ke and (b in ulang and m["d"] < sebelum or b in tukar.get(s, []))]) for s, m, ke in l]; kurang = [x for x in kurang if x[2]][:int(os.environ.get("JUMLAH") or 60)]; tugas = []
     for s, m, ke in kurang:
         a = portal.baca(f"a/{s}.json")
