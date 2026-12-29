@@ -134,7 +134,7 @@ def rencana(b, tanya, sumber, topik_ada=()):
 {sumber}
 {sudut}
 Buat rencana berita sebagai JSON dengan kunci:
-"layak": true atau false (false bila isinya iklan, gosip, konten dewasa, judi, SARA, tuduhan pidana terhadap orang bernama, daftar pendek, siaran langsung, atau bahannya terlalu tipis untuk berita panjang)
+"layak": true atau false. Berita dari negara mana pun layak; jangan menolak hanya karena peristiwanya di luar Indonesia atau kurang cocok dengan rubriknya (false hanya bila isinya iklan, gosip, konten dewasa, judi, SARA, tuduhan pidana terhadap orang bernama, daftar pendek, siaran langsung, atau bahannya terlalu tipis untuk berita panjang)
 "alasan": bila tidak layak, sebabnya dalam satu kalimat{menu}
 "judul": judul berita, 45 sampai 90 huruf, jelas dan memikat tanpa melebih-lebihkan, bukan salinan judul SUMBER
 "ringkasan": 120 sampai 200 huruf, inti berita dalam satu atau dua kalimat

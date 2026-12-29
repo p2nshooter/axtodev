@@ -5,7 +5,8 @@ sudah lengkap enam bahasa, sumbernya dicantumkan, semuanya otomatis dan gratis).
   Perancang     perancang.py, sebelum berkas ini: topik hangat per menu -> briefs.json, rencana.json
   Juru tulis    Gemma 4 lewat pintu penulis (pena.py) -> juru_tulis.py
   Juru bahasa   model yang sama: Mandarin, Spanyol, Arab, Hindi -> bahasa.py
-  Pelukis       jatah gratis Workers AI (lukis.py); yang belum kebagian dilukis di GPU Colab pada akhir giliran
+  Pelukis       jatah gratis Workers AI, lalu prosesor runner sendiri yang tidak punya batas harian (lukis.py, lukis_cpu.py); GPU Colab
+                hanya bila keduanya tidak bisa
   Penerbit      setiap berita tayang begitu keenam bahasa dan gambarnya lengkap; yang belum lengkap dilanjutkan giliran berikutnya
 
 Cadangan: bila pintu penulis tertutup, GPU Colab mengerjakan semuanya (pabrik.py); bila GPU juga tertutup, Workers AI menulis sebanyak
@@ -90,12 +91,12 @@ def dapat_naskah(h):
 # ── di runner: menulis, menerjemahkan, dan melukis tanpa GPU ──
 def di_runner(f, Habis, utama, cadangan, penulis, penerjemah, alih=None):
     """Tiga kelompok bekerja bersamaan; setiap naskah langsung dilukis dan diterjemahkan begitu jadi."""
-    batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; antre, cad, habis = list(utama), list(cadangan), threading.Event()
+    batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; lukis.BATAS[0] = batas; antre, cad, habis = list(utama), list(cadangan), threading.Event()
     P, L, B = cf.ThreadPoolExecutor(penulis), cf.ThreadPoolExecutor(2), cf.ThreadPoolExecutor(penerjemah); belum_hari_ini = lambda: max(0, rencana["target"] - sum(m["ada"] for m in rencana["menu"].values()) - len(gambar))
 
     def melukis(i):
-        # dua gambar per berita selama jatahnya cukup untuk semua berita hari ini
-        try: foto = lukis.berita(naskah[i], lukis.sisa() > belum_hari_ini() + 1)
+        # dua gambar per berita selama jatahnya cukup untuk semua berita hari ini, atau selama prosesor tidak sedang ditunggu berita lain
+        try: foto = lukis.berita(naskah[i], lambda: lukis.sisa() > belum_hari_ini() + 1 or (lukis.cpu_hidup() and L._work_queue.qsize() < 2 and time.time() < batas_tulis))
         except Exception as e: foto = []; print("pelukis:", type(e).__name__, str(e)[:100], flush=True)
         if foto: dapat_gambar(i, foto)
 
@@ -175,7 +176,8 @@ else:
     n = max(0, int(awan.sisa() // 1000)); print(f"cadangan terakhir: Workers AI menulis {min(n, len(utama))} berita", flush=True)
     di_runner(lambda s, isi, n=1500, js=False, suhu=0.4: awan.tanya([{"role": "system", "content": s}, {"role": "user", "content": isi}], n, js, suhu), awan.Habis, utama[:n], cadangan[:n // 3], 3, 3)
 
-# gambar yang belum kebagian jatah Cloudflare dilukis sekaligus di GPU: cukup beberapa menit
+# gambar yang masih belum ada dilukis sekaligus di GPU: cukup beberapa menit
+lukis.tutup()
 polos = [h for i, h in naskah.items() if not gambar.get(i)]
 if polos and time.time() - T0 < (MENIT - 25) * 60 and buka_gpu(): di_gpu({"lukis": polos}, min(45, MENIT - (time.time() - T0) / 60 - 5))
 for i in list(naskah): cek(i)
