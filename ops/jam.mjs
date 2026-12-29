@@ -2,8 +2,8 @@
  * Pengatur jadwal mesin Media Bahari (pemilik, 29 Des 2026: „Pastikan semua ini 100% otomatis, tanpa perintah lg“). Jadwal bawaan GitHub
  * sering terlewat berjam-jam, jadi setiap mesin tidak punya jadwal sendiri lagi. Pengatur ini yang menyalakannya, dan ia dibangunkan oleh:
  *   1. setiap mesin yang selesai (job „bangunkan“),  2. jam Cloudflare (portal-berita/jam/),  3. jadwal lima menit GitHub sebagai cadangan.
- * Tim berita juga membangunkannya setiap seperempat jam selama bekerja. Bila tidak ada mesin yang bekerja dan giliran berikutnya kurang
- * dari satu jam lagi, ia menunggunya; jam-jam di bawah disusun supaya jeda antargiliran tidak pernah lebih dari itu.
+ * Tim berita juga membangunkannya setiap seperempat jam selama bekerja. Bila giliran berikutnya kurang dari satu jam lagi, ia
+ * menunggunya, juga selama mesin lain bekerja; jam-jam di bawah disusun supaya jeda antargiliran tidak pernah lebih dari itu.
  *
  * Satu jadwal dianggap terpenuhi bila mesinnya sudah berjalan sejak waktu itu. Jalan yang macet tanpa pekerjaan („hantu“) tidak dihitung,
  * dan yang gagal diulang sekali. Mesin sekelompok bergantian. Log hanya berisi nama mesin dan waktunya.
@@ -72,16 +72,16 @@ async function pastikan(l) { for (let i = 0; i < 3 && l.length; i += 1) { await 
 async function jamLuar() { const l = (await gh('GET', 'workflows/jam.yml/runs?per_page=10&event=workflow_dispatch')).workflow_runs || []; return l.filter((r) => r.triggering_actor?.type === 'User' && Date.now() - Date.parse(r.created_at) < 25 * MENIT).length >= 2; }
 
 if (process.argv[1]?.endsWith('/ops/jam.mjs')) {
-  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); await autopost(); let galat = 0;
+  await tidur(12e3); await sandi().catch((e) => console.log('kata sandi:', e.message)); await autopost(); let galat = 0, bekerja = 0;
   for (;;) {
     try {
       const { dinyalakan, sibuk } = await putaran(); galat = 0; if (dinyalakan.length) await pastikan(dinyalakan);
       if (sibuk && !dinyalakan.length && Date.now() - mulai < 90e3) { await tidur(45e3); continue; }   // mesin yang membangunkan pengatur ini mungkin baru menutup diri
-      if (sibuk) { console.log('ada mesin yang bekerja; ia membangunkan pengatur ini lagi sesudah selesai'); break; }
-      if (await jamLuar()) { console.log('jam Cloudflare sedang bekerja'); break; }
+      bekerja = sibuk; if (await jamLuar()) { console.log('jam Cloudflare sedang bekerja'); break; }
     } catch (e) { console.log(`putaran gagal: ${e.message}`); if ((galat += 1) > 3) { process.exitCode = 1; break; } }
-    const jeda = galat ? MENIT : Math.min(...JADWAL.map((j) => waktu(j.jam).nanti)) - Date.now() + 5e3;
-    if (jeda > 60 * MENIT || Date.now() - mulai > 55 * MENIT) { console.log('giliran berikutnya masih lama'); break; }
+    // selama ada mesin yang bekerja, keadaannya dilihat lagi setiap sepuluh menit: giliran kelompok lain tetap berangkat tepat waktu
+    const nanti = Math.min(...JADWAL.map((j) => waktu(j.jam).nanti)) - Date.now() + 5e3, jeda = galat ? MENIT : bekerja ? Math.min(nanti, 10 * MENIT) : nanti;
+    if (jeda > 60 * MENIT || Date.now() - mulai > 55 * MENIT) { console.log(bekerja ? 'waktu tunggu habis; mesin yang selesai membangunkan pengatur ini lagi' : 'giliran berikutnya masih lama'); break; }
     console.log(`menunggu sampai ${jam(Date.now() + jeda)}`); for (let sisa = jeda; sisa > 0; sisa -= 13 * MENIT) { await tidur(Math.min(sisa, 13 * MENIT)); await autopost().catch(() => {}); }
   }
 }

@@ -134,6 +134,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'bersih') {
     // catatan kegiatan portal lebih tua dari 90 hari; kuncinya menurun menurut waktu, jadi yang tua ada di belakang
     const tua = (await env.DATA.list({ prefix: 'log/', startAfter: `log/${1e13 - (Date.now() - 7776e6)}`, limit: 500 })).objects.map((o) => o.key); if (tua.length) await env.DATA.delete(tua);
+    const izin = (await env.DATA.list({ prefix: 'pos/izin/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 864e5).map((o) => o.key); if (izin.length) await env.DATA.delete(izin); // tanda izin menyambungkan akun, berlaku 15 menit
     const film = (await env.DATA.list({ prefix: 'film/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 6 * 864e5).map((o) => o.key); if (film.length) await env.DATA.delete(film); // salinan untuk media sosial; aslinya di YouTube
     const o = await env.DATA.get('idx/depan.json'); if (!o) return json({ ok: true });
     const d = await o.json(); for (const w of ['u', 'x']) for (const [k, v] of Object.entries(d[w])) if ((w === 'x' ? v : v._) < b.at) delete d[w][k];
