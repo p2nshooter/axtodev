@@ -8,12 +8,14 @@
  *   laut      ramalan cuaca pelabuhan dan daftar gempa dari data terbuka BMKG
  *   kurs      kurs acuan Bank Sentral Eropa, dihitung ke rupiah
  *   rapi      topik berita yang belum punya, menu yang berganti nama, IndexNow, catatan lama
+ *   karya     gambar dan film berita menjadi karya asli 1/1 beserta harganya, tanda air gambar lama, berkas untuk pembeli (karya.mjs)
  *
  * Token = HMAC-SHA256('mesin') dari kata sandi admin (PW). Repository publik: yang dicetak hanya jumlah.
  */
 import { createHash, createHmac } from 'node:crypto';
 import { slugify, tgl, topikDari } from './src/alat.js';
 import { kode, slugU } from './src/alamat.js';
+import { karyaAsli } from './karya.mjs';
 
 const SITUS = process.env.SITUS || 'https://media-bahari.pages.dev', PUBLIK = process.env.PUBLIK || 'https://mediabahari.id', AGEN = 'MediaBahari/1.0 (+https://mediabahari.id)';
 const TOKEN = createHmac('sha256', (process.env.PW || '').trim()).update('mesin').digest('base64'), MULAI = Date.now(), JAM = 36e5, HARI = 864e5;
@@ -32,6 +34,7 @@ async function ambil(url, o = {}, coba = 4) {
 const kepala = { authorization: `Bearer ${TOKEN}`, 'user-agent': 'mesin-berita' };
 const api = async (isi) => (await ambil(`${SITUS}/api/mesin`, { method: 'POST', headers: { ...kepala, 'content-type': 'application/json' }, body: JSON.stringify(isi) })).json();
 const taruh = (k, isi) => ambil(`${SITUS}/api/mesin/berkas?k=${encodeURIComponent(k)}`, { method: 'PUT', headers: kepala, body: isi });
+const berkas = async (k) => Buffer.from(await (await ambil(/^m\//.test(k) ? `${SITUS}/media/${k.slice(2)}` : `${SITUS}/api/mesin/berkas?k=${encodeURIComponent(k)}`, { headers: kepala })).arrayBuffer());
 const baca = async (k) => { try { return await api({ act: 'baca', k }); } catch { return null; } };
 const objek = async (prefix) => { const l = []; let cursor; do { const r = await api({ act: 'indeks', prefix, cursor }); l.push(...r.k); cursor = r.cursor; } while (cursor); return l; };
 /** Kerjakan daftar dengan n pekerja sekaligus. */
@@ -53,6 +56,10 @@ await langkah('berita', async () => {
   await antre(perlu, 4, async (a) => { const c = ganti[a.c], r = await api({ act: 'lengkapi', slug: a.slug, bh: a.bh || [], ...(c ? { c } : {}) }).catch(() => null); if (r?.ok) { a.tg = r.tg; a.kw = r.kw || a.kw; if (c) a.c = c; } });
   return `${semua.length} berita, ${semua.filter(tayang).length} tayang, ${perlu.length} dilengkapi`;
 });
+
+/* ── karya asli: tanda air untuk gambar lama (karya.mjs) ── */
+const hitungan = {}, karya = karyaAsli({ api, taruh, baca, berkas, objek, antre, get semua() { return semua; }, tayang, hitungan, kering: process.env.KERING === '1' });
+await langkah('tanda air', karya.tandai);
 
 /* ── gambar ── */
 await langkah('gambar', async () => {
@@ -119,7 +126,7 @@ await langkah('indeks', async () => {
 
 /* ── terpopuler dan statistik ── */
 await langkah('pembaca', async () => {
-  const hit = Object.fromEntries((await objek('v/')).map(([s, n]) => [s, +n || 0]).filter(([, n]) => n)), laju = await baca('idx/laju.json') || { s: [] }, lama = await baca('idx/statistik.json') || {};
+  const hit = Object.assign(hitungan, Object.fromEntries((await objek('v/')).map(([s, n]) => [s, +n || 0]).filter(([, n]) => n))), laju = await baca('idx/laju.json') || { s: [] }, lama = await baca('idx/statistik.json') || {};
   const live = semua.filter(tayang), jumlah = (o) => Object.values(o).reduce((s, n) => s + n, 0), total = jumlah(hit), hari = tgl(0, 'iso');
   // cuplikan terdekat dengan 24 jam dan 7 hari lalu; sebelum ada, semua hitungan dianggap baru
   const dasar = (ms) => { const l = laju.s.filter((x) => MULAI - x.at > ms * 0.75); return l.sort((x, y) => Math.abs(MULAI - ms - x.at) - Math.abs(MULAI - ms - y.at))[0]?.v || {}; };
@@ -140,6 +147,10 @@ await langkah('pembaca', async () => {
   await taruh('idx/statistik.json', JSON.stringify({ at: MULAI, total: live.length, hari: [...per.values()].map((x) => ({ d: x.d, n: terbit[x.d] || 0, v: x.v || 0 })).sort((x, y) => x.d.localeCompare(y.d)).slice(-120), kanal }));
   return `dibaca ${total} kali, terpopuler ${p.length} berita, hari ini tayang ${terbit[hari] || 0}`;
 });
+
+/* ── karya asli: catat yang baru, lalu siapkan berkas untuk pembelinya ── */
+await langkah('karya', karya.daftarkan);
+await langkah('pesanan karya', karya.pesanan);
 
 /* ── Info Bahari: data terbuka BMKG (sumber disebut di halamannya), paling banyak 60 permintaan per menit ── */
 const PELABUHAN = [['Tanjung Priok', 'Jakarta', '31.72.02.1001'], ['Tanjung Perak', 'Surabaya', '35.78.12.1005'], ['Belawan', 'Medan', '12.71.08.1001'], ['Soekarno-Hatta', 'Makassar', '73.71.05.1003'], ['Merak', 'Cilegon', '36.72.03.1001'], ['Bakauheni', 'Lampung Selatan', '18.01.21.2004'], ['Ketapang', 'Banyuwangi', '35.10.21.2003'], ['Gilimanuk', 'Jembrana', '51.01.04.1001'], ['Batu Ampar', 'Batam', '21.71.02.1003'], ['Benoa', 'Denpasar', '51.71.01.1002'], ['Tanjung Emas', 'Semarang', '33.74.02.1008'], ['Semayang', 'Balikpapan', '64.71.06.1001'], ['Bitung', 'Bitung', '71.72.07.1005'], ['Yos Sudarso', 'Ambon', '81.71.02.1018'], ['Sorong', 'Sorong', '96.71.07.1001'], ['Tenau', 'Kupang', '53.71.01.1008'], ['Labuan Bajo', 'Manggarai Barat', '53.15.05.1025'], ['Balohan', 'Sabang', '11.72.02.2005']];
