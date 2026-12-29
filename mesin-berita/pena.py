@@ -8,10 +8,11 @@ import base64, hashlib, hmac, json, os, random, re, threading, time, urllib.erro
 
 URL = os.environ.get("PENA_URL") or "https://media-bahari.pages.dev/api/mesin"
 # Model gratis menurut kegunaannya, yang terbaik di depan. Setiap model punya batas sendiri, jadi yang sedang penuh digantikan yang lain.
-KUAT, CEPAT = "kuat", "cepat"
+KUAT, CEPAT, RINGAN = "kuat", "cepat", "ringan"
 KELAS = {
     KUAT: ("gemini-3.8-flash", "gemini-3.6-flash", "gemma-4-31b-it", "gemini-3.5-flash-lite", "gemma-4-26b-a4b-it"),
     CEPAT: ("gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.6-flash", "gemini-3.8-flash"),
+    RINGAN: ("gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.5-flash-lite"),   # perbaikan pendek: jatah Flash disimpan untuk pekerjaan panjang
 }
 BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek
 _g, _t = threading.Lock(), {}

@@ -66,44 +66,80 @@ GAYA = {"id": "Indonesian", "en": "international news English", "zh": "Simplifie
 def perintah(dari, ke):
     return (f"You are a senior news translator at Media Bahari, a world news site. Translate the {BHS[dari][0]} news text into {GAYA[ke]}. It must read as if a native journalist wrote it, not word for word. "
             "Keep every fact, name, date, and number (write numbers in Western digits); add nothing, explain nothing in brackets, omit nothing. Use the established local names of countries, institutions, people, and places; translate Indonesian institutions by their meaning. "
-            "Keep exactly the same number of paragraphs in the same order, separated by blank lines, and keep the marks '## ', '### ' and '- ' at the start of lines. Output only the translation.")
+            "Every block of the text starts with a number in double square brackets, like [[7]]. Answer with exactly the same blocks: the same number first, then the translation of that block and of no other block. Keep the marks '## ', '### ' and '- ' at the start of lines. "
+            "A block of one to four words is a headline, a topic name, or a subheading: translate it just as briefly. Output only the numbered blocks.")
 
 
 def _baris(t): return sum(1 for x in t.split("\n") if x.lstrip().startswith("- "))
 
 
-def _alih(tanya, kel, dari, ke, coba=2):
-    """[(tanda, teks)] → [teks] dengan susunan yang sama, atau None. Paragraf yang tidak lolos pemeriksaan diterjemahkan ulang sendiri."""
-    asli = "\n\n".join(a + t for a, t in kel); p = []
+def urai_nomor(t):
+    """Jawaban „[[1]] … [[2]] …“ menjadi {1: teks, 2: teks}; nomor yang muncul dua kali dianggap rusak dan dilewati."""
+    out, rusak = {}, set()
+    for m in re.finditer(r"\[\[\s*(\d+)\s*\]\]\s*(.*?)(?=\s*\[\[\s*\d+\s*\]\]|\Z)", (t or "").replace("\r", ""), re.S):
+        n = int(m[1])
+        if n in out: rusak.add(n)
+        out[n] = m[2].strip()
+    return {n: x for n, x in out.items() if n not in rusak and x}
+
+
+def _rapikan(x, tanda):
+    """Tanda subjudul, kutipan, dan butir pertama dilepas; baris yang terpotong disambung lagi."""
+    x = re.sub(r"^(?:#{1,4}|>)\s*", "", x) if tanda[:1] in ("#", ">") else x[2:] if tanda == "- " and x.startswith("- ") else x if tanda == "- " else re.sub(r"^#{1,4}\s+", "", x)
+    return re.sub(r"\s*\n(?!\s*- )\s*", " ", x).strip()
+
+
+sebab_gagal = {}   # "ke sebab" -> berapa kali, untuk catatan kerja
+
+
+def _alih(tanya, kel, dari, ke, coba=4, ringan=None, topik=()):
+    """[(tanda, teks)] -> [teks] dengan susunan yang sama, atau None. Semua paragraf diterjemahkan dalam satu permintaan bernomor;
+    yang tidak lolos pemeriksaan atau belum dijawab dikumpulkan ke satu permintaan berikutnya, jadi jatah model tidak habis untuk perbaikan kecil.
+    `topik`: letak nama topik; nama merek atau klub yang tetap ditulis dengan huruf Latin diterima di percobaan terakhir."""
+    hasil = [None] * len(kel)
     for i in range(coba):
-        h = tanya(perintah(dari, ke), asli, 300 + int(len(asli) * {"hi": 1.1, "ar": 0.75, "zh": 0.6}.get(ke, 0.6)), False, 0.2 + 0.25 * i); p = [x.strip() for x in re.split(r"\n\s*\n", h.replace("\r", "").strip().strip("`")) if x.strip()]
-        if len(p) == len(kel) and all((re.match(r"#{2,3} ", x) or [""])[0] == (a if a[:1] == "#" else "") for x, (a, _) in zip(p, kel)): break
-    else:
-        if len(kel) == 1: return None
-        t = len(kel) // 2; a, b = _alih(tanya, kel[:t], dari, ke, 1), _alih(tanya, kel[t:], dari, ke, 1); return a + b if a and b else None
-    out = []
-    for (a, t), x in zip(kel, p):
-        for i in range(3):
-            x = re.sub(r"^(?:#{2,3}|>)\s+", "", x) if a and a != "- " else x[2:] if a == "- " and x.startswith("- ") else x
-            x = re.sub(r"\s*\n(?!\s*- )\s*", " ", x).strip(); sebab = wajar(t, x, ke, len(t) < 60) or ("butir" if _baris(t) != _baris(x) else "")
-            if not sebab: break
-            if i < 2: x = tanya(perintah(dari, ke), a + t, 300 + int(len(t) * 1.2), False, 0.3 + 0.2 * i).strip()
-        else: return None
-        out.append(x)
-    return out
+        perlu = [n for n, x in enumerate(hasil) if x is None]
+        if not perlu: break
+        asli = "\n\n".join(f"[[{n + 1}]] {kel[n][0]}{kel[n][1]}" for n in perlu)
+        h = urai_nomor((ringan if ringan and len(asli) < 2500 else tanya)(perintah(dari, ke), asli, 400 + int(len(asli) * {"hi": 1.1, "ar": 0.8, "zh": 0.65}.get(ke, 0.65)), False, 0.2 + 0.15 * i))
+        for n in perlu:
+            a, t = kel[n]; x = _rapikan(h.get(n + 1, ""), a); sebab = wajar(t, x, ke, len(t) < 60) or ("butir" if _baris(t) != _baris(x) else "")
+            if not sebab or (n in topik and i == coba - 1 and 1 < len(x) < 60): hasil[n] = x
+            else: k = f"{ke} {sebab.split()[0]}{' ' + sebab.split()[1] if sebab.startswith(('angka', 'tambahan')) else ''}"; sebab_gagal[k] = sebab_gagal.get(k, 0) + 1
+    return hasil if all(hasil) else None
 
 
-def terjemah_berita(tanya, a, ke, maks=9000):
-    """Satu berita {t, e, tn, body, kepala} ke satu bahasa: {t, e, tn, body}, atau None. Judul dari juru tulis dipakai bila ada."""
-    dari = a.get("dari") or "en"; kep = (a.get("kepala") or {}).get(ke); bagian = []
-    for k in potong(a["body"], maks):
-        if k[0][0] is None: bagian.append(f"![{KET[ke]}]({k[0][1]})"); continue
-        h = _alih(tanya, k, dari, ke)
-        if not h: return None
-        bagian += [tanda + x for (tanda, _), x in zip(k, h)]
-    if not kep:
-        h = _alih(tanya, [("", a["t"]), ("", a["e"])], dari, ke)
-        if not h: return None
-        tn = [re.sub(r"\s+", " ", x).strip(" .。।") for x in (_alih(tanya, [("", x) for x in a["tn"]], a.get("dari_tn") or dari, ke) or [])] if a.get("tn") else []; kep = {"t": h[0], "e": h[1], "tn": tn}
+def _bentuk(body):
+    """[(jenis paragraf, panjangnya)]: subjudul, butir, gambar, atau paragraf biasa."""
+    return [(re.match(r"#{2,3} |- |> |!\[|", x)[0], len(x)) for x in (y.strip() for y in re.split(r"\n\s*\n", body or "")) if x]
+
+
+def sepadan(asli, hasil):
+    """Seberapa pasti `hasil` memang terjemahan `asli`, 0 sampai 1: susunannya sama dan panjang paragrafnya naik turun bersama.
+    Terjemahan berita lain yang tertukar bernilai rendah walau jumlah paragrafnya kebetulan sama."""
+    a, b = _bentuk(asli), _bentuk(hasil)
+    if len(a) != len(b) or [x[0] for x in a] != [x[0] for x in b]: return 0.0
+    p = [(x[1], y[1]) for x, y in zip(a, b) if x[0] not in ("## ", "### ", "![")]
+    if len(p) < 4: return 1.0
+    n = len(p); ma, mb = sum(x for x, _ in p) / n, sum(y for _, y in p) / n; va, vb = sum((x - ma) ** 2 for x, _ in p), sum((y - mb) ** 2 for _, y in p)
+    return max(0.0, sum((x - ma) * (y - mb) for x, y in p) / (va * vb) ** 0.5) if va and vb else 1.0
+
+
+def terjemah_berita(tanya, a, ke, maks=14000, ringan=None):
+    """Satu berita {t, e, tn, body, kepala} ke satu bahasa: {t, e, tn, body}, atau None. Judul, ringkasan, nama topik, dan isinya
+    diterjemahkan sekaligus. `ringan` (bila ada) adalah model untuk perbaikan kecil."""
+    dari = a.get("dari") or "en"; kep = (a.get("kepala") or {}).get(ke) if ke != "en" else None; kel, letak = [], []
+    if not kep: kel = [("", re.sub(r"\s+", " ", x)) for x in (a["t"], a["e"], *(a.get("tn") or []))]
+    n0 = len(kel)
+    for k in potong(a["body"], 10 ** 9):
+        for x in k: letak.append(f"![{KET[ke]}]({x[1]})" if x[0] is None else len(kel)); kel += [] if x[0] is None else [x]
+    hasil, kini, n = [], [], 0   # berita yang sangat panjang dibagi, yang lain satu permintaan
+    for x in [*kel, None]:
+        if kini and (x is None or n + len(x[1]) > maks):
+            h = _alih(tanya, kini, dari, ke, ringan=ringan, topik=() if hasil else range(2, n0))
+            if not h: return None
+            hasil += h; kini, n = [], 0
+        if x: kini.append(x); n += len(x[1])
+    if not kep: kep = {"t": hasil[0], "e": hasil[1], "tn": [re.sub(r"\s+", " ", x).strip(" .。।") for x in hasil[2:n0]]}
     t = re.sub(r"\s+", " ", kep["t"]).strip(" .。।")
-    return {"t": t[:160], "e": re.sub(r"\s+", " ", kep["e"])[:260], "tn": kep["tn"], "body": "\n\n".join(bagian)} if len(t) >= 4 else None
+    return {"t": t[:160], "e": re.sub(r"\s+", " ", kep["e"])[:260], "tn": kep["tn"], "body": "\n\n".join(x if isinstance(x, str) else kel[x][0] + hasil[x] for x in letak)} if len(t) >= 4 else None

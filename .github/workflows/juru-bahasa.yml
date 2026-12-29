@@ -7,8 +7,9 @@ on:   # waktunya diatur ops/jam.mjs
       jumlah: {description: 'paling banyak berita', default: '60'}
       menit: {description: 'batas menit', default: '100'}
       ulang: {description: 'bahasa yang dikerjakan ulang untuk semua berita, misalnya zh,ar', default: ''}
+      hanya_periksa: {description: 'isi 1: hanya mencocokkan terjemahan dengan edisi Inggrisnya', default: ''}
 permissions: {contents: read, id-token: write}
-concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan mesin berita
+concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji' || '' }}", cancel-in-progress: false}   # bergantian dengan tim berita; uji di cabang tidak menghalangi
 jobs:
   bahasa:
     runs-on: ubuntu-latest
@@ -21,6 +22,7 @@ jobs:
       JUMLAH: ${{ inputs.jumlah || '60' }}
       MENIT: ${{ inputs.menit || '60' }}
       ULANG: ${{ inputs.ulang }}
+      HANYA_PERIKSA: ${{ inputs.hanya_periksa }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,7 +47,7 @@ jobs:
         run: python3 colab_runtime.py tutup || true
   bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
     needs: bahasa
-    if: always()
+    if: always() && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {actions: write}

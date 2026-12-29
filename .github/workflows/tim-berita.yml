@@ -11,7 +11,7 @@ on:   # waktunya diatur ops/jam.mjs
       per_menu: {description: 'target per menu hari ini (kosong: dari portal)', default: ''}
       menit: {description: 'batas menit satu giliran', default: '110'}
 permissions: {contents: read, id-token: write, actions: write}   # id-token: bukti diri untuk pintu penulis dan akun kedua; actions: pengatur jadwal
-concurrency: {group: mesin-berita, cancel-in-progress: false}   # satu GPU, bergantian dengan juru bahasa
+concurrency: {group: "mesin-berita${{ github.ref_name != 'main' && '-uji' || '' }}", cancel-in-progress: false}   # bergantian dengan juru bahasa; uji di cabang tidak menghalangi
 jobs:
   giliran:
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
         run: python3 colab_runtime.py tutup || true
   bangunkan:   # pengatur jadwal (ops/jam.mjs) menyalakan mesin berikutnya yang gilirannya sudah tiba
     needs: giliran
-    if: always()
+    if: always() && github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions: {actions: write}
