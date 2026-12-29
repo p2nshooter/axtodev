@@ -27,6 +27,8 @@ tugas = json.load(open("tugas.json")); menit = float(os.environ.get("MENIT") or 
 perlu, jadi, nama, tersimpan = {a["id"]: set(a["ke"]) for a in tugas}, {a["id"]: set() for a in tugas}, {}, [0]
 
 
+cepat = lambda s, isi, n=1500, js=False, suhu=0.4: pena.tanya(s, isi, n, js, suhu, pena.CEPAT)
+
 def catat(s):
     r = portal.api("lengkapi", slug=s, bh=sorted(jadi[s]), **({"tn_en": nama[s]} if s in nama else {}))
     if not (r or {}).get("ok"): print("belum tercatat:", s[:50], (r or {}).get("error"))
@@ -47,14 +49,14 @@ def terima(p):
 
 def inggris(a):
     """Edisi Inggris untuk tulisan redaksi; bahasa lainnya lalu diterjemahkan dari edisi ini."""
-    try: h = bahasa.terjemah_berita(pena.tanya, a, "en")
+    try: h = bahasa.terjemah_berita(cepat, a, "en")
     except Exception as e: h = None; print("galat:", type(e).__name__, str(e)[:100], flush=True)
     if h and (portal.api("lengkapi", slug=a["id"], t_en=h["t"], e_en=h["e"], body_en=h["body"], **({"tn_en": h["tn"]} if len(h["tn"]) == len(a["tn"]) else {})) or {}).get("ok"): a.update(dari="en", t=h["t"], e=h["e"], body=h["body"]); print("  en ·", h["t"][:70], flush=True)
 
 
 def satu(a, ke):
     if time.time() - T0 > menit * 60: return
-    try: h = bahasa.terjemah_berita(pena.tanya, a, ke) or bahasa.terjemah_berita(pena.tanya, a, ke, 3500)
+    try: h = bahasa.terjemah_berita(cepat, a, ke) or bahasa.terjemah_berita(cepat, a, ke, 3500)
     except pena.Habis: return
     except Exception as e: h = None; print("galat:", type(e).__name__, str(e)[:100], flush=True)
     if h: simpan(a["id"], ke, h); print(f"  {ke} · {a['t'][:70]}", flush=True)
@@ -66,7 +68,7 @@ else:
     with cf.ThreadPoolExecutor(4) as ex: list(ex.map(inggris, [a for a in tugas if a["dari"] == "id"]))
     for a in tugas:  # nama topik dalam bahasa Inggris untuk berita lama yang belum punya
         if a["nama"]:
-            try: n = [x.strip() for x in bahasa._alih(pena.tanya, [("", x) for x in a["tn"]], "id", "en") or []]
+            try: n = [x.strip() for x in bahasa._alih(cepat, [("", x) for x in a["tn"]], "id", "en") or []]
             except Exception: n = []
             if len(n) == len(a["tn"]): nama[a["id"]] = n
     with cf.ThreadPoolExecutor(int(os.environ.get("BAHASA") or 6)) as ex: list(ex.map(lambda x: satu(*x), [(a, ke) for a in tugas for ke in a["ke"]]))

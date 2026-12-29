@@ -18,3 +18,7 @@ jobs:
           CSEC: ${{ secrets.COLAB_CLIENT_SECRET }}
           RT: ${{ secrets.COLAB_REFRESH_TOKEN }}
           PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}
+      - name: Model gratis yang menjawab
+        run: python3 ops/cek-pena.py
+        env:
+          PW: ${{ secrets.PORTAL_ADMIN_PASSWORD }}

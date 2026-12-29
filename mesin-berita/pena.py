@@ -1,16 +1,21 @@
-"""Model bahasa Gemma 4 lewat pintu milik Media Bahari sendiri (portal-berita/src/pena.js): satu kunci milik pemilik per penyedia,
+"""Model bahasa gratis (Gemini Flash dan Gemma 4) lewat pintu milik Media Bahari sendiri (portal-berita/src/pena.js): satu kunci milik pemilik per penyedia,
 tersimpan terenkripsi di R2 Media Bahari, di dalam batas gratisnya.
 
 Kuncinya tidak pernah sampai ke repositori ini maupun ke runner; mesin membuktikan diri dengan tanda dari kata sandi portal. Jawabannya
-datang mengalir (SSE). Batas per menit ditunggu, batas harian satu model membuat model itu berhenti sampai besok; bila semuanya habis,
-`Habis` dilempar dan pekerjaan diteruskan jalur lain."""
+datang mengalir (SSE). Batas per menit ditunggu sambil memakai model lain, batas harian satu model membuat model itu berhenti sampai
+besok; bila semuanya habis, `Habis` dilempar dan pekerjaan diteruskan jalur lain."""
 import base64, hashlib, hmac, json, os, random, re, threading, time, urllib.error, urllib.request
 
 URL = os.environ.get("PENA_URL") or "https://media-bahari.pages.dev/api/mesin"
-KUAT, CEPAT = "gemma-4-31b-it", "gemma-4-26b-a4b-it"
-BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek saat Gemma menunggu
+# Model gratis menurut kegunaannya, yang terbaik di depan. Setiap model punya batas sendiri, jadi yang sedang penuh digantikan yang lain.
+KUAT, CEPAT = "kuat", "cepat"
+KELAS = {
+    KUAT: ("gemini-3.8-flash", "gemini-3.6-flash", "gemma-4-31b-it", "gemini-3.5-flash-lite", "gemma-4-26b-a4b-it"),
+    CEPAT: ("gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.6-flash", "gemini-3.8-flash"),
+}
+BANTU = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")   # Groq, paket gratis: 8.000 token per menit, jadi hanya untuk permintaan pendek
 _g, _t = threading.Lock(), {}
-_m = {m: {"habis": False, "jeda": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0} for m in (KUAT, CEPAT, *BANTU)}
+_m = {m: {"habis": False, "jeda": 0.0, "jarak": 0.0, "n": 0, "masuk": 0, "keluar": 0, "tunda": 0, "sibuk": 0} for m in (*KELAS[KUAT], *BANTU)}
 
 
 class Habis(Exception): pass
@@ -47,17 +52,22 @@ def _dengar(r):
     return re.sub(r"(?s)<think>.*?</think>", "", "".join(t)).strip(), tuntas, masuk, keluar
 
 
-def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=10):
-    """Jawaban sebagai teks. Tanda tangan sama dengan juru_tulis.py; `model` didahulukan, model satunya menggantikan bila habis atau sedang penuh."""
-    sebab = ""
+def _pilih(kelas, token):
+    """Model yang paling cepat bisa menjawab, dengan urutan kelasnya sebagai penentu; gilirannya langsung dipesan."""
+    with _g:
+        ada = [m for m in (*KELAS[kelas], *(BANTU if token < 7000 else ())) if not _m[m]["habis"]]
+        if not ada: return None, 0
+        kini = time.time(); m = min(ada, key=lambda x: max(0.0, _m[x]["jeda"] - kini) + ada.index(x) * 1.5); tunggu = max(0.0, _m[m]["jeda"] - kini)
+        _m[m]["jeda"] = max(_m[m]["jeda"], kini) + _m[m]["jarak"]; return m, tunggu
+
+
+def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=14):
+    """Jawaban sebagai teks. Tanda tangan sama dengan juru_tulis.py; `model` adalah kelasnya: KUAT untuk menulis, CEPAT untuk pekerjaan ringan."""
+    sebab, kelas = "", model if model in KELAS else KUAT
     for i in range(coba):
-        with _g:
-            pendek = (len(sistem) + len(isi)) / 2.6 + n < 7000
-            ada = [x for x in (model, *(y for y in (KUAT, CEPAT) if y != model), *(BANTU if pendek else ())) if not _m[x]["habis"]]
-            m = min(ada, key=lambda x: max(0, _m[x]["jeda"] - time.time())) if ada else None
+        m, tunggu = _pilih(kelas, (len(sistem) + len(isi)) / 2.6 + n)
         if not m: raise Habis("batas gratis hari ini habis")
-        tunggu = _m[m]["jeda"] - time.time()
-        if tunggu > 0: time.sleep(min(tunggu, 70) + random.random() * 3)
+        if tunggu > 0: time.sleep(min(tunggu, 90) + random.random() * 2)
         try:
             b = json.dumps({"act": "tulis", "model": m, "system": sistem, "prompt": isi, "maxTokens": min(16384, int(n)), "temperature": suhu}, ensure_ascii=False).encode()
             with urllib.request.urlopen(urllib.request.Request(URL, b, {"authorization": f"Bearer {tanda()}", "content-type": "application/json", "user-agent": "mesin-berita"}), timeout=280) as r: t, tuntas, masuk, keluar = _dengar(r)
@@ -67,31 +77,38 @@ def tanya(sistem, isi, n=1500, bentuk_json=False, suhu=0.4, model=KUAT, coba=10)
         except urllib.error.HTTPError as e:
             try: j = json.loads(e.read() or b"{}")
             except ValueError: j = {}
-            sebab = f"HTTP {e.code} {str(j.get('error', ''))[:120]}"
-            if e.code == 429:
-                with _g:
-                    _m[m]["tunda"] += 1
-                    if j.get("harian"): _m[m]["habis"] = True; print(f"pena: {m} mencapai batas harian{' ' + str(j['besar']) if j.get('besar') else ''}", flush=True)
-                    else: _m[m]["jeda"] = max(_m[m]["jeda"], time.time() + float(j.get("detik") or 30))
-                continue
+            galat = str(j.get("error", "")); sebab = f"{m} HTTP {e.code} {galat[:90]} {str(j.get('pesan', ''))[:90]}"
             if e.code == 401: raise Habis("pintu menolak tanda mesin")
-            if e.code == 503 and "terpasang" in str(j.get("error", "")):
-                with _g: _m[m]["habis"] = True
-                if all(_m[x]["habis"] for x in (KUAT, CEPAT)): raise Habis(str(j["error"]))
-                continue
-            if e.code in (400, 422):
-                if m not in BANTU: raise RuntimeError(f"pena: {sebab}")
-                with _g: _m[m]["jeda"] = time.time() + 600
-                continue
-        except (OSError, ValueError, KeyError) as e: sebab = type(e).__name__
-        time.sleep(min(45, 3 * 2 ** i) + random.random() * 2)
+            with _g:
+                x = _m[m]
+                if e.code == 429:
+                    x["tunda"] += 1; besar = j.get("besar") or 0
+                    if j.get("harian") or besar == 0 and x["tunda"] > 25: x["habis"] = True; print(f"pena: {m} mencapai batas harian {besar or ''}", flush=True)
+                    else:
+                        x["jeda"] = max(x["jeda"], time.time() + float(j.get("detik") or 30))
+                        if 0 < besar <= 60: x["jarak"] = 60 / besar + 0.4   # besarnya batas per menit: permintaan berikutnya diberi jarak
+                    continue
+                if e.code == 503 and "terpasang" in galat:
+                    x["habis"] = True
+                    if all(_m[y]["habis"] for y in KELAS[KUAT]): raise Habis(galat)
+                    continue
+                if e.code == 503: x["sibuk"] += 1; x["jeda"] = max(x["jeda"], time.time() + min(60, 8 * x["sibuk"])); continue   # server model sedang ramai: pindah model dulu
+                x["jeda"] = time.time() + 900   # 400/422: model ini menolak bentuk permintaannya, coba model lain
+        except (OSError, ValueError, KeyError) as e:
+            sebab = f"{m} {type(e).__name__}"
+            with _g: _m[m]["jeda"] = max(_m[m]["jeda"], time.time() + 6)
     raise RuntimeError(f"pena tidak menjawab: {sebab}")
 
 
 def siap():
-    """Satu pertanyaan kecil: apakah pintunya terbuka dan jatahnya masih ada."""
-    try: return bool(tanya("Jawab satu kata.", "Tulis kata: siap", 20, coba=3))
-    except Exception as e: print("pena belum bisa dipakai:", type(e).__name__, str(e)[:90], flush=True); return False
+    """Apakah lemari kunci punya kunci yang bisa bekerja. Server model yang sedang ramai bukan alasan untuk menyerah."""
+    for i in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(URL, b'{"act":"kunci-cek"}', {"authorization": f"Bearer {tanda()}", "content-type": "application/json", "user-agent": "mesin-berita"}), timeout=60) as r: x = (json.load(r).get("kunci") or {}).get("google") or {}
+            if x.get("jumlah", 0) > x.get("ditolak", 0): return True
+            print("pena: belum ada kunci yang bekerja", flush=True); return False
+        except Exception as e: print("pena belum bisa dipakai:", type(e).__name__, str(e)[:90], flush=True); time.sleep(5 * (i + 1))
+    return False
 
 
-def catatan(): return "pena: " + ", ".join(f"{m} {x['n']} permintaan, {x['masuk']} token masuk, {x['keluar']} token keluar{f", {x['tunda']} kali menunggu" if x['tunda'] else ''}{' (habis)' if x['habis'] else ''}" for m, x in _m.items() if x["n"] or m not in BANTU)
+def catatan(): return "pena: " + ", ".join(f"{m} {x['n']}\u00d7 ({x['masuk']}+{x['keluar']} token{f", {x['tunda']} kali menunggu" if x['tunda'] else ''}{f", {x['sibuk']} kali ramai" if x['sibuk'] else ''}{', habis' if x['habis'] else ''})" for m, x in _m.items() if x["n"] or x["tunda"] or x["sibuk"])

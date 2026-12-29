@@ -24,6 +24,8 @@ const TANYA = {
 };
 /** Model yang boleh dipakai dan penyedianya. Semuanya gratis; model lain ditolak supaya tidak pernah ada tagihan. */
 export const MODEL = { 'gemma-4-31b-it': 'google', 'gemma-4-26b-a4b-it': 'google', 'openai/gpt-oss-120b': 'groq', 'qwen/qwen3.8-27b': 'groq' };
+/** Gemini Flash juga gratis, tetapi hanya di proyek Google yang penagihannya mati: kuncinya bertanda `b` (ops/pasang-pena.mjs memeriksanya). */
+const GEMINI = /^gemini-\d[\d.]*-flash(?:-lite)?$/, milik = (m) => (Object.hasOwn(MODEL, m) ? MODEL[m] : GEMINI.test(m) ? 'google' : '');
 export const PENYEDIA = { google: 'Google AI Studio', groq: 'Groq', openrouter: 'OpenRouter', huggingface: 'Hugging Face', kaggle: 'Kaggle', github: 'GitHub', nvidia: 'NVIDIA', cerebras: 'Cerebras' };
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, dari = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /** Tanda pengenal pendek (FNV-1a) untuk membedakan kunci tanpa menyimpan atau menampilkan isinya. */
@@ -43,13 +45,14 @@ async function ubah(env, f) { for (let i = 0; i < 5; i += 1) { const [v, o] = aw
 /** Catatan semua kunci tanpa isinya: {google: [{s, d, a, m, u}], …}; m = ditolak sejak, u = terakhir terbukti hidup. */
 export async function daftarKunci(env) { const [v] = await muat(env); return Object.fromEntries(Object.entries(v.p).map(([p, x]) => [p, x.l])); }
 /** Simpan semua kunci yang ada di dalam satu teks. Kunci baru masuk di urutan belakang, kunci yang sudah ada dilewati. */
-export async function simpanTeks(env, teks, asal, d = new Date().toISOString()) {
+export async function simpanTeks(env, teks, asal, bebas = false, d = new Date().toISOString()) {
   const ada = {}; for (const [p, pola] of Object.entries(POLA)) { const l = [...new Set(String(teks).match(pola) || [])]; if (l.length) ada[p] = l; }
   if (!Object.keys(ada).length) return { error: 'tidak ada kunci yang dikenali' };
   return ubah(env, async (v) => {
     const baru = {}; for (const [p, l] of Object.entries(ada)) {
       const x = v.p[p] ||= { e: '', l: [] }, isi = x.e ? JSON.parse(await buka(env, x.e) || 'null') : []; if (!isi) throw new Error('kunci lama tidak terbuka');
       const punya = new Set(isi), tambah = l.filter((k) => !punya.has(k)).slice(0, 600 - isi.length); isi.push(...tambah); x.l.push(...tambah.map((k) => ({ s: sidik(k), d, a: String(asal || 'portal').slice(0, 60) }))); if (tambah.length) x.e = await tutup(env, JSON.stringify(isi)); baru[p] = tambah.length;
+      if (p === 'google') isi.forEach((k, i) => { if (l.includes(k)) { if (bebas) x.l[i].b = 1; else if (String(asal || '').startsWith('proyek')) delete x.l[i].b; } });
     }
     return { ok: true, baru, jumlah: Object.fromEntries(Object.entries(v.p).map(([p, x]) => [p, x.l.length])) };
   });
@@ -62,7 +65,7 @@ const tandai = (env, p, s, isi) => ubah(env, (v) => { const x = v.p[p]?.l.find((
 export async function kerja(env, p) {
   if (ingat[p] && Date.now() - ingat[p].at < 6e5) return ingat[p];
   const [v] = await muat(env), x = v.p[p], i = x ? x.l.findIndex((y) => !y.m) : -1; if (i < 0) return null;
-  const k = JSON.parse(await buka(env, x.e) || '[]')[i]; return k ? (ingat[p] = { at: Date.now(), k, s: x.l[i].s }) : null;
+  const k = JSON.parse(await buka(env, x.e) || '[]')[i]; return k ? (ingat[p] = { at: Date.now(), k, s: x.l[i].s, b: !!x.l[i].b }) : null;
 }
 /** Cari kunci yang masih hidup: mulai dari yang pertama, berhenti begitu satu terbukti bekerja. Yang ditolak ditandai dan tidak dicoba lagi. */
 export async function ujiKunci(env, p, f = fetch) {
@@ -76,20 +79,23 @@ export async function ujiKunci(env, p, f = fetch) {
   }
   return { ok: false, mati, ket: 'belum selesai' };
 }
+/** Nama model Google yang bisa dipakai kunci yang bekerja, untuk memilih model gratis terbaru. */
+export async function daftarModel(env, f = fetch) { const k = await kerja(env, 'google'); if (!k) return []; const r = await f('https://generativelanguage.googleapis.com/v1beta/models?pageSize=300', { headers: { 'x-goog-api-key': k.k } }).catch(() => null); return r?.ok ? ((await r.json()).models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => m.name.split('/').pop()) : []; }
+
 /** Sebab 429: batas harian atau batas menit, berapa detik lagi boleh dicoba, dan besarnya batas bila disebutkan. */
 export function bacaBatas(t, tunggu) { const harian = /PerDay|per day|\(TPD\)|\(RPD\)|free-models-per-day/i.test(t), d = +(/"retryDelay":\s*"(\d+)/.exec(t)?.[1] || tunggu || 0), besar = +(/"quotaValue":\s*"(\d+)/.exec(t)?.[1] || /Limit (\d+)/.exec(t)?.[1] || 0); return { harian, detik: Math.min(3600, Math.ceil(d) || (harian ? 3600 : 30)), ...(besar ? { besar } : {}) }; }
 
 /** Satu permintaan. Jawabannya diteruskan sebagai aliran (SSE), jadi permintaan panjang tidak pernah terputus karena diam. */
 export async function tulis(env, b, f = fetch) {
-  const prompt = String(b.prompt || ''), sistem = String(b.system || ''), model = String(b.model || 'gemma-4-31b-it'), p = Object.hasOwn(MODEL, model) && MODEL[model]; if (!prompt || prompt.length > 9e4 || sistem.length > 8e3 || !p) return json({ error: 'permintaan' }, 400);
-  const k = await kerja(env, p); if (!k) return json({ error: 'kunci AI belum terpasang' }, 503);
+  const prompt = String(b.prompt || ''), sistem = String(b.system || ''), model = String(b.model || 'gemma-4-31b-it'), p = milik(model), flash = GEMINI.test(model); if (!prompt || prompt.length > 9e4 || sistem.length > 8e3 || !p) return json({ error: 'permintaan' }, 400);
+  const k = await kerja(env, p); if (!k || (flash && !k.b)) return json({ error: 'kunci AI belum terpasang untuk model ini' }, 503);
   const n = Math.min(16384, Math.max(20, +b.maxTokens || 1500)), suhu = Math.min(1.5, Math.max(0, +(b.temperature ?? 0.4)));
-  const [u, h, isi] = p === 'google' ? [`${GOOGLE}${model}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': k.k }, { ...(sistem ? { systemInstruction: { parts: [{ text: sistem }] } } : {}), contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: n, temperature: suhu, thinkingConfig: { thinkingLevel: 'minimal' } } }]
+  const [u, h, isi] = p === 'google' ? [`${GOOGLE}${model}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': k.k }, { ...(sistem ? { systemInstruction: { parts: [{ text: sistem }] } } : {}), contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: n, ...(flash ? {} : { temperature: suhu }), thinkingConfig: { thinkingLevel: flash && !/lite/.test(model) ? 'low' : 'minimal' } } }]
     : ['https://api.groq.com/openai/v1/chat/completions', { authorization: `Bearer ${k.k}` }, { model, stream: true, stream_options: { include_usage: true }, max_completion_tokens: n, temperature: suhu, reasoning_effort: /gpt-oss/.test(model) ? 'low' : 'none', messages: [...(sistem ? [{ role: 'system', content: sistem }] : []), { role: 'user', content: prompt }] }];
   const r = await f(u, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(isi) }).catch(() => null);
   if (!r) return json({ error: 'sibuk' }, 503); if (r.ok) return new Response(r.body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
   const t = await r.text().catch(() => '');
   if (r.status === 429) return json({ error: 'batas', ...bacaBatas(t, r.headers.get('retry-after')) }, 429);
   if ([401, 403].includes(r.status) || (r.status === 400 && /API_KEY_INVALID|API key/i.test(t))) { await tandai(env, p, k.s, { m: new Date().toISOString() }); ingat = {}; return json({ error: 'kunci ditolak penyedia' }, 503); }
-  return json({ error: r.status >= 500 ? 'sibuk' : `ditolak ${r.status} ${t.replace(/[\w-]{20,}/g, '…').replace(/\s+/g, ' ').slice(0, 160)}` }, r.status >= 500 ? 503 : 422);
+  const pesan = `${r.status} ${t.replace(/[\w-]{20,}/g, '…').replace(/\s+/g, ' ').slice(0, 160)}`; return json(r.status >= 500 ? { error: 'sibuk', pesan } : { error: `ditolak ${pesan}` }, r.status >= 500 ? 503 : 422);
 }

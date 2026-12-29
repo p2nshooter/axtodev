@@ -88,7 +88,7 @@ def dapat_naskah(h):
 
 
 # ── di runner: menulis, menerjemahkan, dan melukis tanpa GPU ──
-def di_runner(f, Habis, utama, cadangan, penulis, penerjemah):
+def di_runner(f, Habis, utama, cadangan, penulis, penerjemah, alih=None):
     """Tiga kelompok bekerja bersamaan; setiap naskah langsung dilukis dan diterjemahkan begitu jadi."""
     batas_tulis, batas = T0 + MENIT * 60 * 0.62, T0 + MENIT * 60 * 0.9; antre, cad, habis = list(utama), list(cadangan), threading.Event()
     P, L, B = cf.ThreadPoolExecutor(penulis), cf.ThreadPoolExecutor(2), cf.ThreadPoolExecutor(penerjemah); belum_hari_ini = lambda: max(0, rencana["target"] - sum(m["ada"] for m in rencana["menu"].values()) - len(gambar))
@@ -102,7 +102,7 @@ def di_runner(f, Habis, utama, cadangan, penulis, penerjemah):
     def mengalihkan(i, b, kali=1):
         if habis.is_set() or time.time() > batas: return
         h = naskah[i]; en = h["kepala"].get("en") or {}
-        try: x = juru.terjemah_berita(f, {"dari": "en", "dari_tn": "id", "t": en.get("t") or h["t"], "e": en.get("e") or h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]}, b)
+        try: x = juru.terjemah_berita(alih or f, {"dari": "en", "dari_tn": "id", "t": en.get("t") or h["t"], "e": en.get("e") or h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]}, b)
         except Habis: habis.set(); return
         except Exception as e: x = None; print("juru bahasa:", type(e).__name__, str(e)[:100], flush=True)
         if x: dapat_bahasa(i, b, x)
@@ -168,7 +168,7 @@ for x in sisa: i = x["naskah"]["id"]; naskah[i], gambar[i], bahasa[i] = {**x["na
 utama, cadangan = sorted((b for b in briefs if not b["cadangan"]), key=lambda b: -b["s"]), [b for b in briefs if b["cadangan"]]
 print(f"{len(utama)} topik, {len(cadangan)} cadangan, {len(sisa)} berita giliran lalu dilanjutkan · gambar yang masih bisa dilukis tanpa GPU hari ini: {lukis.sisa()}", flush=True); lapor(True)
 
-if pena.siap(): di_runner(pena.tanya, pena.Habis, utama, cadangan, int(os.environ.get("PENULIS") or 5), int(os.environ.get("BAHASA") or 6))
+if pena.siap(): di_runner(pena.tanya, pena.Habis, utama, cadangan, int(os.environ.get("PENULIS") or 5), int(os.environ.get("BAHASA") or 6), lambda s, isi, n=1500, js=False, suhu=0.4: pena.tanya(s, isi, n, js, suhu, pena.CEPAT))
 elif buka_gpu():
     di_gpu({"berita": {"briefs": utama + cadangan, "topik": topik, "penulis": 4, "menit_tulis": MENIT * 0.45}, "terjemah": [{"id": i, "dari": "en", "ke": [b for b in LAIN if b not in bahasa[i]], "t": h["t"], "e": h["e"], "tn": h["tg"], "body": h["body_en"], "kepala": h["kepala"]} for i, h in naskah.items()]}, MENIT)
 else:
