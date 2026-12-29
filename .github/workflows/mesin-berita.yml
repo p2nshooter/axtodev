@@ -14,13 +14,13 @@ on:
       per_menu: { description: "berita per menu hari ini (kosong: pagi 1, mulai pukul 12.00 WIB 2)", default: "" }
       jumlah: { description: "batas berita per giliran (kosong: secukupnya)", default: "" }
       menit: { description: "batas menit menulis dan melukis di Colab (maks. 280)", default: "240" }
-      tarik: { description: "opsional: slug berita mesin yang dikembalikan ke draf (dipisah spasi); bila diisi, mesin tidak menulis", default: "" }
+      tarik: { description: "opsional: slug berita mesin yang dikembalikan ke draf (dipisah spasi; salinan=slug-yang-dipertahankan mengalihkan alamatnya); bila diisi, mesin tidak menulis", default: "" }
 
 permissions:
   contents: write # hanya untuk menyimpan catatan notebook ke cabang colab-hasil
 
 concurrency:
-  group: mesin-berita
+  group: "mesin-berita${{ inputs.tarik && '-tarik' || '' }}" # menarik berita tidak perlu menunggu giliran tim berita
   cancel-in-progress: false
 
 jobs:

@@ -20,7 +20,8 @@ if perintah == "hapus":
     print("berita lama dihapus:", total, "objek (cadangan di R2 backup/)")
 elif perintah == "tarik":
     for slug in sys.argv[2:]:
-        print("ditarik ke draf:", slug, api({"act": "tarik", "slug": slug}))
+        slug, _, ke = slug.partition("=")   # salinan=berita yang dipertahankan: alamat salinannya dialihkan ke sana
+        print("ditarik ke draf:", slug, api({"act": "tarik", "slug": slug, **({"ke": ke} if ke else {})}))
 elif perintah == "sudah":
     json.dump([x for x in api({"act": "list"}) if not x.get("tarik")], open("sudah.json", "w"))
 elif perintah == "terbit":
