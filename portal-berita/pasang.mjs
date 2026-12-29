@@ -71,6 +71,11 @@ await aturan('http_request_dynamic_redirect', [
   { description: 'www ke alamat utama', expression: `(http.host eq "www.${DOMAIN}")`, action: 'redirect', action_parameters: { from_value: { status_code: 301, target_url: { expression: `concat("https://${DOMAIN}", http.request.uri.path)` }, preserve_query_string: true } } },
 ]);
 
+/* ── batas laju: paket gratis memberi satu aturan per alamat IP, dihitung per 10 detik. Pembaca biasa tidak pernah menyentuhnya. ── */
+const laju = (syarat) => aturan('http_ratelimit', [{ description: 'kiriman dan percobaan masuk', expression: syarat, action: 'block', ratelimit: { characteristics: ['ip.src', 'cf.colo.id'], period: 10, requests_per_period: 40, mitigation_timeout: 10 } }]);
+await laju('(starts_with(http.request.uri.path, "/api/") or ends_with(http.request.uri.path, "/masuk") or http.request.uri.path in {"/lihat" "/lapor" "/polling"})')
+  .catch(() => laju('(starts_with(http.request.uri.path, "/api/"))')).catch((e) => console.log(`batas laju: ${e.message}`));
+
 /* ── cadangan statis saat jatah harian habis ── */
 const proyek = (await cf(P)).hasil;
 if (proyek?.deployment_configs?.production && proyek.deployment_configs.production.fail_open !== true) {

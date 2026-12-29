@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Bicara ke portal lewat /api/mesin: hapus | sudah | terbit <folder>. Token = HMAC dari kata sandi admin."""
-import base64, hashlib, hmac, json, os, re, sys, urllib.request
+"""Bicara ke portal lewat /api/mesin: hapus | sudah | terbit <folder>. Tandanya dari ops/pintu.sh."""
+import base64, json, os, re, sys, urllib.request
 
 SITUS = os.environ.get("SITUS") or "https://media-bahari.pages.dev"
-TOKEN = base64.b64encode(hmac.new(os.environ["PW"].encode(), b"mesin", hashlib.sha256).digest()).decode()
+TOKEN = os.environ["TANDA_PINTU"]
 
 def api(body):
     req = urllib.request.Request(SITUS + "/api/mesin", json.dumps(body).encode(),

@@ -9,7 +9,7 @@
  * dan yang gagal diulang sekali. Mesin sekelompok bergantian. Log hanya berisi nama mesin dan waktunya.
  */
 import { createHmac } from 'node:crypto';
-const { GITHUB_REPOSITORY: REPO, GH_TOKEN: T, PW = '' } = process.env, CABANG = 'main', MENIT = 6e4, JAM = 36e5, mulai = Date.now();
+const { GITHUB_REPOSITORY: REPO, GH_TOKEN: T, PW = '', TANDA_PINTU = '' } = process.env, CABANG = 'main', MENIT = 6e4, JAM = 36e5, mulai = Date.now();
 const tiap = (n, awal, menit) => Array.from({ length: 24 / n }, (_, i) => `${String((awal + i * n) % 24).padStart(2, '0')}:${menit}`);
 /** Jam UTC (WIB = +7). jenis = masukan dan penanda di nama jalannya. */
 export const JADWAL = [
@@ -41,12 +41,12 @@ async function jalanDari(alur) {
   return Promise.all(l.map(async (r) => { const at = Date.parse(r.created_at), antre = r.status !== 'completed' && r.status !== 'in_progress' && Date.now() - at > 2 * MENIT; return { id: r.id, status: r.status, conclusion: r.conclusion, at, judul: String(r.display_title || '').toLowerCase(), hantu: antre && !(await gh('GET', `runs/${r.id}/jobs?per_page=1`)).total_count }; }));
 }
 const nyalakan = (j) => gh('POST', `workflows/${j.alur}/dispatches`, { ref: CABANG, ...(j.jenis ? { inputs: { jenis: j.jenis } } : {}) });
-const tanda = () => `Bearer ${createHmac('sha256', PW.trim()).update('mesin').digest('base64')}`, PINTU = 'https://media-bahari.pages.dev/api/mesin';
+const tanda = () => `Bearer ${TANDA_PINTU}`, PINTU = 'https://media-bahari.pages.dev/api/mesin';
 /** Kata sandi admin yang baru diganti di GitHub langsung dipasang ke situs. */
 async function sandi() {
   if (PW.trim().length < 6) { console.log('::warning::PORTAL_ADMIN_PASSWORD kosong atau kurang dari 6 huruf'); return false; }
-  const r = await fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: '{"act":"baca","k":"cfg.json"}', signal: AbortSignal.timeout(30_000) }).catch(() => null);
-  if (r?.status !== 401) return true; if ((await jalanDari('portal-berita.yml')).some((x) => x.status !== 'completed' && !x.hantu)) return false;
+  const r = await fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify({ act: 'sandi', h: createHmac('sha256', PW.trim()).update('sandi-cek').digest('base64') }), signal: AbortSignal.timeout(30_000) }).then((x) => x.json()).catch(() => null);
+  if (r?.cocok !== false) return true; if ((await jalanDari('portal-berita.yml')).some((x) => x.status !== 'completed' && !x.hantu)) return false;
   await gh('POST', 'workflows/portal-berita.yml/dispatches', { ref: CABANG }); console.log('kata sandi admin berganti: situs dipasang ulang'); return false;
 }
 
@@ -57,12 +57,12 @@ async function putaran() {
     await nyalakan(j); sibuk.add(j.grup); dinyalakan.push(j); j.st = 'baru dinyalakan';
   }
   const kabar = { at: Date.now(), a: JADWAL.map((j) => { const r = semua[j.alur].find((x) => !x.hantu && (!j.jenis || x.judul.includes(j.jenis))), b = semua[j.alur].find((x) => x.conclusion === 'success' && (!j.jenis || x.judul.includes(j.jenis))); return { n: j.nama, st: j.st, akhir: r?.at || 0, hasil: r ? r.conclusion || r.status : '', beres: b?.at || 0, nanti: waktu(j.jam).nanti }; }) };
-  if (PW.trim()) await fetch(`${PINTU}/berkas?k=mesin/jam.json`, { method: 'PUT', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(kabar), signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (TANDA_PINTU) await fetch(`${PINTU}/berkas?k=mesin/jam.json`, { method: 'PUT', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(kabar), signal: AbortSignal.timeout(30_000) }).catch(() => null);
   console.log(`${jam(Date.now())} ${JADWAL.map((j) => `${j.nama}: ${j.st}`).join(' · ')}`); return { dinyalakan, sibuk: sibuk.size };
 }
 /** Keadaan autopost untuk catatan: jumlah hari ini, jam terakhir, dan penolakan setiap kanal. Bila jam Cloudflare diam lebih dari 12 menit, denyutnya diberikan dari sini. */
 async function autopost() {
-  if (!PW.trim()) return; const minta = (isi, lama = 30_000) => fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(isi), signal: AbortSignal.timeout(lama) }).then((r) => r.json()).catch(() => null);
+  if (!TANDA_PINTU) return; const minta = (isi, lama = 30_000) => fetch(PINTU, { method: 'POST', headers: { authorization: tanda(), 'content-type': 'application/json' }, body: JSON.stringify(isi), signal: AbortSignal.timeout(lama) }).then((r) => r.json()).catch(() => null);
   let s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); if (s?.at && Date.now() - s.at > 12 * MENIT) { console.log(`autopost diam sejak ${jam(s.at)}: ${(await minta({ act: 'denyut' }, 120_000))?.ket || 'tidak menjawab'}`); s = await minta({ act: 'baca', k: 'pos/keadaan.json' }); }
   console.log(`autopost: denyut ${s?.at ? jam(s.at) : 'belum ada'}${Object.entries(s?.k || {}).map(([k, x]) => ` · ${k} ${x.n || 0} terkirim, terakhir ${x.at ? jam(x.at) : '-'}${x.g ? `, ${String(x.g).replace(/[\w-]{24,}/g, '…').slice(0, 140)}` : ''}`).join('')}`);
 }

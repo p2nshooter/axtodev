@@ -480,5 +480,5 @@ def utama():
 
 if __name__ == "__main__":
     n = utama() + len((portal.baca("mesin/sisa.json") or {}).get("a") or [])  # berita giliran lalu yang belum lengkap ikut diselesaikan
-    if os.path.exists("rencana.json") and os.environ.get("PW") and not os.environ.get("COBA"): portal.taruh("mesin/rencana.json", open("rencana.json", "rb").read())
+    if os.path.exists("rencana.json") and os.environ.get("TANDA_PINTU") and not os.environ.get("COBA"): portal.taruh("mesin/rencana.json", open("rencana.json", "rb").read())
     if os.environ.get("GITHUB_OUTPUT"): open(os.environ["GITHUB_OUTPUT"], "a").write(f"jumlah={n}\n")

@@ -1,9 +1,8 @@
 /** Uji pintu model bahasa (src/pena.js): kunci tersimpan terenkripsi, batas gratis dihormati, kunci tidak pernah keluar. */
-import { createHmac } from 'node:crypto';
 import { R2 } from './r2.mjs';
 const { tulis, simpanTeks, simpanBerkas, daftarKunci, hapusKunci, ujiKunci, bacaBatas, tutup } = await import('../src/pena.js'), { default: situs } = await import('../dist/_worker.js/index.js');
 let gagal = 0, n = 0; const ok = (nama, v, x = '') => { n += 1; if (!v) { gagal += 1; console.log('GAGAL', nama, x); } };
-const DATA = R2(), env = { DATA, KUNCI_DATA: 'rahasia-uji', ADMIN_PASSWORD: 'sandi-uji-12345', SITE_NAME: 'Media Bahari', SITUS: 'https://mediabahari.id' }, K1 = `AIza${'a'.repeat(35)}`, K2 = `AQ.${'b'.repeat(50)}`, G1 = `gsk_${'c'.repeat(52)}`, G2 = `gsk_${'d'.repeat(52)}`, H1 = `hf_${'e'.repeat(34)}`;
+const DATA = R2(), env = { DATA, KUNCI_DATA: 'rahasia-uji', ADMIN_PASSWORD: 'sandi-uji-12345', MESIN: 'tanda-pintu-mesin-untuk-uji-0123456789', SITE_NAME: 'Media Bahari', SITUS: 'https://mediabahari.id' }, K1 = `AIza${'a'.repeat(35)}`, K2 = `AQ.${'b'.repeat(50)}`, G1 = `gsk_${'c'.repeat(52)}`, G2 = `gsk_${'d'.repeat(52)}`, H1 = `hf_${'e'.repeat(34)}`;
 const jawab = (s, t, h = {}) => async (u, o) => { terakhir = { u, o }; return new Response(t, { status: s, headers: h }); }; let terakhir;
 ok('tanpa kunci', (await tulis(env, { prompt: 'x' })).status === 503); ok('teks tanpa kunci ditolak', (await simpanTeks(env, 'rahasia')).error);
 await DATA.put('kunci/ai.json', JSON.stringify({ google: [{ s: 'x', e: await tutup(env, K1), d: '2026-12-29', a: 'uji' }] })); ok('bentuk lama tetap terbaca', (await daftarKunci(env)).google?.length === 1);
@@ -20,7 +19,7 @@ await tulis(env, { prompt: 'x' }, jawab(200, SSE)); ok('cadangan menggantikan', 
 r = await tulis(env, { prompt: 'x', model: 'openai/gpt-oss-120b' }, jawab(429, '{"error":{"message":"Rate limit reached for model on tokens per day (TPD): Limit 200000, Used 199000"}}', { 'retry-after': '812.4' })); j = await r.json(); ok('batas harian Groq', j.harian && j.detik === 813 && j.besar === 200000, JSON.stringify(j));
 let ke = 0; const u1 = await ujiKunci(env, 'groq', async () => new Response('{}', { status: (ke += 1) === 1 ? 401 : 200 })); ok('uji berhenti di kunci hidup pertama', u1.ok && u1.mati === 1 && ke === 2, JSON.stringify(u1)); const dk = (await daftarKunci(env)).groq; ok('hasil uji tercatat', dk[0].m && dk[1].u && !dk[1].m); ok('penyedia tanpa uji', !(await ujiKunci(env, 'kaggle')).ok);
 ok('hapus', await hapusKunci(env, 'huggingface') && !(await daftarKunci(env)).huggingface);
-const g = (h, d) => situs.fetch(new Request('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(d) }), env, { waitUntil() {} }), T = { authorization: `Bearer ${createHmac('sha256', env.ADMIN_PASSWORD).update('mesin').digest('base64')}` };
+const g = (h, d) => situs.fetch(new Request('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(d) }), env, { waitUntil() {} }), T = { authorization: `Bearer ${env.MESIN}` };
 ok('pintu tertutup tanpa tanda', (await g({}, { act: 'tulis', prompt: 'x' })).status === 401); r = await (await g(T, { act: 'kunci-cek' })).json(); ok('pintu menghitung kunci', r.ok && r.kunci.google.jumlah === 2 && r.kunci.groq.ditolak === 1, JSON.stringify(r)); const gz = (await import('node:zlib')).gzipSync(`${H1} catatan`).toString('base64'); r = await (await g(T, { act: 'kunci-ai', nama: 'hf.txt', berkas: gz })).json(); ok('pintu menerima berkas', r.ok && r.baru.huggingface === 1, JSON.stringify(r));
 ok('kunci tidak bisa dibaca lewat pintu', (await g(T, { act: 'baca', k: 'kunci/ai.json' })).status !== 200);
 console.log(gagal ? `${gagal} dari ${n} pemeriksaan pena GAGAL` : `Semua ${n} pemeriksaan pena lulus`); process.exit(gagal ? 1 : 0);

@@ -2,7 +2,7 @@
  * Uji penjualan karya 1/1: alamat kontrak, harga, izin, pembelian, penawaran, serah terima, ruang pemilik, dan pengaman alamat pencipta.
  * Rantainya ditiru di memori; dompetnya dompet uji yang dibuat di sini. node buat.mjs && node uji/karya.mjs
  */
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,10 +26,10 @@ function jawab(m, [a]) {
 globalThis.fetch = async (u, o) => { u = String(u); if (/base/.test(u) && o?.method === 'POST') { if (R.mati) throw new Error('mati'); const { method, params } = JSON.parse(o.body); return Response.json({ jsonrpc: '2.0', id: 1, result: jawab(method, params) }); } if (u.includes('sourcify')) { R.sumber = JSON.parse(o.body); return Response.json({}); } return new Response('tidak ada jaringan saat uji', { status: 503 }); };
 
 /* ── situs ── */
-const S = 'https://mediabahari.id', DATA = R2(), sumber = readFileSync(new URL('../dist/aset/kontrak-karya.json', import.meta.url)), env = { DATA, SITE_NAME: 'Media Bahari', SITUS: S, ALIHKAN: '1', ADSENSE: 'pub-1234567890123456', ADMIN_PASSWORD: 'sandi-uji-12345', ASSETS: { fetch: async () => new Response(sumber) } };
+const S = 'https://mediabahari.id', DATA = R2(), sumber = readFileSync(new URL('../dist/aset/kontrak-karya.json', import.meta.url)), env = { DATA, SITE_NAME: 'Media Bahari', SITUS: S, ALIHKAN: '1', ADSENSE: 'pub-1234567890123456', ADMIN_PASSWORD: 'sandi-uji-12345', MESIN: 'tanda-pintu-mesin-untuk-uji-0123456789', ASSETS: { fetch: async () => new Response(sumber) } };
 let gagal = 0, jumlah = 0, kuki = '', negara = 'DE'; const ok = (n, v, x = '') => { jumlah += 1; if (!v) { gagal += 1; console.log('GAGAL', n, x); } };
 const g = async (p, o = {}) => { const t = [], r = await situs.fetch(new Request(p.startsWith('http') ? p : S + p, { redirect: 'manual', ...o, headers: { ...(kuki && { cookie: kuki }), ...(o.method === 'POST' && { origin: S }), 'cf-connecting-ip': '10.0.0.1', 'cf-ipcountry': negara, ...o.headers } }), env, { waitUntil: (x) => t.push(x), passThroughOnException() {} }); await Promise.all(t); const c = r.headers.get('set-cookie'); if (c) [kuki] = c.split(';'); return r; };
-const mesin = async (b, p = '', o = {}) => g(`https://media-bahari.pages.dev/api/mesin${p}`, { method: 'POST', body: p ? undefined : JSON.stringify(b), ...o, headers: { 'content-type': 'application/json', authorization: `Bearer ${createHmac('sha256', env.ADMIN_PASSWORD).update('mesin').digest('base64')}`, ...o.headers } });
+const mesin = async (b, p = '', o = {}) => g(`https://media-bahari.pages.dev/api/mesin${p}`, { method: 'POST', body: p ? undefined : JSON.stringify(b), ...o, headers: { 'content-type': 'application/json', authorization: `Bearer ${env.MESIN}`, ...o.headers } });
 const kirim = async (p, b, h) => { const r = await g(`/api/karya/${p}`, { method: 'POST', body: JSON.stringify(b), headers: { 'content-type': 'application/json', ...h } }); return { s: r.status, d: await r.json() }; }, F = (o) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
 const tandai = (k, d) => { const s = secp256k1.sign(d, k.slice(2), { lowS: true }); return `0x${pad(s.r)}${pad(s.s)}${(27 + s.recovery).toString(16)}`; }, pesan = (k, p) => { const m = new TextEncoder().encode(p); return tandai(k, keccak_256(Buffer.concat([Buffer.from(`\x19Ethereum Signed Message:\n${m.length}`), m]))); };
 
