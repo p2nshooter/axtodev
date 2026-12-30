@@ -33,6 +33,7 @@ export const TOPIK = {
   },
   islami: {
     n: 'Islam dan pendidikan', maks: 2, hari: 5, tg: ['Islam', 'Pendidikan', 'InspirasiMuslim'], tanpa: ['Olahraga'],
+    utama: kata('islam|islami|muslim|muslimah|masjid|musala|haji|umrah|ramadan|ramadhan|puasa|lebaran|idul ?fitri|idul ?adha|al[- ]?qur[’\']?an|zakat|wakaf|sedekah|santri|pesantren|ulama|kiai|ustaz|ustazah|halal|kemenag|kementerian agama|nahdlatul ulama|muhammadiyah|baznas|makkah|mekkah|madinah'),   // berita Islam selalu didahulukan; pendidikan mengisi saat berita Islam tidak ada
     k: kata('islam|islami|muslim|muslimah|masjid|musala|haji|umrah|ramadan|ramadhan|puasa|lebaran|idul ?fitri|idul ?adha|al[- ]?qur[’\']?an|zakat|wakaf|sedekah|santri|pesantren|ulama|kiai|ustaz|ustazah|halal|kemenag|kementerian agama|nahdlatul ulama|muhammadiyah|baznas|makkah|mekkah|madinah|pendidikan|sekolah|guru|siswa|murid|pelajar|mahasiswa|kampus|universitas|perguruan tinggi|beasiswa|kurikulum|literasi|perpustakaan|kemendikdasmen|kemdiktisaintek'),
     jangan: kata('natal|gereja|kristen|katolik|paskah|imlek|nyepi|waisak'),
   },
@@ -58,7 +59,7 @@ export function cocokTopik(topik, x) {
   if (topik.startsWith('r-')) return x.c && slugify(x.c) === topik.slice(2) ? 1 : 0;
   const T = TOPIK[topik]; if (!T || T.tanpa?.includes(x.c) || T.jangan?.test(semua)) return 0;
   const bersih = (s) => (T.bukan ? String(s || '').replace(new RegExp(T.bukan.source, 'giu'), ' ') : s), judul = temuan(T.k, bersih(x.t)).length, ringkas = temuan(T.k, bersih(x.e)).length, tagar = temuan(T.k, (x.tg || []).join(' . ')).length;
-  const n = (T.c?.includes(x.c) ? 3 : 0) + judul * 2 + tagar + ringkas; return n >= (judul || T.c?.includes(x.c) ? 2 : 3) ? n : 0;   // tanpa disebut di judulnya, topiknya harus benar-benar sering disebut
+  const n = (T.c?.includes(x.c) ? 3 : 0) + judul * 2 + tagar + ringkas, u = !T.utama ? 0 : temuan(T.utama, x.t).length ? 20 : temuan(T.utama, x.e).length ? 10 : 0; return n >= (judul || T.c?.includes(x.c) ? 2 : 3) ? n + u : 0;   // tanpa disebut di judulnya, topiknya harus benar-benar sering disebut
 }
 /** Kata topik yang benar-benar tertulis di berita itu, untuk tagarnya: „banjir“ → #Banjir. */
 export const kataTopik = (topik, x) => { const l = TOPIK[topik] ? [...`${x.t || ''}. ${x.e || ''}`.matchAll(new RegExp(TOPIK[topik].k.source, 'giu'))].map((m) => m[0]).filter((k) => k.length > 3).map((k) => k.charAt(0).toUpperCase() + k.slice(1)) : []; return l.filter((k) => !l.some((y) => y.length > k.length && y.toLowerCase().includes(k.toLowerCase()))); };

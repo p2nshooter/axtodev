@@ -28,6 +28,7 @@ def pilah(a):
     par = [re.sub(r"[*_]", "", p).strip() for p in re.split(r"\n\s*\n|\n", b) if p.strip() and not p.lstrip().startswith(("#", "-", "*", "•", ">", "|"))]; return par, poin
 
 
+besar = lambda s: s[:1].upper() + s[1:]
 KATA = lambda s: set(re.findall(r"[a-z0-9]{4,}", s.lower()))
 mirip = lambda a, b: len(KATA(a) & KATA(b)) / max(1, min(len(KATA(a)), len(KATA(b))))
 
@@ -74,7 +75,7 @@ def tulis_ai(a, kata, catatan=""):
         if x := [x for x in re.findall(r"\d+(?:[.,]\d+)*", k) if x not in angka]: raise ValueError(f"angka {x[0]} tidak ada di berita")
         if x := [w for w in re.findall(r"(?<=[a-z,] )[A-Z][a-zA-Z]{3,}", k) if w.lower() not in kecil]: raise ValueError(f"nama {x[0]} tidak ada di berita")
     if not kata * 0.6 <= sum(len(x.split()) for x in n) <= kata * 1.45: raise ValueError("panjang narasi")
-    return {"kalimat": [x if x[-1] in ".?!" else x + "." for x in n], "kait": str(j["kait"]).strip().rstrip(".!"), "fakta": [x for x in (ringkas_poin(str(f)) for f in j["fakta"]) if x][:3]}
+    return {"kalimat": [x if x[-1] in ".?!" else x + "." for x in n], "kait": besar(str(j["kait"]).strip().rstrip(".!")), "fakta": [x for x in (ringkas_poin(str(f)) for f in j["fakta"]) if x][:3]}
 
 
 def narasi(a, kata):

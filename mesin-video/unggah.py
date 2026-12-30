@@ -38,6 +38,7 @@ def api(jalur):
 def periksa_kanal():
     i = (api("/channels?part=snippet,status,statistics&mine=true").get("items") or [{}])[0]
     if i.get("id") != KANAL: raise Gagal("token ini bukan milik kanal @mediabahari")
+    s, _, b = _buka(urllib.request.Request("https://oauth2.googleapis.com/tokeninfo", urllib.parse.urlencode({"access_token": token()}).encode())); print("izin YouTube:", ", ".join(x.rsplit("/", 1)[-1] for x in str(json.loads(b or b"{}").get("scope", "?")).split()), flush=True)
     print(f"kanal: {i['snippet']['title']} · {i['statistics'].get('videoCount', '0')} video · unggahan panjang: {i['status'].get('longUploadsStatus')}", flush=True); return i
 
 
@@ -72,17 +73,18 @@ def unggah(berkas, m):
 
 
 def sampul(id, jpg):
-    """Gambar sampul; perlu kanal yang sudah diverifikasi telepon, jadi kegagalannya tidak menghentikan apa pun."""
-    s, _, b = _buka(urllib.request.Request(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId={id}", pathlib.Path(jpg).read_bytes(), {"authorization": f"Bearer {token()}", "content-type": "image/jpeg"})); print("sampul:", "terpasang" if s == 200 else f"belum bisa ({s} {_alasan(b)})", flush=True); return s == 200
+    """Gambar sampul, juga untuk Shorts sesudah videonya selesai diproses. Kanal harus sudah diverifikasi lewat telepon, jadi kegagalannya tidak
+    menghentikan apa pun. True terpasang, None kanal belum boleh memakai sampul sendiri, False gagal karena sebab lain."""
+    s, _, b = _buka(urllib.request.Request(f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId={id}", pathlib.Path(jpg).read_bytes(), {"authorization": f"Bearer {token()}", "content-type": "image/jpeg"})); print("sampul:", "terpasang" if s == 200 else f"belum bisa ({s} {_alasan(b)})", flush=True); return True if s == 200 else None if s == 403 else False
 
 
 def keadaan(id, tunggu=240):
     """Privasi dan pemrosesan dibaca kembali dari YouTube."""
     a = time.time(); x = None
     while time.time() - a < tunggu:
-        i = (api(f"/videos?part=status,processingDetails&id={id}").get("items") or [None])[0]
+        i = (api(f"/videos?part=status,processingDetails,localizations&id={id}").get("items") or [None])[0]
         if i:
-            x = i["status"]
+            x = {**i["status"], "bahasa": sorted(i.get("localizations") or {})}
             if x.get("uploadStatus") in ("processed", "failed", "rejected"): break
         time.sleep(15)
-    return {"privasi": (x or {}).get("privacyStatus"), "unggahan": (x or {}).get("uploadStatus"), "alasan": (x or {}).get("rejectionReason") or (x or {}).get("failureReason")}
+    return {"privasi": (x or {}).get("privacyStatus"), "unggahan": (x or {}).get("uploadStatus"), "bahasa": (x or {}).get("bahasa") or [], "alasan": (x or {}).get("rejectionReason") or (x or {}).get("failureReason")}
