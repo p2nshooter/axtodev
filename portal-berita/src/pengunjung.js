@@ -1,13 +1,16 @@
 /**
- * Statistik pembaca di beranda. Kunjungan dicatat tanpa kuki: satu pesan per sesi peramban (robot tidak dihitung), per jam (WIB)
- * dan negara di vn/<yyyymmddhh>/<CC>. Denyut jam merangkumnya ke idx/pengunjung.json; beranda hanya membaca berkas rangkuman.
+ * Statistik pembaca di beranda. Kunjungan dicatat tanpa kuki: satu permintaan kecil per sesi peramban (robot tidak dihitung) ke alamat statis
+ * /h/k/<tanda>/<asal>/<aplikasi>, dan satu per berita yang dibaca ke /h/b/<slug>. Alamat itu tidak menyentuh Functions maupun R2, jadi
+ * keramaian sebesar apa pun tidak menghabiskan jatah harian. ops/denyut.mjs menghitungnya dari catatan Cloudflare setiap seperempat jam ke
+ * idx/hitung.json (per jam WIB) dan idx/pengunjung.json (rangkuman); beranda hanya membaca rangkumannya. Halaman yang masih tersimpan di
+ * peramban pembaca memakai cara lama (POST /lihat → vn/<yyyymmddhh>/<CC>/<sumber>); keduanya dijumlahkan.
  */
 import { esc, tgl } from './alat.js';
 import { pl, BAHASA } from './bahasa.js';
 import { baca, match, lupakan } from './data.js';
 
 const JAM = 36e5, RINGKAS = 'idx/pengunjung.json';
-const cap = (t) => new Date(t + 7 * JAM).toISOString().slice(0, 13).replace(/\D/g, ''); // yyyymmddhh WIB
+export const cap = (t) => new Date(t + 7 * JAM).toISOString().slice(0, 13).replace(/\D/g, ''); // yyyymmddhh WIB
 const hariLalu = (n) => cap(Date.now() - n * 24 * JAM).slice(0, 8);
 const tambah = (l) => l.reduce((s, n) => s + n, 0);
 
@@ -29,16 +32,31 @@ export async function catat(env, negara, sumber = 'tak') {
   }
 }
 
+/** Alamat hitungan kunjungan → kode sumbernya. */
+export const sumberJalur = (tanda, inang, app) => sumberDari(`${tanda === '-' ? '' : tanda}|${inang === '-' ? '' : inang}|${/f/.test(app) ? 1 : ''}`, { t: 'Barcelona', b: 'FBAN', i: 'Instagram', g: 'Telegram', w: 'WhatsApp', k: 'TikTok', l: 'LinkedInApp', x: 'Twitter' }[app.replace(/[f-]/g, '')] || '', 'mediabahari.id');
+/** Rangkuman yang lebih tua dari 45 menit berarti penghitung di GitHub sedang berhenti. */
+export const basi = async (env) => Date.now() - ((await baca(env, RINGKAS, 0))?.at || 0) > 27e5;
 export async function rangkum(env) {
-  const kini = Date.now(), o = await env.DATA.get(RINGKAS), lama = o ? await o.json() : {}, h = lama.h || {}, hs = lama.hs || {}, mentah = [];
-  let cursor;
+  const mentah = []; let cursor;
   do {
     const r = await env.DATA.list({ prefix: 'vn/', cursor, include: ['customMetadata'] });
-    mentah.push(...r.objects.map((x) => [x.key, +x.customMetadata?.n || 0]));
+    mentah.push(...r.objects.map((x) => { const [, w, c, a = 'tak'] = x.key.split('/'); return [w, c, a, +x.customMetadata?.n || 0]; }));
     cursor = r.truncated ? r.cursor : null;
   } while (cursor);
+  const o = await env.DATA.get(RINGKAS), jam = (await baca(env, 'idx/hitung.json', 0))?.jam;
+  await env.DATA.put(RINGKAS, JSON.stringify(susun(o ? await o.json() : {}, [...mentah, ...dariJam(jam)])));
+  lupakan(RINGKAS);
+}
+/** Buang catatan cara lama yang sudah masuk rangkuman (kuncinya urut menurut waktu, jadi yang tertua ada di depan). */
+export async function buangLama(env) {
+  const batas = cap(Date.now() - 73 * JAM), l = (await env.DATA.list({ prefix: 'vn/', limit: 1000 })).objects.map((x) => x.key).filter((k) => k.split('/')[1] < batas); if (l.length) await env.DATA.delete(l);
+}
+export const dariJam = (jam) => Object.entries(jam || {}).flatMap(([w, x]) => Object.entries(x.k || {}).flatMap(([c, m]) => Object.entries(m).map(([a, n]) => [w, c, a, n])));
+/** Rangkuman baru dari yang lama dan catatan tiga hari terakhir: [[jam WIB, negara, sumber, jumlah], …]. */
+export function susun(lama, mentah, kini = Date.now()) {
+  const h = lama.h || {}, hs = lama.hs || {};
   const jam = {}, per = {}, jamS = {}, perS = {};
-  for (const [k, n] of mentah) { const [, w, c, a = 'tak'] = k.split('/'), d = w.slice(0, 8); (jamS[w] ||= {})[a] = (jamS[w][a] || 0) + n; (perS[d] ||= {})[a] = (perS[d][a] || 0) + n; jam[w] = (jam[w] || 0) + n; (per[d] ||= {})[c] = (per[d][c] || 0) + n; }
+  for (const [w, c, a, n] of mentah) { const d = w.slice(0, 8); (jamS[w] ||= {})[a] = (jamS[w][a] || 0) + n; (perS[d] ||= {})[a] = (perS[d][a] || 0) + n; jam[w] = (jam[w] || 0) + n; (per[d] ||= {})[c] = (per[d][c] || 0) + n; }
   // angka hanya naik, jadi nilai terbesar aman walau catatan mentah hari itu sudah sebagian dibuang
   for (const [baru, simpanan] of [[per, h], [perS, hs]]) for (const [d, m] of Object.entries(baru)) if (d >= hariLalu(3)) for (const [c, n] of Object.entries(m)) (simpanan[d] ||= {})[c] = Math.max(simpanan[d][c] || 0, n);
   for (const d of Object.keys(hs)) if (d < hariLalu(31)) delete hs[d];
@@ -50,10 +68,7 @@ export async function rangkum(env) {
   const sb = {}, isi = (a) => (sb[a] ||= [0, 0, 0]); // per sumber: 24 jam, 7 hari, 30 hari
   for (let i = 0; i < 24; i += 1) for (const [a, n] of Object.entries(jamS[cap(kini - i * JAM)] || {})) isi(a)[0] += n;
   for (const [d, m] of Object.entries(hs)) if (d >= hariLalu(29)) for (const [a, n] of Object.entries(m)) { isi(a)[2] += n; if (d >= hariLalu(6)) isi(a)[1] += n; }
-  await env.DATA.put(RINGKAS, JSON.stringify({ at: kini, awal: Object.keys(h).sort()[0] || null, h, hs, sb: Object.entries(sb).map(([a, v]) => [a, ...v]), j, s, jn: Object.keys(neg).filter((c) => c !== 'XX').length, negara: Object.entries(neg).filter(([c]) => c !== 'XX').sort((a, b) => b[1] - a[1]).slice(0, 6) }));
-  lupakan(RINGKAS);
-  const batas = cap(kini - 73 * JAM), buang = mentah.map(([k]) => k).filter((k) => k.split('/')[1] < batas).slice(0, 1000);
-  if (buang.length) await env.DATA.delete(buang);
+  return { at: kini, awal: Object.keys(h).sort()[0] || null, h, hs, sb: Object.entries(sb).map(([a, v]) => [a, ...v]), j, s, jn: Object.keys(neg).filter((c) => c !== 'XX').length, negara: Object.entries(neg).filter(([c]) => c !== 'XX').sort((a, b) => b[1] - a[1]).slice(0, 6) };
 }
 
 /** Satu sumber angka statistik: beranda, ruang redaksi, dan CSV membaca dari sini, supaya tidak pernah berbeda. */

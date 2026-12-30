@@ -39,11 +39,21 @@ const versi = sidik(Object.values(aset).join() + readFileSync(join(A, 'sw.js')))
 writeFileSync(join(D, 'sw.js'), isikan(String(baca('sw.js')), { __VERSI__: versi, __INTI__: JSON.stringify([aset.css, aset.js, serif, sans, merek]) }));
 
 // Aset tidak menyentuh jatah Functions (100.000 permintaan sehari di paket gratis)
-writeFileSync(join(D, '_routes.json'), JSON.stringify({ version: 1, include: ['/*'], exclude: ['/aset/*', '/sw.js', '/favicon.ico'] }));
+writeFileSync(join(D, '_routes.json'), JSON.stringify({ version: 1, include: ['/*'], exclude: ['/aset/*', '/h/*', '/sw.js', '/favicon.ico'] }));
+// /h/…: hitungan pembaca (src/pengunjung.js). Semua alamatnya menjawab satu berkas kosong; yang dihitung adalah catatan permintaannya di Cloudflare
+writeFileSync(join(D, 'aset', 'h.txt'), 'ok\n');
+writeFileSync(join(D, '_redirects'), '/h/* /aset/h.txt 200\n');
 writeFileSync(join(D, '_headers'), `/aset/*
   cache-control: public, max-age=31536000, immutable
   access-control-allow-origin: *
   x-content-type-options: nosniff
+/aset/h.txt
+  ! cache-control
+  cache-control: public, max-age=60
+/h/*
+  ! cache-control
+  cache-control: public, max-age=60
+  x-robots-tag: noindex
 /sw.js
   cache-control: no-cache
 `);

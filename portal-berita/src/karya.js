@@ -12,7 +12,7 @@
  * isi nft/atur.json tidak cocok dengan SIDIK_PENCIPTA (pemilik: „hati2 di curi orang dan di hack orang/d ganti address owner“).
  */
 import { cut, slugify, json } from './alat.js';
-import { baca, lupakan, match, satu, tayang } from './data.js';
+import { baca, lupakan, match, satu, tayang, tandaiUbah } from './data.js';
 import { tandaTetap, jaga } from './kunci.js';
 
 const SIDIK_PENCIPTA = 'd588d876d11ffeb68af9ec041be13968758db453709edaf152a24b296d73f182';
@@ -94,7 +94,7 @@ async function catatJual(env, ctx, w, b) {
   const a = await aturan(env), nilai = b.mata === 'usdc' ? Math.round(Number(b.jumlah) / 1e6) : 0, usd = nilai || (await env.DATA.head(`nft/janji/${w.k}`))?.customMetadata?.usd || hargaKarya(w, a);
   const baru = await env.DATA.put(`nft/jual/${w.k}.json`, JSON.stringify({ k: w.k, ...b, usd: +usd, at: new Date().toISOString() }), { onlyIf: match() });
   await ubahKarya(env, w.k, (x) => ({ ...x, st: ST.terjual, pm: b.ke })); await env.DATA.delete(`nft/janji/${w.k}`);
-  if (baru) { ctx.waitUntil(verifikasi(env, w)); await env.DATA.put(`log/${1e13 - Date.now()}-nft`, '', { customMetadata: { m: JSON.stringify({ n: dompetPendek(b.ke), a: 'membeli karya', t: `${w.k}, US$ ${(+usd).toLocaleString('id-ID')}`, d: new Date().toISOString() }) } }).catch(() => null); }
+  if (baru) { if (w.s) ctx.waitUntil(tandaiUbah(env, w.s).catch(() => null)); ctx.waitUntil(verifikasi(env, w)); await env.DATA.put(`log/${1e13 - Date.now()}-nft`, '', { customMetadata: { m: JSON.stringify({ n: dompetPendek(b.ke), a: 'membeli karya', t: `${w.k}, US$ ${(+usd).toLocaleString('id-ID')}`, d: new Date().toISOString() }) } }).catch(() => null); }
   return true;
 }
 /** Sumber kontraknya didaftarkan ke Sourcify, supaya siapa pun bisa membaca dan memeriksanya di BaseScan. */

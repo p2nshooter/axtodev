@@ -15,6 +15,7 @@
  *   meja-daftar · meja-hasil · meja-sunting · meja-cabut   koreksi dan hak jawab pembaca (meja.js) untuk mesin-berita/meja.py
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
+import { buangLama } from './pengunjung.js';
 import { cut, ringkas, terpotong, slugify, topik, json } from './alat.js';
 import { KODE } from './bahasa.js';
 import { kode, slugU } from './alamat.js';
@@ -98,7 +99,7 @@ export async function mesin(req, env, ctx, u, asal) {
     }
     return json({ error: 'judul sudah dipakai' }, 409);
   }
-  if (b.act === 'indeks' && /^(?:a|v|m|c|s|asli|nft\/k|b\/(?:es|ar|zh|hi))\/$/.test(b.prefix)) {
+  if (b.act === 'indeks' && /^(?:a|v|vn|m|c|s|asli|nft\/k|b\/(?:es|ar|zh|hi))\/$/.test(b.prefix)) {
     const r = await env.DATA.list({ prefix: b.prefix, cursor: b.cursor || undefined, limit: /^(?:m|asli|nft\/k)\/$/.test(b.prefix) ? 1000 : 500, include: ['customMetadata'] });
     return json({ k: r.objects.map((o) => [o.key.slice(b.prefix.length), o.customMetadata?.m ?? o.customMetadata?.n ?? o.customMetadata?.p ?? o.size]), cursor: r.truncated ? r.cursor : null });
   }
@@ -148,7 +149,10 @@ export async function mesin(req, env, ctx, u, asal) {
     const l = (await depan(env)).a.filter((x) => tayang(x) && (b.slug || []).includes(x.slug)); if (!l.length) return json({ ok: true, n: 0 });
     await kabari(env, asal, await kunciIndeks(env), ...l); return json({ ok: true, n: l.length });
   }
+  // ops/denyut.mjs: berita yang berubah (depan.k) dan sidik pengaturan serta halaman tetap; bila sidiknya berganti, semua halaman disegarkan
+  if (b.act === 'ubahan') { const [d, c, p] = await Promise.all([env.DATA.get('idx/depan.json'), env.DATA.head('cfg.json'), env.DATA.list({ prefix: 'p/', limit: 300 })]); return json({ k: d ? (await d.json()).k || {} : {}, c: `${c?.etag || ''}.${p.objects.map((x) => x.etag.slice(0, 6)).join('')}` }); }
   if (b.act === 'bersih') {
+    await buangLama(env);
     // catatan kegiatan portal lebih tua dari 90 hari; kuncinya menurun menurut waktu, jadi yang tua ada di belakang
     const tua = (await env.DATA.list({ prefix: 'log/', startAfter: `log/${1e13 - (Date.now() - 7776e6)}`, limit: 500 })).objects.map((o) => o.key); if (tua.length) await env.DATA.delete(tua);
     const izin = (await env.DATA.list({ prefix: 'pos/izin/', limit: 500 })).objects.filter((o) => Date.now() - new Date(o.uploaded) > 864e5).map((o) => o.key); if (izin.length) await env.DATA.delete(izin); // tanda izin menyambungkan akun, berlaku 15 menit

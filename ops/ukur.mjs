@@ -10,7 +10,7 @@ const gql = async (query, variables) => { const j = await (await fetch('https://
 const persen = (a, b) => `${b ? (100 * a / b).toFixed(1) : '0'}%`, sensor = (p) => p.replace(/^\/[\w-]{64}/, '/<redaksi>').slice(0, 70);
 
 /** Kelompok permintaan menurut alamatnya. */
-export const jenis = (p, m = 'GET') => (p.startsWith('/aset/') || p === '/sw.js' || p === '/favicon.ico' ? 'aset (gratis)' : p.startsWith('/cdn-cgi') ? 'cdn-cgi (gratis)' : p === '/lihat' ? 'hitungan pembaca' : p.startsWith('/media/') ? 'gambar' : p.endsWith('putaran.json') ? 'putaran.json' : p.startsWith('/api/') ? 'api' : /\.(xml|json|txt|webmanifest)$/.test(p) ? 'umpan' : /^\/[\w-]{64}/.test(p) ? 'redaksi' : m !== 'GET' ? 'kiriman lain' : 'halaman');
+export const jenis = (p, m = 'GET') => (p.startsWith('/aset/') || p.startsWith('/h/') || p === '/sw.js' || p === '/favicon.ico' ? 'aset (gratis)' : p.startsWith('/cdn-cgi') ? 'cdn-cgi (gratis)' : p === '/lihat' ? 'hitungan pembaca' : p.startsWith('/media/') ? 'gambar' : p.endsWith('putaran.json') ? 'putaran.json' : p.startsWith('/api/') ? 'api' : /\.(xml|json|txt|webmanifest)$/.test(p) ? 'umpan' : /^\/[\w-]{64}/.test(p) ? 'redaksi' : m !== 'GET' ? 'kiriman lain' : 'halaman');
 
 async function beban() {
   const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, dari = new Date(Date.now() - 24 * JAM).toISOString(), sampai = new Date().toISOString();

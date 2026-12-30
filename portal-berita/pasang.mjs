@@ -65,11 +65,25 @@ async function aturan(fase, milik) {
 const utama = `(http.host eq "${DOMAIN}")`;
 await aturan('http_request_cache_settings', [
   { description: 'halaman publik disimpan di CDN', expression: utama, action: 'set_cache_settings', action_parameters: { cache: true, edge_ttl: { mode: 'respect_origin' }, browser_ttl: { mode: 'respect_origin' }, serve_stale: { disable_stale_while_updating: false } } },
-  { description: 'API tidak disimpan', expression: `${utama} and (starts_with(http.request.uri.path, "/api/") or http.request.method ne "GET")`, action: 'set_cache_settings', action_parameters: { cache: false } },
+  { description: 'API tidak disimpan', expression: `${utama} and (starts_with(http.request.uri.path, "/api/") or not http.request.method in {"GET" "HEAD"})`, action: 'set_cache_settings', action_parameters: { cache: false } },
 ]);
 await aturan('http_request_dynamic_redirect', [
   { description: 'www ke alamat utama', expression: `(http.host eq "www.${DOMAIN}")`, action: 'redirect', action_parameters: { from_value: { status_code: 301, target_url: { expression: `concat("https://${DOMAIN}", http.request.uri.path)` }, preserve_query_string: true } } },
 ]);
+
+/**
+ * Tanda pelacak di belakang alamat (fbclid, utm_…, dan sebagainya) membuat setiap ketukan dari media sosial tampak seperti halaman baru bagi CDN.
+ * Dibuang sebelum CDN mencari salinannya; peramban pembaca tetap memegang alamat lengkapnya, jadi asal kunjungan masih bisa dihitung.
+ */
+const PELACAK = ['fbclid', 'gclid', 'gbraid', 'wbraid', 'dclid', 'msclkid', 'ttclid', 'twclid', 'yclid', 'igshid', 'igsh', 'li_fat_id', 'mibextid', 'srsltid', 'rdid', 'share_url', 'sfnsn', 'xmt', 'slof', 'mc_cid', 'mc_eid', '_gl', '_ga', 'ref_src', 'ref_url', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'];
+// ?dari= dan ?si= hanya dibuang di halaman umum yang awalannya pasti; portal redaksi memakai nama itu untuk hal lain
+const umum = `(http.request.uri.path eq "/" or ${['/berita/', '/en/', '/es/', '/ar/', '/zh/', '/hi/', '/video', '/karya'].map((x) => `starts_with(http.request.uri.path, "${x}")`).join(' or ')})`;
+const buangTanda = (description, syarat, l) => ({ description, expression: `${utama} and http.request.method in {"GET" "HEAD"} and http.request.uri.query ne "" and not starts_with(http.request.uri.path, "/api/") and not ends_with(http.request.uri.path, "/callback") and ${syarat}`, action: 'rewrite', action_parameters: { uri: { query: { expression: `remove_query_args(http.request.uri.query, ${l.map((x) => `"${x}"`).join(', ')})` } } } });
+await aturan('http_request_transform', [buangTanda('tanda pelacak dibuang di halaman umum', umum, [...PELACAK, 'dari', 'si']), buangTanda('tanda pelacak dibuang di halaman lain', `not ${umum}`, PELACAK)]).catch((e) => console.log(`tanda pelacak: ${e.message}`));
+/* ── pemindai celah: alamat yang tidak pernah ada di situs ini ditolak di tepi, tanpa menyentuh Functions ── */
+await aturan('http_request_firewall_custom', [
+  { description: 'pemindai celah', expression: `${utama} and (starts_with(http.request.uri.path, "/wp-") or starts_with(http.request.uri.path, "/.env") or starts_with(http.request.uri.path, "/.git") or starts_with(http.request.uri.path, "/.aws") or starts_with(http.request.uri.path, "/vendor/") or starts_with(http.request.uri.path, "/cgi-bin/") or ends_with(http.request.uri.path, ".php") or ends_with(http.request.uri.path, ".asp") or ends_with(http.request.uri.path, ".aspx") or ends_with(http.request.uri.path, "/.env"))`, action: 'block' },
+]).catch((e) => console.log(`pemindai celah: ${e.message}`));
 
 /* ── batas laju: paket gratis memberi satu aturan per alamat IP, dihitung per 10 detik. Pembaca biasa tidak pernah menyentuhnya. ── */
 const laju = (syarat) => aturan('http_ratelimit', [{ description: 'kiriman dan percobaan masuk', expression: syarat, action: 'block', ratelimit: { characteristics: ['ip.src', 'cf.colo.id'], period: 10, requests_per_period: 40, mitigation_timeout: 10 } }]);
