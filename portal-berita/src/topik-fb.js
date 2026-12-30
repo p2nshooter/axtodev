@@ -43,6 +43,8 @@ export const TOPIK = {
 };
 /** Topik bawaan menurut nomor Halaman (publik di Facebook); pemilik bisa menggantinya di portal, menu Autopost. */
 export const TOPIK_AWAL = { 1001852153005562: 'alam', 1224067270786492: 'tekno', 1032575306594364: 'seni', 407920435737582: 'bisnis', 1241987452324582: 'islami', 1387917737728491: 'digital' };
+/** Nama Halaman menurut topiknya, untuk ajakan di akhir berita. */
+const NAMA = { alam: 'Bahari Alam', tekno: 'Bahari Tekno', seni: 'Bahari Seni', bisnis: 'Bahari Bisnis', islami: 'Bahari Islami', digital: 'Bahari Digital' };
 
 /** Pilihan di portal: topik di atas, lalu setiap kanal berita, lalu semua berita. */
 export const pilihanTopik = (cats = CATS) => [...Object.entries(TOPIK).map(([k, t]) => [k, t.n]), ...cats.map((c) => [`r-${slugify(c)}`, `Kanal ${c}`]), ['semua', 'Semua berita']];
@@ -60,3 +62,8 @@ export function cocokTopik(topik, x) {
 }
 /** Kata topik yang benar-benar tertulis di berita itu, untuk tagarnya: „banjir“ → #Banjir. */
 export const kataTopik = (topik, x) => { const l = TOPIK[topik] ? [...`${x.t || ''}. ${x.e || ''}`.matchAll(new RegExp(TOPIK[topik].k.source, 'giu'))].map((m) => m[0]).filter((k) => k.length > 3).map((k) => k.charAt(0).toUpperCase() + k.slice(1)) : []; return l.filter((k) => !l.some((y) => y.length > k.length && y.toLowerCase().includes(k.toLowerCase()))); };
+/** Halaman Facebook yang paling sesuai dengan sebuah berita, dilihat dari judul dan ringkasan Indonesianya. null = Halaman Media Bahari. */
+export function halamanUntuk(x) {
+  let pilihan = null, tinggi = 0; for (const [id, topik] of Object.entries(TOPIK_AWAL)) { const n = cocokTopik(topik, x); if (n > tinggi) { tinggi = n; pilihan = { nama: NAMA[topik], url: `https://www.facebook.com/${id}` }; } }
+  return pilihan;
+}

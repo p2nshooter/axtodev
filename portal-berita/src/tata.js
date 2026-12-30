@@ -47,9 +47,13 @@ const MEREK_EN = AWAL({});
 for (const k of Object.keys(MEREK_EN)) if (k.endsWith('_en')) MEREK_EN[k.slice(0, -3)] = MEREK_EN[k];
 /** Kalimat merek dari portal: Indonesia dan Inggris diisi redaksi, bahasa lain memakai padanan kalimat Inggrisnya. */
 export const teksMerek = (cfg, bs) => Object.fromEntries(['tagline', 'brand', 'motto', 'tick', 'find', 'kaki'].map((k) => [k, !bs ? cfg[k] : bs === 'en' ? String(cfg[`${k}_en`] || '') : cfg[`${k}_${bs}`] || padan(bs, cfg[`${k}_en`]) || padan(bs, MEREK_EN[k]) || '']));
-/** Ajakan mengikuti media sosial: beranda dan akhir berita. Tampil hanya untuk akun yang diisi di portal. */
-export function ikuti({ cfg }, bs) {
+/**
+ * Ajakan mengikuti media sosial: beranda dan akhir berita. Tampil hanya untuk akun yang diisi di portal. Di akhir berita (hal), Facebook-nya Halaman
+ * yang sesuai topik berita itu, dan YouTube selalu ada (pemilik, 30 Des 2026). Hanya tautan biasa, tanpa skrip dari luar.
+ */
+export function ikuti({ cfg }, bs, hal) {
   const l = sosial(cfg), t = pl(bs); if (!l.length) return '';
+  if (hal !== undefined) return `<aside class="ikuti kecil"><p><b>${t('Ikuti {n}', 'Follow {n}', { n: esc(hal?.nama || cfg.name) })}</b>${t('Berita sejenis di Facebook, dan video beritanya di YouTube.', 'More stories like this on Facebook, and the news on video on YouTube.')}</p><div>${l.slice(0, 4).map(([k, n, u]) => { const fb = k === 'fb' && hal; return `<a class="tombol putih" href="${esc(fb ? hal.url : u)}" target="_blank" rel="noopener"${k === 'fb' || k === 'yt' ? ` aria-label="${n}: ${esc(fb ? hal.nama : cfg.name)}"` : ''}>${ikon(k)}${n}</a>`; }).join('')}</div></aside>`;
   return `<aside class="ikuti"><p><b>${t('Ikuti {n}', 'Follow {n}', { n: esc(cfg.name) })}</b>${t('Setiap berita baru langsung muncul di beranda Anda.', 'Every new story, straight to your feed.')}</p><div>${l.slice(0, 4).map(([k, n, u]) => `<a class="tombol putih" href="${esc(u)}" target="_blank" rel="noopener">${ikon(k)}${n}</a>`).join('')}</div></aside>`;
 }
 
