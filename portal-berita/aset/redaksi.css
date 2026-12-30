@@ -57,3 +57,4 @@ input,textarea,select{width:100%;font:inherit;color:inherit;background:var(--ker
 .atur summary{cursor:pointer;padding:9px 0;color:var(--redup);font-size:14px;font-weight:600}
 .atur[open] summary{color:inherit}
 .atur .borang{margin-top:4px}
+.contoh{border-top:1px solid var(--garis);margin-top:16px;padding-top:14px;max-width:560px}.contoh h3{font-size:17px}.contoh img{display:block;width:100%;height:auto;border-radius:10px;margin:10px 0}.contoh p{overflow-wrap:anywhere}
