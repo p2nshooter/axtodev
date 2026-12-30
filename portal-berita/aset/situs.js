@@ -26,7 +26,7 @@
   laci?.addEventListener('click', (e) => { if (e.target === laci) menu(false); });
   laci?.addEventListener('keydown', (e) => { if (e.key !== 'Tab') return; const f = $$('a,button,input', laci), a = f[0], z = f.at(-1); if (e.shiftKey && D.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && D.activeElement === z) { e.preventDefault(); a.focus(); } });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && laci && !laci.hidden) menu(false); });
-  ketuk('[data-malam]', () => { const m = H.classList.toggle('dark'); try { m ? localStorage.setItem('dark', '1') : localStorage.removeItem('dark'); } catch { /* */ } });
+  ketuk('[data-malam]', () => { const m = H.classList.toggle('dark'); try { localStorage.setItem('dark', m ? '1' : '0'); } catch { /* */ } });
   const pelan = matchMedia('(prefers-reduced-motion:reduce)').matches; let gerak = kotak.ambil('gerak', true); H.classList.toggle('diam', !gerak);
   ketuk('[data-gerak]', () => { gerak = !gerak; kotak.taruh('gerak', gerak); H.classList.toggle('diam', !gerak); pesan(gerak ? p('Animasi dinyalakan', 'Animation on', '动画已开启', 'Animación activada', 'تم تشغيل الحركة', 'एनिमेशन चालू') : p('Animasi dimatikan', 'Animation off', '动画已关闭', 'Animación desactivada', 'تم إيقاف الحركة', 'एनिमेशन बंद')); });
 
@@ -50,6 +50,23 @@
   const sejak = (d) => { const m = Math.round((Date.now() - d) / 6e4), j = Math.floor(m / 60); return m < 0 || m >= 1440 ? '' : m < 1 ? p('baru saja', 'just now', '刚刚', 'ahora mismo', 'الآن', 'अभी') : m < 60 ? p(`${m} menit lalu`, `${m} min ago`, `${m} 分钟前`, `hace ${m} min`, `قبل ${m} د`, `${m} मिनट पहले`) : p(`${j} jam lalu`, `${j} h ago`, `${j} 小时前`, `hace ${j} h`, `قبل ${j} س`, `${j} घंटे पहले`); };
   const relatif = () => { for (const t of $$('time[data-r]')) { const x = sejak(Date.parse(t.dateTime)); if (!t.title) t.title = t.textContent; t.textContent = x || t.title; } };
   relatif(); setInterval(relatif, 6e4);
+  /*
+   * ── berita baru di beranda ── Tidak ada penyegaran berkala: saat pembaca kembali ke tab ini atau menyentuh layar, paling cepat tiap tiga
+   * menit, beranda dibaca ulang dari CDN. Berita yang baru ditawarkan lewat satu tombol, jadi halaman tidak pernah bergeser saat sedang dibaca.
+   */
+  if ($('.depan .utama')) {
+    let w = Date.now(), tombol = null; const judul = (d) => $$('.utama :is(h2,h3,.lini li) a', d).map((a) => a.getAttribute('href')).filter((h) => h && !/\/(?:indeks|latest)$/.test(h));
+    const pasang = (u, ada) => { $('.utama').replaceWith(D.adoptNode(u)); for (const a of $$('.utama .lini li a')) if (!ada.has(a.getAttribute('href'))) a.parentNode.classList.add('baru'); relatif(); tombol?.remove(); tombol = null; };
+    const periksa = async () => {
+      if (D.hidden || Date.now() - w < 18e4) return; w = Date.now();
+      try {
+        const r = await fetch(location.pathname); if (!r.ok) return; const d = new DOMParser().parseFromString(await r.text(), 'text/html'), u = $('.utama', d), ada = new Set(judul(D)), n = u ? new Set(judul(d).filter((h) => !ada.has(h))).size : 0; if (!n) return;
+        if (scrollY < 60) { pasang(u, ada); return; }
+        tombol?.remove(); tombol = bikin('button', { type: 'button', className: 'kabar-baru', onclick: () => { pasang(u, ada); scrollTo({ top: 0, behavior: 'smooth' }); } }, gambar('jam'), p(`${n} berita baru`, `${n} new stories`, `${n} 条新消息`, `${n} noticias nuevas`, `أخبار جديدة: ${n}`, `${n} नई खबरें`)); D.body.append(tombol);
+      } catch { /* sinyal hilang: tampilan yang ada tetap dipakai */ }
+    };
+    D.addEventListener('visibilitychange', periksa); for (const e of ['scroll', 'pointerdown']) addEventListener(e, periksa, { passive: true });
+  }
   /*
    * ── jam dan tanggal mengikuti tempat pembaca ── (pemilik, 29 Des 2026: „Jam ny otomatis ya ngikutin wilayah dan negara mana web d
    * buka, dari ip nya“) Negaranya dari IP lewat /cdn-cgi/trace milik Cloudflare, yang tidak memakai jatah situs. Zona waktunya dari
@@ -226,7 +243,7 @@
    * tinggal penempatanya yg pantes dan elegan, jgn saling menindih“)
    * Sama di setiap halaman dan setiap perangkat. Bola diputar pelan, bisa diputar dengan jari, berhenti saat tidak terlihat. Kartu info
    * menempati petak tetap di kiri dan kanan bola; tiap beberapa detik semuanya bergeser satu petak dan yang terdekat lewat di belakang
-   * bola, jadi tidak pernah saling menutupi. Isinya berganti setiap satu putaran dan diambil ulang tiap lima menit.
+   * bola, jadi tidak pernah saling menutupi. Isinya berganti setiap satu putaran.
    */
   const el = $('[data-bola]'); if (el) {
     const c = $('canvas', el), x = c.getContext('2d'), orbit = $('.orbit', el), RD = Math.PI / 180, DARAT = '__DARAT__', INDO = '__INDO__', titik = [], emas = [];
