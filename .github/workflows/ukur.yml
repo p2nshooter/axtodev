@@ -1,0 +1,14 @@
+name: Ukur beban situs
+# Dinyalakan dengan tangan, hanya membaca (ops/ukur.mjs): bagian permintaan yang dijawab CDN, yang menyentuh jatah Functions, dan tautan yang buntu.
+on:
+  workflow_dispatch: {inputs: {apa: {description: 'beban, kepala, rayap', default: 'beban kepala rayap'}}}
+permissions: {contents: read}
+jobs:
+  ukur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: ops, fetch-depth: 1}
+      - run: node ops/ukur.mjs
+        env: {CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', CLOUDFLARE_EMAIL: '${{ secrets.CLOUDFLARE_EMAIL }}', CLOUDFLARE_API_KEY: '${{ secrets.CLOUDFLARE_API_KEY }}', APA: '${{ inputs.apa }}'}
