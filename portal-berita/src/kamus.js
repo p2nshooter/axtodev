@@ -1,6 +1,11 @@
 /** Teks antarmuka bahasa lain, dikunci oleh teks Inggrisnya: [Mandarin, Spanyol, Arab, Hindi]. Kunci yang belum ada tampil dalam bahasa Inggris. */
 export const URUT = { zh: 0, es: 1, ar: 2, hi: 3 };
 export const KAMUS = {
+  'This story is no longer here': ['这篇报道已不在这里', 'Esta noticia ya no está aquí', 'لم يعد هذا الخبر هنا', 'यह खबर अब यहाँ नहीं है'],
+  'The story was withdrawn or its address was cut short. Other stories are still here to read.': ['该报道已被撤下，或网址不完整。您仍可阅读其他报道。', 'La noticia se retiró o la dirección está incompleta. Las demás noticias siguen aquí.', 'سُحب الخبر أو أن العنوان غير مكتمل. لا تزال الأخبار الأخرى متاحة للقراءة.', 'यह खबर हटा दी गई है या इसका पता अधूरा है। बाकी खबरें यहाँ पढ़ी जा सकती हैं।'],
+  'Go to the front page': ['返回首页', 'Ir a la portada', 'إلى الصفحة الرئيسية', 'मुखपृष्ठ पर जाएँ'],
+  'All stories': ['全部报道', 'Todas las noticias', 'كل الأخبار', 'सभी खबरें'],
+  'Similar stories': ['相似报道', 'Noticias similares', 'أخبار مشابهة', 'मिलती-जुलती खबरें'],
   'Checked automatically against its sources': ['已自动与来源核对', 'Cotejada automáticamente con sus fuentes', 'طوبق آليًا مع مصادره', 'स्रोतों से स्वचालित मिलान किया गया'],
   'Reviewed by our editors': ['已由编辑审阅', 'Revisado por la redacción', 'راجعه المحررون', 'संपादकों द्वारा जाँची गई'],
   'World by region': ['全球地区', 'El mundo por regiones', 'العالم حسب المناطق', 'क्षेत्रवार दुनिया'],

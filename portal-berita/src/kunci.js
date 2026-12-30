@@ -25,10 +25,9 @@ export function sama(a, b) { const e = new TextEncoder(), x = e.encode(String(a 
  * Tanda pintu mesin. Kode ini publik, jadi siapa pun tahu cara tandanya dibuat. Karena itu tandanya tidak pernah diturunkan dari kata sandi yang
  * dipilih orang (bisa ditebak tanpa batas percobaan), melainkan dari secret MESIN 256 bita yang dipasang portal-berita.yml (ops/pintu.sh).
  */
-const PERALIHAN = Date.UTC(2026, 11, 29, 16, 30); // giliran mesin yang berangkat dengan tanda lama boleh menyelesaikan pekerjaannya
 export async function mesinSah(env, req) {
   const t = /^Bearer (\S{20,200})$/.exec(req.headers.get('authorization') || '')?.[1]; if (!t) return false;
-  return (!!env.MESIN && sama(t, env.MESIN)) || (Date.now() < PERALIHAN && siap(env) && sama(t, await tanda(env, 'mesin')));
+  return !!env.MESIN && sama(t, env.MESIN);
 }
 /** Jaringan pengunjung untuk hitungan percobaan. IPv6 dihitung per /64: satu orang memegang seluruh blok itu dan bisa berganti alamat sesukanya. */
 export function jaringan(req) {
@@ -55,8 +54,9 @@ export async function sandiData(env) {
 /**
  * Alamat ruang redaksi terenkripsi dan selalu berganti (pemilik, 28 Des 2026: „masuk loginya di sembunyikan, make 5x ketuk di
  * hari tgl bln thn paling atas … di encryption jgn /admin“). Lima ketukan pada tanggal meminta /<sandi>: AES-256-GCM berisi batas
- * waktunya. Sandi yang salah atau lewat waktu dijawab 404 biasa, sama seperti halaman yang tidak ada. Penjaga yang sebenarnya
- * tetap PIN dan kata sandi di belakangnya.
+ * waktunya. Sandi palsu dijawab 404 biasa, sama seperti halaman yang tidak ada. Sandi asli yang lewat waktu diganti alamat baru yang
+ * menuju papan masuk (index.js), supaya tab redaksi yang dibiarkan terbuka tidak berakhir di „Halaman tidak ditemukan“. Penjaga yang
+ * sebenarnya tetap PIN dan kata sandi di belakangnya.
  */
 export const SANDI = /^\/([\w-]{64})(\/[a-z]+)?$/;
 const kunciPintu = async (dasar) => crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pintu|${dasar}`)), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -66,9 +66,9 @@ export async function pintu(env, menit) {
   const b = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await kunciPintu(await rahasia(env)), isi));
   return `/${btoa(String.fromCharCode(...iv, ...b)).replace(/\+/g, '-').replace(/\//g, '_')}`;
 }
-export async function bukaPintu(env, sandi) {
-  const b = Uint8Array.from(atob(sandi.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-  try { return new DataView(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await kunciPintu(await rahasia(env)), b.slice(12))).getUint32(0) > Date.now() / 6e4; } catch { return false; }
+/** Sisa menit sebuah alamat redaksi: di atas nol masih berlaku, di bawahnya sudah lewat. null: bukan buatan situs ini. */
+export async function sisaPintu(env, sandi) {
+  try { const b = Uint8Array.from(atob(sandi.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); return new DataView(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await kunciPintu(await rahasia(env)), b.slice(12))).getUint32(0) - Date.now() / 6e4; } catch { return null; }
 }
 /** Kunci IndexNow: umum, hanya membuktikan bahwa pengirimnya pemilik situs. */
 export const kunciIndeks = async (env) => [...atob(await tandaTetap(env, 'indexnow'))].slice(0, 16).map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');

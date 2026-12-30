@@ -44,3 +44,4 @@ cloudflare-env.d.ts
 
 # hasil rakitan Media Bahari (portal-berita/buat.mjs)
 portal-berita/dist/
+portal-berita/salinan/
