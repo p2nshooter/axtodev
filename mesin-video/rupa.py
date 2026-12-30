@@ -10,7 +10,7 @@ huruf = lambda n: base64.b64encode((ASET / "huruf" / f"{n}.woff2").read_bytes())
 LOGO = (ASET / "tetap" / "ikon.svg").read_text().split("</defs>")[1].split("/>", 1)[1].rsplit("</svg>", 1)[0]
 logo = lambda u, gaya="": f'<svg viewBox="0 90 512 330" width="{u}" height="{u * 330 // 512}" style="{gaya}">{LOGO}</svg>'
 
-GAYA = f"""@font-face{{font-family:Jakarta;src:url(data:font/woff2;base64,{huruf('sans')});font-weight:200 800}}@font-face{{font-family:Naskah;src:url(data:font/woff2;base64,{huruf('serif')});font-weight:200 900}}@font-face{{font-family:Merek;src:url(data:font/woff2;base64,{huruf('merek')})}}
+GAYA = f"""@font-face{{font-family:Jakarta;src:url(data:font/woff2;base64,{huruf('sans')});font-weight:200 800}}@font-face{{font-family:Naskah;src:url(data:font/woff2;base64,{huruf('naskah')});font-weight:200 900}}@font-face{{font-family:Merek;src:url(data:font/woff2;base64,{huruf('merek')})}}
 #k{{font-family:Jakarta,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}}#k div,#k span,#k p{{position:relative}}
 .a{{position:absolute!important}}.chip{{display:inline-block;background:linear-gradient(135deg,{LAUT},#1673b0);font-weight:800;letter-spacing:.09em;text-transform:uppercase;border-radius:8px;box-shadow:0 6px 24px rgba(4,16,38,.35)}}
 .bug{{display:flex;align-items:center;gap:14px;filter:drop-shadow(0 3px 10px rgba(4,16,38,.55))}}.bug b{{font-family:Merek,serif;font-weight:700;letter-spacing:.05em;line-height:1.05}}.bug i{{font-style:normal;display:block;font-weight:600;opacity:.92}}

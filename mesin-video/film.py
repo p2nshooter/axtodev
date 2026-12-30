@@ -3,13 +3,13 @@ import concurrent.futures as cf, functools, json, math, os, pathlib, re, shutil,
 import cv2, numpy as np
 from adegan import FPS, Gerak, bola, gelapkan, halus, kedalaman, keluar, laut, ombak, sapu, tulis
 from rupa import BIRU, EMAS, LAUT, Lapis, Meja, bug, esc, logo, utuh
+from sampul import WARNA as KANAL_WARNA
 import musik, suara
 
 UKURAN = {"kabar": (1920, 1080), "pendek": (1080, 1920)}
 SR = musik.SR
 TANDA = f'<div class="a bayang" style="right:72px;bottom:24px;display:flex;align-items:center;gap:10px;opacity:.74">{logo(54)}<b style="font-size:24px;font-weight:700;letter-spacing:.01em">mediabahari.id</b></div>'
 TANDA_TEGAK = f'<div class="a bayang" style="left:58px;top:1552px;display:flex;align-items:center;gap:12px;opacity:.8">{logo(64)}<b style="font-size:28px;font-weight:700;letter-spacing:.01em">mediabahari.id</b></div>'
-KANAL_WARNA = {"Bahari": "#1f8fd1", "Nasional": "#c2453d", "Internasional": "#6a55c8", "Ekonomi": "#1f8a5b", "Olahraga": "#d9822b", "Teknologi": "#2a6fd6", "Politik": "#a63d6d", "Daerah": "#2f8f8a", "Gaya Hidup": "#b8568f", "Layanan Publik": "#4a7a2c", "Suara Warga": "#8a6b1f"}
 
 
 # ── suara dan waktu ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -223,10 +223,3 @@ def resep(n):
     """Naskah lengkap dengan waktunya, untuk merakit ulang versi tanpa tanda air bagi pembeli karyanya."""
     buang = {"gel", "r", "kap", "kemajuan", "mulai"}; nama = lambda x: pathlib.Path(x).name
     return {"v": 1, "jenis": n["jenis"], "adegan": [{**{k: v for k, v in a.items() if k not in buang}, **({"i": [nama(x) for x in a["i"]]} if a.get("i") else {}), **({"kait": [{**k, "i": nama(k["i"])} for k in a["kait"]]} if isinstance(a.get("kait"), list) else {})} for a in n["adegan"]]}
-
-
-def sampul(n, a, judul, ke, map_kerja):
-    """Gambar sampul 1280×720 dari berita utama."""
-    kerja = pathlib.Path(map_kerja); m = Meja(kerja, 1280, 720)
-    m.pesan("sampul", f'<div class="a" style="left:56px;top:44px">{bug(27)}</div><div class="a" style="left:56px;right:300px;bottom:52px"><span class="chip" style="font-size:25px;padding:10px 20px;background:{KANAL_WARNA.get(a["c"], LAUT)}">{esc(a["c"])}</span><div data-muat="330" class="bayang" style="font-size:86px;line-height:1.05;font-weight:800;letter-spacing:-.025em;margin-top:20px;text-wrap:balance">{esc(judul)}</div></div><div class="a" style="right:0;bottom:62px;background:{EMAS};color:{BIRU};font-weight:800;font-size:27px;padding:14px 34px 14px 28px;border-radius:12px 0 0 12px">{esc(n["edisi"])}</div>')
-    m.gambar(); f = gelapkan(gelapkan(Gerak(pathlib.Path(a["gambar"][0]), 1280, 720).bingkai(0.5))); Lapis(kerja / "sampul.png").ke(f); cv2.imwrite(str(ke), f, [cv2.IMWRITE_JPEG_QUALITY, 90]); return ke
