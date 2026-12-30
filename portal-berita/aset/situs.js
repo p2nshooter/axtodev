@@ -87,15 +87,21 @@
     ketuk('[data-simpan]', () => { const l = daftar(), ada = l.some((x) => kunciB(x) === catatan.s), s = l.filter((x) => kunciB(x) !== catatan.s); if (!ada) s.unshift({ ...catatan, d: Date.now() }); kotak.taruh('saved', s.slice(0, 60)); tandai(); pesan(ada ? p('Dihapus dari simpanan', 'Removed', '已取消收藏', 'Eliminada', 'تمت الإزالة', 'हटा दी गई') : p('Tersimpan di perangkat ini', 'Saved on this device', '已保存在本设备', 'Guardada en este dispositivo', 'حُفظ على هذا الجهاز', 'इस डिवाइस पर सहेजी गई')); });
     const ds = $('[data-dengar]'); if (ds && 'speechSynthesis' in window) { ds.hidden = false; const S = speechSynthesis; ketuk('[data-dengar]', () => { if (S.speaking) { S.cancel(); ds.classList.remove('on'); return; } const v = S.getVoices().find((x) => x.lang.replace('_', '-').startsWith(BS[nb])); const teks = [judul, ...$$('p,h2,blockquote,li', badan).filter((x) => !x.closest('.baca-juga')).map((x) => x.textContent)]; ds.classList.add('on'); teks.forEach((t, i) => { const s = new SpeechSynthesisUtterance(t); s.lang = UCAP; if (v) s.voice = v; if (i === teks.length - 1) s.onend = () => ds.classList.remove('on'); S.speak(s); }); }); addEventListener('pagehide', () => S.cancel()); }
   }
-  /* pembaca dihitung tanpa kuki: satu pesan kecil per berita per kunjungan, dicuplik sesuai keramaian */
-  const h = D.body.dataset; if (h.hitung) { let dilihat; try { dilihat = sessionStorage.getItem('l' + h.hitung); sessionStorage.setItem('l' + h.hitung, 1); } catch { /* */ } if (!dilihat && Math.random() < +h.laju) setTimeout(() => navigator.sendBeacon('/lihat', `${h.hitung} ${h.laju}`), 4000); }
-
-  /* kunjungan nyata untuk statistik beranda: sekali per sesi peramban, tanpa kuki; negara ditentukan server */
-  try { if (!navigator.webdriver && !sessionStorage.getItem('kj')) {
-    /* asal dicatat di halaman pertama sesi, sebelum pembaca pindah halaman */
-    if (sessionStorage.getItem('kjd') === null) { let r = ''; try { r = new URL(document.referrer).host; } catch { /* */ } const q = new URLSearchParams(location.search); sessionStorage.setItem('kjd', `${(q.get('dari') || q.get('utm_source') || '').replace(/[^\w-]/g, '').slice(0, 16)}|${r.slice(0, 70)}|${q.has('fbclid') ? 1 : ''}`); }
-    setTimeout(() => { try { if (!sessionStorage.getItem('kj')) { sessionStorage.setItem('kj', 1); navigator.sendBeacon('/lihat', `~ ${sessionStorage.getItem('kjd')}`); } } catch { /* */ } }, 3000);
-  } } catch { /* */ }
+  /**
+   * Hitungan tanpa kuki lewat alamat statis /h/…: dijawab CDN, tidak pernah menyentuh jatah harian situs, seramai apa pun. Robot tidak dihitung.
+   *   /h/b/<slug>  berita yang benar-benar dibaca (empat detik terbuka)      /h/k/<tanda>/<asal>/<aplikasi>  satu kunjungan per sesi
+   *   /h/i/<kode>  iklan yang terlihat
+   */
+  const robot = navigator.webdriver || /bot|crawl|spider|preview|monitor|lighthouse|headless/i.test(navigator.userAgent), hitung = (j) => { if (!robot) fetch(`/h/${j}`, { cache: 'no-store', credentials: 'omit', keepalive: true, priority: 'low' }).catch(() => {}); };
+  const sesi = (k, v) => { try { const x = sessionStorage.getItem(k); if (v != null) sessionStorage.setItem(k, v); return x; } catch { return null; } };
+  const h = D.body.dataset; if (h.hitung) setTimeout(() => { if (!sesi(`l${h.hitung}`, 1)) hitung(`b/${h.hitung}`); }, 4000);
+  /* asal dicatat di halaman pertama sesi, sebelum pembaca pindah halaman; negara ditentukan Cloudflare */
+  if (sesi('kja') === null) {
+    let r = ''; try { r = new URL(document.referrer).host; } catch { /* */ } const q = new URLSearchParams(location.search), rapi = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 60) || '-';
+    const app = [['b', /FBAN|FBAV|FB_IAB/], ['t', /Barcelona/], ['i', /Instagram/], ['g', /Telegram/], ['w', /WhatsApp/], ['k', /TikTok|musical_ly|trill_/], ['l', /LinkedInApp/], ['x', /Twitter/]].find(([, p]) => p.test(navigator.userAgent))?.[0] || '';
+    sesi('kja', `${rapi(q.get('dari') || q.get('utm_source')).slice(0, 16)}/${rapi(r === location.host ? '' : r)}/${app}${q.has('fbclid') ? 'f' : ''}`.replace(/\/$/, '/-'));
+  }
+  if (!sesi('kj')) setTimeout(() => { const a = sesi('kja'); if (a && !sesi('kj', 1)) hitung(`k/${a}`); }, 3000);
 
   /* ── bahan bersama: elemen, ikon, dan waktu ── */
   const bikin = (tag, sifat, ...isi) => { const e = D.createElement(tag); for (const [k, v] of Object.entries(sifat || {})) if (v != null) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...isi.filter((x) => x != null)); return e; };
@@ -212,7 +218,7 @@
     });
   }
   /* ── iklan langsung: dihitung tampil sekali per halaman, saat sekurangnya separuhnya terlihat ── */
-  const papan = $$('[data-iklan]'); if (papan.length && 'IntersectionObserver' in window) { const laju = +D.body.dataset.laju || 1, io = new IntersectionObserver((l) => l.forEach((x) => { if (!x.isIntersecting) return; io.unobserve(x.target); if (Math.random() < laju) navigator.sendBeacon('/lihat', `iklan:${x.target.dataset.iklan} ${laju}`); }), { threshold: 0.5 }); papan.forEach((x) => io.observe(x)); }
+  const papan = $$('[data-iklan]'); if (papan.length && 'IntersectionObserver' in window) { const io = new IntersectionObserver((l) => l.forEach((x) => { if (!x.isIntersecting) return; io.unobserve(x.target); hitung(`i/${x.target.dataset.iklan}`); }), { threshold: 0.5 }); papan.forEach((x) => io.observe(x)); }
 
   /**
    * ── Bola dunia hidup dan info yang mengitarinya ── (pemilik, 28 Des 2026: „di tambahin info2 yg berputar, dan globe nya jg muter2 pelan
@@ -261,7 +267,8 @@
       });
     });
     const segarkan = async () => { if (D.hidden || !orbit.dataset.umpan) return; try { const l = await (await fetch(orbit.dataset.umpan)).json(); if (Array.isArray(l) && l.length) { const awal = !kolam.length; kolam = l; urut = 0; if (awal || lajur.length * (lajur[0]?.length - 2) > l.length) { lajur = []; susun(); } } } catch { /* sinyal hilang: pakai yang ada */ } };
-    segarkan(); setInterval(() => tampak && segarkan(), 3e5);
+    // tidak ada penyegaran berkala: isinya diperbarui saat pembaca kembali ke tab ini atau menyentuh layar, dari CDN, paling cepat tiap dua menit
+    segarkan(); { let w = Date.now(); const lagi = () => { if (!D.hidden && Date.now() - w > 12e4) { w = Date.now(); segarkan(); } }; D.addEventListener('visibilitychange', lagi); for (const e of ['scroll', 'pointerdown', 'keydown']) addEventListener(e, lagi, { passive: true }); }
     orbit.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') tahan = true; }); orbit.addEventListener('pointerout', () => { tahan = false; }); orbit.addEventListener('focusin', () => { tahan = true; }); orbit.addEventListener('focusout', () => { tahan = false; });
 
     /* ── bola ── */

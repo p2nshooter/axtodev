@@ -9,7 +9,8 @@ import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik 
 import { SANDI, siap, pintu, sisaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
 import { peramban } from './masuk.js';
 import { mesin } from './mesin.js';
-import { catat, rangkum, sumberDari } from './pengunjung.js';
+import { diCDN } from './tata.js';
+import { catat, rangkum, basi, sumberDari } from './pengunjung.js';
 import { umpan } from './umpan.js';
 import { redaksi } from './redaksi.js';
 import { TETAP } from './tetap.js';
@@ -35,7 +36,7 @@ async function film(req, env, p) {
 /** Denyut lima menit dari jam situs (jam/): autopost dan meja pembaca bekerja di sini. Tandanya secret JAM, tidak pernah dari pembaca. */
 async function denyut(req, env, asal) {
   if (req.method !== 'POST' || !env.JAM || req.headers.get('authorization') !== `Bearer ${env.JAM}`) return new Response('Tidak ada', { status: 404 });
-  await rangkum(env).catch(() => null); // statistik beranda, tiap lima menit
+  if (await basi(env).catch(() => false)) await rangkum(env).catch(() => null); // biasanya dikerjakan ops/denyut.mjs di GitHub; ini cadangannya
   const r = await (await import('./sosial.js')).tik(env, asal), kabar = await (await import('./kabar.js')).lanjutKabar(env, asal, 20).catch(() => null); // sisa notifikasi yang belum terkirim
   const meja = await (await import('./meja.js')).denyutMeja({ ...env, cfg: await pengaturan(env) }).catch(() => 0);
   return json({ ...r, ...(kabar?.n ? { kabar: kabar.n } : {}), ...(meja ? { meja } : {}) });
@@ -138,18 +139,18 @@ async function jawab(req, env, ctx) {
   if (p.startsWith('/milik/') && !bs) return await (await import('./karya-hal.js')).milik(env, asal, p, u) || H.hilang(env, asal, '/', bs);
   if (p.startsWith('/nft/') && !bs) { const r = await (await import('./karya.js')).metadata(env, asal, p.slice(5).replace(/\.json$/, '')); return r || json(null, 404); }
   if (p === '/polling') return kirim ? pilih(req, env, bs) : pindah(al(bs, '/'), 303);
-  if (p === '/lapor') return kirim ? lapor(req, env, ctx, asal, u) : H.borangLapor(env, asal, u);
+  if (p === '/lapor') return kirim ? lapor(req, env, ctx, asal, u) : diCDN(await H.borangLapor(env, asal, u), 3600);
   if (p.startsWith('/kiriman/') && !kirim) return await (await import('./meja.js')).halKeadaan(env, asal, p.slice(9), bs) || H.hilang(env, asal, p, bs);
   if (kirim) return new Response('Tidak ada', { status: 404 });
-  if (p === '/') return H.beranda(env, asal, bs);
+  if (p === '/') return diCDN(await H.beranda(env, asal, bs), 60);
   if (p === '/search') return pindah(`${al(bs, '/cari')}${u.search}`);
   const segar = { 'cache-control': 'public, max-age=120, stale-while-revalidate=600, stale-if-error=86400' };
   if (p === '/putaran.json') return json(await H.putaranJson(env, bs), 200, segar);
   if (p === '/kabar.json') { const x = await (await import('./kabar.js')).kabarKini(env, asal, bs); return json(x || {}, 200, { 'cache-control': 'public, max-age=20' }); }
   if (p.startsWith('/sponsor/') && !bs) return await sponsor(env, ctx, p.slice(9), mesinCari(req)) || H.hilang(env, asal, '/', bs);
-  if (p === '/cari.json') return json(await H.cariJson(env, bs), 200, segar);
+  if (p === '/cari.json') return diCDN(json(await H.cariJson(env, bs), 200, segar), 300);
   if (p === '/unduh/media-bahari.apk' && !bs) return unduhan(env);
-  const f = /\.(?:xml|json|txt|webmanifest)$/.test(p) && await umpan(env, asal, p, bs); if (f) return f;
+  const f = /\.(?:xml|json|txt|webmanifest)$/.test(p) && await umpan(env, asal, p, bs); if (f) return diCDN(f, umurUmpan(p));
   if (/^\/[0-9a-f]{32}\.txt$/.test(p) && siap(env)) { const k = await kunciIndeks(env); if (p === `/${k}.txt`) return new Response(k, { headers: { 'content-type': 'text/plain' } }); }
   let r = null;
   const kanal = env.cfg.cats.find((c) => `/${slugify(c)}` === p), [, a, s] = /^\/([a-z-]+)\/([^/]+)$/.exec(p) || [];
@@ -185,8 +186,14 @@ async function jawab(req, env, ctx) {
   else if (p === '/info-harian') r = await H.infoHarian(env, asal, bs);
   else if (p === '/offline') r = H.luring(env, asal, bs);
   if (!r && Object.hasOwn(LAZIM, p.slice(1))) return pindah(al(bs, `/${LAZIM[p.slice(1)]}`));
-  return r || H.hilang(env, asal, p, bs);
+  // umur salinan CDN menurut jenis halamannya; berita mengatur umurnya sendiri menurut tanggalnya
+  if (r && r.status === 200 && a !== 'berita') diCDN(r, kanal ? (u.search ? 600 : 120) : p === '/cari' && u.search ? 300 : a === 'indeks' ? 3600 : UMUR[p] || UMUR[`/${a}`] || 3600);
+  return r || diCDN(await H.hilang(env, asal, p, bs), 120);
 }
+/** Umpan dan peta situs: yang hari ini cepat berubah, peta hari-hari lama tidak. */
+const umurUmpan = (p) => (/^\/(?:feed|news-sitemap)/.test(p) ? 300 : /^\/(?:robots|ads)\.txt$|webmanifest$|opensearch/.test(p) ? 3600 : /^\/sitemap-berita-/.test(p) && !p.includes(tgl(0, 'iso')) ? 21600 : 900);
+/** Umur salinan CDN per halaman dalam detik; yang tidak disebut: sejam. */
+const UMUR = { '/indeks': 60, '/terpopuler': 600, '/info-bahari': 300, '/info-harian': 600, '/video': 600, '/karya': 180, '/rangkuman': 300, '/dunia': 900, '/topik': 900, '/penulis': 900, '/galeri': 900 };
 
 /** Halaman sebentar bila terjadi galat, dalam bahasa alamatnya. */
 const MAAF = {

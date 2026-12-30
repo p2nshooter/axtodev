@@ -5,6 +5,7 @@
  */
 import { esc, tgl } from './alat.js';
 import { pl } from './bahasa.js';
+import { baca } from './data.js';
 
 export const LETAK = { beranda: 'Beranda', berita: 'Di dalam berita', rusuk: 'Samping dan akhir berita', semua: 'Semua letak' };
 export const berlaku = (x, hari = tgl(0, 'iso')) => !x.off && x.i && (!x.d || x.d <= hari) && (!x.s || x.s >= hari);
@@ -26,4 +27,8 @@ export async function sponsor(env, ctx, k, bot) {
   return new Response(null, { status: 302, headers: { location: x.u, 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } });
 }
 /** Hitungan per hari satu iklan, terbaru di atas: [{ d, t, k }]. */
-export const laporan = async (env, k) => (await env.DATA.list({ prefix: `iklan/${k}/`, limit: 400, include: ['customMetadata'] })).objects.map((o) => ({ d: o.key.split('/')[2], t: +o.customMetadata?.t || 0, k: +o.customMetadata?.k || 0 })).reverse();
+export async function laporan(env, k) {
+  const [l, i] = await Promise.all([env.DATA.list({ prefix: `iklan/${k}/`, limit: 400, include: ['customMetadata'] }), baca(env, 'idx/iklan.json', 60)]), h = new Map(l.objects.map((o) => [o.key.split('/')[2], { t: +o.customMetadata?.t || 0, k: +o.customMetadata?.k || 0 }]));
+  for (const [d, n] of Object.entries(i?.[k] || {})) { const x = h.get(d) || { t: 0, k: 0 }; x.t += n; h.set(d, x); }   // tampil: dihitung ops/denyut.mjs
+  return [...h].map(([d, x]) => ({ d, ...x })).sort((x, y) => y.d.localeCompare(x.d));
+}

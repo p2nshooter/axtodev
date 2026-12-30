@@ -12,9 +12,16 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: ops, fetch-depth: 1}
+        with: {sparse-checkout: "ops\nportal-berita/src", fetch-depth: 1}
       - name: Tanda pintu mesin
         run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
         env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Hitungan pembaca dan penyegaran CDN
+        run: node ops/denyut.mjs
+        timeout-minutes: 4
+        continue-on-error: true
+        env: {CLOUDFLARE_EMAIL: '${{ secrets.CLOUDFLARE_EMAIL }}', CLOUDFLARE_API_KEY: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - run: node ops/jam.mjs
         env: {GH_TOKEN: '${{ github.token }}', PW: '${{ secrets.PORTAL_ADMIN_PASSWORD }}'}

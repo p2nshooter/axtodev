@@ -121,7 +121,7 @@ await langkah('indeks', async () => {
   // indeks depan: cocokkan dengan isi sebenarnya, tulis ulang hanya bila menyimpang
   const d = await baca('idx/depan.json'), benar = semua.slice(0, 240), ringkas = (l) => sidik(JSON.stringify(l.map((a) => [a.slug, a.s, a.t, a.c, a.d])));
   let depanBaru = '';
-  if (!d || (d.at < MULAI - 6e4 && ringkas(d.a.slice(0, 200)) !== ringkas(benar.slice(0, 200)))) { await taruh('idx/depan.json', JSON.stringify({ at: Date.now(), a: benar, u: {}, x: {} })); depanBaru = ', indeks depan disusun ulang'; }
+  if (!d || (d.at < MULAI - 6e4 && ringkas(d.a.slice(0, 200)) !== ringkas(benar.slice(0, 200)))) { await taruh('idx/depan.json', JSON.stringify({ at: Date.now(), a: benar, u: {}, x: {}, k: d?.k || {} })); depanBaru = ', indeks depan disusun ulang'; }
   await taruh('idx/cap.json', JSON.stringify(baru));
   await api({ act: 'bersih', at: MULAI });
   return `${kerja.length} daftar, ${tulis} berubah, ${topik.size} topik, ${terjemahan} terjemahan${potong.size ? `, ${potong.size} ringkasan dirapikan` : ''}${depanBaru}`;
@@ -129,7 +129,11 @@ await langkah('indeks', async () => {
 
 /* ── terpopuler dan statistik ── */
 await langkah('pembaca', async () => {
-  const hit = Object.assign(hitungan, Object.fromEntries((await objek('v/')).map(([s, n]) => [s, +n || 0]).filter(([, n]) => n))), laju = await baca('idx/laju.json') || { s: [] }, lama = await baca('idx/statistik.json') || {};
+  // v/: hitungan cara lama; idx/hitung.json: dibaca menurut catatan Cloudflare (ops/denyut.mjs), jumlah lama dan jam-jam terakhir
+  const ht = await baca('idx/hitung.json') || {}, tambah = (l) => { for (const [s, n] of l) if (+n) hitungan[s] = (hitungan[s] || 0) + +n; };
+  const kenal = new Set(semua.map((a) => a.slug)), sah = (o) => Object.entries(o || {}).filter(([s]) => kenal.has(s));
+  tambah(await objek('v/')); tambah(sah(ht.b)); for (const x of Object.values(ht.jam || {})) tambah(sah(x.b));
+  const hit = hitungan, laju = await baca('idx/laju.json') || { s: [] }, lama = await baca('idx/statistik.json') || {};
   const live = semua.filter(tayang), jumlah = (o) => Object.values(o).reduce((s, n) => s + n, 0), total = jumlah(hit), hari = tgl(0, 'iso');
   // cuplikan terdekat dengan 24 jam dan 7 hari lalu; sebelum ada, semua hitungan dianggap baru
   const dasar = (ms) => { const l = laju.s.filter((x) => MULAI - x.at > ms * 0.75); return l.sort((x, y) => Math.abs(MULAI - ms - x.at) - Math.abs(MULAI - ms - y.at))[0]?.v || {}; };

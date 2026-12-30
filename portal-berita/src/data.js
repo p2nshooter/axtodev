@@ -79,6 +79,10 @@ async function susunAwal(env) {
   return d;
 }
 export const depan = async (env, umur = 10) => await baca(env, DEPAN, umur) || susunAwal(env);
+/** d.k = { slug: waktu } berita yang berubah dalam dua hari terakhir; salinan CDN-nya dihapus ops/denyut.mjs menurut catatan ini. */
+function ubahan(d, slug, kini) { d.k ||= {}; for (const s of slug) d.k[s] = kini; const l = Object.entries(d.k).filter(([, t]) => kini - t < 1728e5).sort((x, y) => y[1] - x[1]).slice(0, 600); d.k = Object.fromEntries(l); }
+/** Tandai berita yang tampilannya berubah tanpa beritanya ditulis ulang, misalnya karyanya baru terjual. */
+export async function tandaiUbah(env, slug) { for (let i = 0; i < 5; i += 1) { const o = await env.DATA.get(DEPAN); if (!o) return; const d = await o.json(); ubahan(d, [slug], Date.now()); if (await env.DATA.put(DEPAN, JSON.stringify(d), { onlyIf: { etagMatches: o.etag } })) { lupakan(DEPAN); return; } await new Promise((s) => setTimeout(s, 40 * 2 ** i)); } }
 /** Catat perubahan di indeks depan: [[slug, ringkasan], …]; ringkasan null = beritanya dihapus. */
 export async function catat(env, ubah) {
   for (let i = 0; i < 7; i += 1) {
@@ -89,7 +93,7 @@ export async function catat(env, ubah) {
     for (const [slug, m] of ubah) { delete d.u[slug]; delete d.x[slug]; if (m) d.a.push({ ...m, slug }); else d.x[slug] = kini; }
     d.a.sort(terbaru);
     for (const x of d.a.splice(MAKS)) if (kena.has(x.slug)) d.u[x.slug] = { ...x, _: kini };
-    d.at = kini;
+    ubahan(d, ubah.map(([s]) => s), kini); d.at = kini;
     if (await env.DATA.put(DEPAN, JSON.stringify(d), { onlyIf: { etagMatches: o.etag } })) { lupakan(DEPAN); return; }
     await new Promise((s) => setTimeout(s, 30 * 2 ** i + Math.random() * 50));
   }
