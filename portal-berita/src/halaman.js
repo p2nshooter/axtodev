@@ -9,6 +9,7 @@ import { ikonCuaca } from './ikon.js';
 import { uraianKanal, kanalEn, namaKanal, namaPenulis } from './kanal.js';
 import { KAWASAN } from './kawasan.js';
 import { iklan } from './iklan.js';
+import { panel } from './pengunjung.js';
 import { TETAP } from './tetap.js';
 import { TETAP_EN } from './tetap-en.js';
 import { TETAP_LAIN } from './tetap-lain.js';
@@ -119,6 +120,7 @@ ${karya ? `<section class="etalase">${kepalaBlok(t('Karya NFT', 'NFT art'), al(b
 <div class="tiga">${tiga.slice(0, 3).map(kolom).join('')}</div>
 ${lebar ? `<section class="empat">${kepalaBlok(lebar.c, al(bs, `/${lebar.s}`))}<div>${isiKanal(lebar, 4).map((a) => kartu(a, { bs, tanpaLabel: true, sizes: '(max-width:700px) 50vw, 280px' })).join('')}</div></section>` : ''}
 ${ada('video') && vid.length ? `<section class="empat gelap">${kepalaBlok(t('Video terbaru', 'Latest videos'), al(bs, '/video'))}<div>${vid.slice(0, 4).map((v) => kartuVideo(v, bs, harga)).join('')}</div></section>` : ''}
+${ada('statistik') ? await panel(env, bs, pop) : ''}
 ${ada('ajak') ? `<section class="ajak"><div>${ikon('kamera')}<p><b>${t('Ada kejadian di sekitar Anda?', 'Something happening near you?')}</b>${t('Kirim kabar dan foto. Redaksi memeriksa setiap kiriman sebelum tayang.', 'Send us the story and photos. Our editors check every submission before it is published.')}</p></div><a class="tombol" href="${al(bs, '/lapor')}">${t('Kirim berita', 'Send a story')}</a></section>` : ''}
 <div class="tiga">${tiga.slice(3).map(kolom).join('')}${populer.length && ada('populer') ? `<section class="bk">${kepalaBlok(t('Terpopuler', 'Most read'), al(bs, '/terpopuler'))}${peringkat(populer, bs)}</section>` : ''}</div>
 ${await jajak(env, bs)}${ajakPasang(cfg, bs)}${ikuti(env, bs)}`;

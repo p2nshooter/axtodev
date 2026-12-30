@@ -1,0 +1,71 @@
+/**
+ * Statistik pembaca di beranda. Kunjungan dicatat tanpa kuki: satu pesan per sesi peramban (robot tidak dihitung), per jam (WIB)
+ * dan negara di vn/<yyyymmddhh>/<CC>. Denyut jam merangkumnya ke idx/pengunjung.json; beranda hanya membaca berkas rangkuman.
+ */
+import { esc, tgl } from './alat.js';
+import { pl, BAHASA } from './bahasa.js';
+import { baca, match, lupakan } from './data.js';
+
+const JAM = 36e5, RINGKAS = 'idx/pengunjung.json';
+const cap = (t) => new Date(t + 7 * JAM).toISOString().slice(0, 13).replace(/\D/g, ''); // yyyymmddhh WIB
+const hariLalu = (n) => cap(Date.now() - n * 24 * JAM).slice(0, 8);
+const tambah = (l) => l.reduce((s, n) => s + n, 0);
+
+export async function catat(env, negara) {
+  const k = `vn/${cap(Date.now())}/${/^[A-Z]{2}$/.test(negara || '') ? negara : 'XX'}`;
+  for (let i = 0; i < 5; i += 1) {
+    const o = await env.DATA.head(k), n = String(1 + (+o?.customMetadata?.n || 0));
+    if (await env.DATA.put(k, '', { customMetadata: { n }, onlyIf: match(o?.etag) }).catch(() => null)) return;
+  }
+}
+
+export async function rangkum(env) {
+  const kini = Date.now(), o = await env.DATA.get(RINGKAS), h = (o ? (await o.json()).h : null) || {}, mentah = [];
+  let cursor;
+  do {
+    const r = await env.DATA.list({ prefix: 'vn/', cursor, include: ['customMetadata'] });
+    mentah.push(...r.objects.map((x) => [x.key, +x.customMetadata?.n || 0]));
+    cursor = r.truncated ? r.cursor : null;
+  } while (cursor);
+  const jam = {}, per = {};
+  for (const [k, n] of mentah) { const [, w, c] = k.split('/'), d = w.slice(0, 8); jam[w] = (jam[w] || 0) + n; (per[d] ||= {})[c] = (per[d][c] || 0) + n; }
+  // angka hanya naik, jadi nilai terbesar aman walau catatan mentah hari itu sudah sebagian dibuang
+  for (const [d, m] of Object.entries(per)) if (d >= hariLalu(3)) for (const [c, n] of Object.entries(m)) (h[d] ||= {})[c] = Math.max(h[d][c] || 0, n);
+  for (const d of Object.keys(h)) if (d < hariLalu(31) && !('ZZ' in h[d])) h[d] = { ZZ: tambah(Object.values(h[d])) };
+  const sejak = (n) => Object.keys(h).filter((d) => d >= hariLalu(n - 1)), total = (n) => tambah(sejak(n).map((d) => tambah(Object.values(h[d]))));
+  const nilai = (i) => jam[cap(kini - i * JAM)] || 0, j = Array.from({ length: 24 }, (_, i) => nilai(23 - i)), neg = {};
+  for (const d of sejak(30)) for (const [c, n] of Object.entries(h[d])) if (c !== 'ZZ') neg[c] = (neg[c] || 0) + n;
+  const s = { j24: tambah(j), lalu: tambah(j.map((_, i) => nilai(24 + i))), h7: total(7), h30: total(30), t1: total(365), semua: total(36500) };
+  await env.DATA.put(RINGKAS, JSON.stringify({ at: kini, awal: Object.keys(h).sort()[0] || null, h, j, s, jn: Object.keys(neg).filter((c) => c !== 'XX').length, negara: Object.entries(neg).filter(([c]) => c !== 'XX').sort((a, b) => b[1] - a[1]).slice(0, 6) }));
+  lupakan(RINGKAS);
+  const batas = cap(kini - 73 * JAM), buang = mentah.map(([k]) => k).filter((k) => k.split('/')[1] < batas).slice(0, 1000);
+  if (buang.length) await env.DATA.delete(buang);
+}
+
+export async function panel(env, bs, pop) {
+  const [st, pg] = await Promise.all([baca(env, 'idx/statistik.json', 120), baca(env, RINGKAS, 60)]);
+  if (!st && !pg) return '';
+  const t = pl(bs), lok = BAHASA[bs || ''][0], nf = (n) => new Intl.NumberFormat(lok).format(n || 0), ringkas = (n) => new Intl.NumberFormat(lok, { notation: n < 1e4 ? 'standard' : 'compact', maximumFractionDigits: 1 }).format(n || 0), persen = (n) => new Intl.NumberFormat(lok, { style: 'percent', maximumFractionDigits: 0 }).format(n);
+  const s = pg?.s || {}, hr = st?.hari || [], jm = pop?.jumlah || {}, semua = jm.semua || 0, mulai = hr.find((x) => x.v > 0)?.d;
+  // hitungan baca per periode: bila pencatatan lebih muda dari periodenya, seluruh hitungan masuk periode itu
+  const dibaca = (n, min) => { const b = tgl(new Date(Date.now() - (n - 1) * 24 * JAM), 'iso'); return !mulai || mulai >= b ? semua : Math.min(semua, Math.max(min, tambah(hr.filter((x) => x.d >= b).map((x) => x.v)))); };
+  const bulan = dibaca(30, jm.pekan || 0), tahun = dibaca(365, bulan);
+  const j = pg?.j || Array(24).fill(0), mx = Math.max(1, ...j), y = (n) => (66 - 60 * n / mx).toFixed(1);
+  const garis = j.map((n, i) => i ? `C${i * 10 - 5} ${y(j[i - 1])} ${i * 10 - 5} ${y(n)} ${i * 10} ${y(n)}` : `M0 ${y(n)}`).join('');
+  const puncak = s.j24 ? cap(pg.at - (23 - j.indexOf(mx)) * JAM).slice(8) : '', naik = s.lalu ? (s.j24 - s.lalu) / s.lalu : null;
+  const d14 = hr.slice(-14), batang = (k, judul) => { const m = Math.max(1, ...d14.map((x) => x[k])); return `<figure><figcaption>${judul}</figcaption><ol class="stat-batang">${d14.map((x) => `<li title="${esc(tgl(`${x.d}T05:00:00Z`, 'pendek', bs || 'id'))}: ${nf(x[k])}"><b>${ringkas(x[k])}</b><i style="--p:${Math.round(100 * x[k] / m)}%"></i><small>${+x.d.slice(8)}</small></li>`).join('')}</ol></figure>`; };
+  let dn; try { dn = new Intl.DisplayNames([lok], { type: 'region' }); } catch { dn = null; }
+  const bendera = (c) => String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0)));
+  const negara = [...(pg?.negara || [])], sisa = (s.h30 || 0) - tambah(negara.map((x) => x[1]));
+  if (negara.length && sisa > 0) negara.push(['', sisa]);
+  const baris = [[t('24 jam', '24 hours'), s.j24, jm.hari], [t('7 hari', '7 days'), s.h7, jm.pekan], [t('30 hari', '30 days'), s.h30, bulan], [t('1 tahun', '1 year'), s.t1, tahun], [t('Seluruhnya', 'All time'), s.semua, semua]];
+  const awal = pg?.awal ? tgl(`${pg.awal.slice(0, 4)}-${pg.awal.slice(4, 6)}-${pg.awal.slice(6)}T05:00:00Z`, 'pendek', bs || 'id') : '';
+  return `<section class="stat-blok"><div class="kb"><h2>${esc(t('{n} dalam angka', '{n} in numbers', { n: env.cfg.name }))}</h2></div><div class="stat">
+<div class="stat-atas"><b class="stat-angka">${nf(s.j24)}</b><p>${t('kunjungan dalam 24 jam terakhir', 'visits in the last 24 hours')}</p>${naik === null ? '' : `<p><b>${naik < 0 ? '▼' : '▲'} ${persen(Math.abs(naik))}</b> ${t('dibanding 24 jam sebelumnya', 'compared with the previous 24 hours')}</p>`}
+<svg class="stat-pasang" viewBox="0 0 230 70" preserveAspectRatio="none" aria-hidden="true" direction="ltr"><path class="isi" d="${garis}V70H0Z"/><path class="tepi" d="${garis}"/></svg>
+<div class="stat-sumbu" dir="ltr"><span>${t('24 jam lalu', '24 hours ago')}</span><span>${t('Sekarang', 'Now')}</span></div>${puncak ? `<p>${t('Paling ramai pukul {j}.00 WIB', 'Busiest at {j}:00 Jakarta time', { j: puncak })}</p>` : ''}</div>
+<div class="stat-badan"><table><thead><tr><th></th><th>${t('Kunjungan', 'Visits')}</th><th>${t('Dibaca', 'Reads')}</th></tr></thead><tbody>${baris.map(([l, k, b]) => `<tr><th scope="row">${l}</th><td>${nf(k)}</td><td>${nf(b)}</td></tr>`).join('')}<tr><th scope="row">${t('Berita tayang', 'Stories published')}</th><td colspan="2">${nf(st?.total)}</td></tr></tbody></table>
+<div><figure><figcaption>${t('Asal pembaca, 30 hari', 'Where readers are, 30 days')}${pg?.jn ? ` (${t('{n} negara', 'countries: {n}', { n: nf(pg.jn) })})` : ''}</figcaption></figure>${negara.length ? `<ul class="stat-negara">${negara.map(([c, n]) => { const p = n / (s.h30 || 1); return `<li><span>${c ? `${bendera(c)} ${esc(dn?.of(c) || c)}` : `🌐 ${t('Lainnya', 'Other')}`}</span><b>${persen(p)}</b><i style="--p:${Math.round(100 * p)}%"></i></li>`; }).join('')}</ul>` : `<p class="stat-kaki">${t('Negara pembaca muncul setelah kunjungan tercatat.', 'Countries appear once visits are recorded.')}</p>`}</div>
+${d14.length ? batang('v', t('Dibaca per hari', 'Reads per day')) + batang('n', t('Berita tayang per hari', 'Stories published per day')) : ''}
+<p class="stat-kaki">${t('Dihitung tanpa kuki, robot tidak dihitung.', 'Counted without cookies; bots are excluded.')}${awal ? ` ${t('Kunjungan dihitung sejak {d}.', 'Visits counted since {d}.', { d: esc(awal) })}` : ''}</p></div></div></section>`;
+}

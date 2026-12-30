@@ -147,7 +147,7 @@ await langkah('pembaca', async () => {
   const terbit = {}; for (const a of live) { const d = tgl(a.d, 'iso'); terbit[d] = (terbit[d] || 0) + 1; }
   for (const d of Object.keys(terbit)) if (!per.has(d)) per.set(d, { d, v: 0 });
   const kanal = {}; for (const a of live) { const k = kanal[a.c] ||= { n: 0, v: 0 }; k.n += 1; k.v += hit[a.slug] || 0; }
-  await taruh('idx/statistik.json', JSON.stringify({ at: MULAI, total: live.length, hari: [...per.values()].map((x) => ({ d: x.d, n: terbit[x.d] || 0, v: x.v || 0 })).sort((x, y) => x.d.localeCompare(y.d)).slice(-120), kanal }));
+  await taruh('idx/statistik.json', JSON.stringify({ at: MULAI, total: live.length, hari: [...per.values()].map((x) => ({ d: x.d, n: terbit[x.d] || 0, v: x.v || 0 })).sort((x, y) => x.d.localeCompare(y.d)).slice(-400), kanal }));
   return `dibaca ${total} kali, terpopuler ${p.length} berita, hari ini tayang ${terbit[hari] || 0}`;
 });
 

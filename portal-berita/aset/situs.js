@@ -90,6 +90,9 @@
   /* pembaca dihitung tanpa kuki: satu pesan kecil per berita per kunjungan, dicuplik sesuai keramaian */
   const h = D.body.dataset; if (h.hitung) { let dilihat; try { dilihat = sessionStorage.getItem('l' + h.hitung); sessionStorage.setItem('l' + h.hitung, 1); } catch { /* */ } if (!dilihat && Math.random() < +h.laju) setTimeout(() => navigator.sendBeacon('/lihat', `${h.hitung} ${h.laju}`), 4000); }
 
+  /* kunjungan nyata untuk statistik beranda: sekali per sesi peramban, tanpa kuki; negara ditentukan server */
+  try { if (!navigator.webdriver && !sessionStorage.getItem('kj')) setTimeout(() => { try { if (!sessionStorage.getItem('kj')) { sessionStorage.setItem('kj', 1); navigator.sendBeacon('/lihat', '~'); } } catch { /* */ } }, 3000); } catch { /* */ }
+
   /* ── bahan bersama: elemen, ikon, dan waktu ── */
   const bikin = (tag, sifat, ...isi) => { const e = D.createElement(tag); for (const [k, v] of Object.entries(sifat || {})) if (v != null) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...isi.filter((x) => x != null)); return e; };
   const gambar = (id) => { const s = D.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = D.createElementNS(s.namespaceURI, 'use'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', `#i-${id}`); s.append(u); return s; };
