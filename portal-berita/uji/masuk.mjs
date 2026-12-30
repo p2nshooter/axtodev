@@ -22,7 +22,21 @@ ok('kuki tidak bisa dipindah ke akun lain', (await panggil(S + R, { kuki: sesiUt
 const mesin = (t, u = 'https://media-bahari.pages.dev/api/mesin') => panggil(u, { method: 'POST', headers: { 'content-type': 'application/json', ...(t !== null && { authorization: t }) }, body: '{"act":"list"}' });
 ok('pintu mesin dengan tandanya', (await mesin(`Bearer ${env.MESIN}`)).status === 200); for (const t of [null, '', 'Bearer', 'Bearer ', 'Bearer undefined', 'Bearer null', `Bearer ${env.MESIN}x`, `Bearer ${env.MESIN.slice(0, -1)}`, `Basic ${env.MESIN}`]) ok(`pintu mesin menolak ${t}`, (await mesin(t)).status === 401);
 { const m = env.MESIN; delete env.MESIN; ok('tanpa secret MESIN pintu tertutup', (await mesin('Bearer undefined')).status === 401 && (await mesin(`Bearer ${m}`)).status === 401); env.MESIN = m; }
-{ const g = geser; geser = Date.UTC(2026, 11, 29, 16, 31) - asli(); ok('tanda lama dari kata sandi mati sesudah masa peralihan', (await mesin(`Bearer ${hmac(SANDI, 'mesin')}`)).status === 401 && (await mesin(`Bearer ${env.MESIN}`)).status === 200); geser = g; }
+ok('tanda lama dari kata sandi tidak berlaku', (await mesin(`Bearer ${hmac(SANDI, 'mesin')}`)).status === 401);
+
+/* ── alamat redaksi yang lewat waktu ── */
+{
+  const D = await pintu(), H = (o) => panggil(`${S}${D}?t=tim`, o); maju(16); let r = await H(); const ke = r.headers.get('location') || '';
+  ok('alamat lewat waktu diteruskan ke alamat baru, isinya tetap diminta', r.status === 303 && /^\/[\w-]{64}\?t=tim$/.test(ke) && !ke.startsWith(D) && r.headers.get('cache-control') === 'no-store', `${r.status} ${ke}`);
+  r = await panggil(S + ke); let t = await r.text(); ok('yang didapat hanya papan masuk', r.status === 401 && t.includes('Ruang redaksi') && t.includes('name="balik" value="&#63;t=tim"') === false && /name="balik" value="\?t=tim"/.test(t) && !t.includes('Dasbor'));
+  r = await panggil(S + ke, { kuki: sesiUtama }); ok('yang masih masuk langsung melihat halamannya', r.status === 200);
+  r = await panggil(`${S}${D}/masuk`, { method: 'POST', body: new URLSearchParams({ sandi: SANDI, balik: '?t=tim' }) }); ok('masuk dari papan yang lama terbuka tetap berhasil dan kembali ke tab tadi', r.status === 303 && /^\/[\w-]{64}\?t=tim$/.test(r.headers.get('location')), r.headers.get('location'));
+  r = await panggil(`${S}${D}/masuk`, { method: 'POST', body: new URLSearchParams({ sandi: SANDI, balik: '//jahat.contoh/' }) }); ok('tujuan sesudah masuk tidak bisa dibelokkan', r.status === 303 && /^\/[\w-]{64}$/.test(r.headers.get('location')));
+  r = await panggil(`${S}${D}/masuk`, { method: 'POST', body: new URLSearchParams({ sandi: 'salah' }), ip: '198.51.100.44' }); ok('alamat lama tidak melewati penjagaan kata sandi', r.status === 401);
+  maju(1500); ok('sehari kemudian mati bagi peramban asing', (await H()).status === 404); ok('tetap dikenali di peramban yang pernah masuk', (await H({ kuki: kenalUtama })).status === 303); ok('kuki peramban palsu tidak membukanya', (await H({ kuki: `${kenalUtama.slice(0, -1)}${kenalUtama.endsWith('A') ? 'B' : 'A'}` })).status === 404);
+  for (const x of ['A'.repeat(64), D.slice(1, 60) + 'AAAAA', D.slice(1).split('').reverse().join('')]) ok('alamat palsu tetap 404', (await panggil(`${S}/${x}`, { kuki: kenalUtama })).status === 404);
+  for (const k of [...DATA.m.keys()].filter((x) => x.startsWith('jaga/'))) await DATA.delete(k);
+}
 
 /* ── alamat lain dari situs yang sama ── */
 for (const h of ['media-bahari.pages.dev', '0a1b2c3d.media-bahari.pages.dev']) { ok(`${h} tidak menerima kiriman`, (await panggil(`https://${h}/api/pintu`, { method: 'POST' })).status === 404 && (await panggil(`https://${h}/lapor`, { method: 'POST', body: new URLSearchParams({ name: 'x' }) })).status === 404); const r = await panggil(`https://${h}/terbaru`); ok(`${h} mengalihkan pembaca`, r.status === 301 && r.headers.get('location') === `${S}/terbaru`); }

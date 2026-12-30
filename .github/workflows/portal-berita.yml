@@ -56,9 +56,19 @@ jobs:
       - name: Alihkan alamat lama ke mediabahari.id
         if: steps.domain.outputs.aktif == 'ya'
         run: sed -i 's/"ALIHKAN":"0"/"ALIHKAN":"1"/' wrangler.jsonc && grep -o '"ALIHKAN":"1"' wrangler.jsonc
+      - name: Salinan cadangan dari jalan harian
+        uses: actions/cache/restore@v4
+        with: {path: portal-berita/salinan, key: salinan-tidak-ada, restore-keys: salinan-}
       - name: Salinan cadangan bila jatah harian habis
+        id: potret
         continue-on-error: true
         run: node potret.mjs
+        env: {PENUH: "${{ github.event_name == 'workflow_dispatch' && '1' || '' }}"}   # yang lengkap hanya sekali sehari: menyalin juga memakai jatah
+      - name: Simpan salinannya untuk pemasangan berikutnya
+        if: steps.potret.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with: {path: portal-berita/salinan, key: 'salinan-${{ github.run_id }}'}
       - run: npx -y wrangler@4.152.0 pages deploy --branch main | sed -E 's#https://[0-9a-f]{8}\.#https://….#g'
         shell: bash
       - name: Hapus pemasangan lama, supaya celah yang sudah ditambal tidak hidup terus di alamat lamanya
@@ -70,12 +80,17 @@ jobs:
           P=$(curl -s -m 30 -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/mediabahari-jam/settings" | jq -r '.result.bindings[]? | select(.name=="V") | .text')
           if [ "$P" = "$V" ]; then echo "jam tidak berubah"; else (cd jam && npx -y wrangler@4.152.0 deploy --secrets-file "$RUNNER_TEMP/jam.json" --var "V:$V"); fi; rm -f "$RUNNER_TEMP/jam.json" "$RUNNER_TEMP/jam"
         env: {GH: '${{ secrets.GH_CONTENT_TOKEN }}'}
-      - name: Kosongkan salinan CDN supaya versi baru langsung terlihat
+      - name: Segarkan halaman depan di CDN
+        # hanya halaman depan dan kanal: mengosongkan semuanya membuat ribuan halaman dibuat ulang dan menghabiskan jatah harian.
+        # Halaman lain menyusul menurut umurnya; gaya versi lama tetap terpasang (potret.mjs). Pesan commit berisi [kosongkan]: semuanya.
         continue-on-error: true
         run: |
           cf() { curl -s -m 30 -H "X-Auth-Email: $CLOUDFLARE_EMAIL" -H "X-Auth-Key: $CLOUDFLARE_API_KEY" -H 'content-type: application/json' "$@"; }
           Z=$(cf "https://api.cloudflare.com/client/v4/zones?name=mediabahari.id" | node -pe 'JSON.parse(require("fs").readFileSync(0)).result[0].id'); echo "::add-mask::$Z"
-          cf -X POST "https://api.cloudflare.com/client/v4/zones/$Z/purge_cache" -d '{"purge_everything":true}' | node -pe '"dikosongkan: " + JSON.parse(require("fs").readFileSync(0)).success'
+          hasil() { node -pe '"disegarkan: " + JSON.parse(require("fs").readFileSync(0)).success'; }
+          if [[ "$PESAN" == *"[kosongkan]"* ]]; then cf -X POST "https://api.cloudflare.com/client/v4/zones/$Z/purge_cache" -d '{"purge_everything":true}' | hasil
+          else node segarkan.mjs | while read -r L; do cf -X POST "https://api.cloudflare.com/client/v4/zones/$Z/purge_cache" -d "$L" | hasil; done; fi
+        env: {PESAN: '${{ github.event.head_commit.message }}'}
       - name: Periksa situsnya
         if: steps.domain.outputs.aktif == 'ya'
         run: |

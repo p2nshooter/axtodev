@@ -77,5 +77,17 @@
     const wadah = $('[data-foto]'), foto = el.photo; foto.addEventListener('change', async () => { const b = foto.files[0], s = $('[data-unggah]'), g = $('img', wadah); if (!b) return; s.textContent = 'Mengunggah foto'; try { const u = await unggah(b); el.image.value = u; foto.value = ''; g.src = u; g.hidden = false; s.textContent = 'Foto terpasang. Isi keterangan dan sumbernya.'; cek(); } catch (e) { s.textContent = e.message; } });
   }
 })();
-// halaman Tim berita menyegarkan diri selagi tim bekerja
-{ const s = document.querySelector('[data-segar]'); if (s) setInterval(() => { if (!document.hidden) location.reload(); }, s.dataset.segar * 1000); }
+// Tim berita: selagi tim bekerja isinya diperbarui di tempat, tanpa memuat ulang halaman. Bila masa masuknya habis, pembaruannya berhenti di papan masuk.
+{
+  const isi = () => document.getElementById('isi'), segar = () => isi()?.querySelector('[data-segar]'); let sibuk = false;
+  const perbarui = async () => {
+    if (sibuk || document.hidden || !segar()) return; sibuk = true;
+    try {
+      const r = await fetch(location.href, { credentials: 'same-origin' }); if (r.status === 401) { location.replace(r.url); return; } if (!r.ok) return;
+      const baru = new DOMParser().parseFromString(await r.text(), 'text/html').getElementById('isi'); if (!baru) return;
+      const buka = new Set([...isi().querySelectorAll('details[open] > summary b')].map((b) => b.textContent)); for (const b of baru.querySelectorAll('summary b')) if (buka.has(b.textContent)) b.closest('details').open = true;
+      isi().replaceChildren(...baru.childNodes); if (r.redirected) history.replaceState(null, '', r.url);
+    } catch { /* tanpa sinyal: dicoba lagi pada putaran berikutnya */ } finally { sibuk = false; }
+  };
+  if (segar()) setInterval(perbarui, segar().dataset.segar * 1000);
+}

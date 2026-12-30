@@ -6,7 +6,8 @@ import { esc, slugify, cut, tgl, json, pindah } from './alat.js';
 import { al, alBerita, indo, bakukan, jk } from './alamat.js';
 import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
-import { SANDI, siap, pintu, bukaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
+import { SANDI, siap, pintu, sisaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
+import { peramban } from './masuk.js';
 import { mesin } from './mesin.js';
 import { catat, rangkum, sumberDari } from './pengunjung.js';
 import { umpan } from './umpan.js';
@@ -44,6 +45,9 @@ async function kembaliSosial(env, p, q) {
   const r = /^(?:facebook|instagram|threads|linkedin|tiktok|mb|en)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
   return new Response(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="${r.ok ? 3 : 9};url=${esc(ke)}"><title>${r.ok ? 'Tersambung' : 'Belum tersambung'}</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${r.ok ? 'Tersambung' : 'Belum tersambung'}</h1><p>${esc(r.teks)}</p><p><a href="${esc(ke)}">Kembali ke portal</a></p></body></html>`, { status: r.ok ? 200 : 400, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
 }
+/** Alamat sambungan yang terdaftar di aplikasi pihak lain. Dibuka tanpa izin yang sedang berjalan, alamat ini menjelaskan gunanya dan tidak menyimpan apa pun. */
+const SAMBUNG = { buffer: 'Buffer', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads', linkedin: 'LinkedIn', tiktok: 'TikTok', pinterest: 'Pinterest', x: 'X' };
+const halSambungan = (nama) => new Response(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sambungan ${nama} - Media Bahari</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>Sambungan ${nama}</h1><p>Alamat ini siap menerima izin ${nama} untuk Media Bahari. Tidak ada izin yang sedang ditunggu, jadi tidak ada yang berubah.</p><p>Sambungan dimulai dari portal redaksi, menu Autopost.</p><p><a href="/">Ke beranda</a></p></body></html>`, { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
 /** APK terbaru dari R2 (dibangun workflow aplikasi-android.yml); alamatnya tetap, isinya mengikuti versi terakhir. */
 async function unduhan(env) {
   const o = await env.DATA.get('unduh/media-bahari.apk'); if (!o) return new Response('Belum tersedia', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
@@ -85,6 +89,8 @@ async function pilih(req, env, bs) {
   }
   return pindah(`${al(bs, '/')}#jajak`, 303);
 }
+/** Nama lazim yang sering diketik atau ditautkan orang untuk halaman kami. */
+const LAZIM = { ketentuan: 'syarat', 'syarat-dan-ketentuan': 'syarat', terms: 'syarat', tos: 'syarat', privacy: 'privasi', 'kebijakan-privasi': 'privasi', about: 'tentang', 'tentang-kami': 'tentang', contact: 'kontak', 'hubungi-kami': 'kontak', 'hak-jawab': 'koreksi', 'pedoman-siber': 'pedoman-media-siber', news: 'indeks', terbaru: 'indeks', latest: 'indeks', populer: 'terpopuler', trending: 'terpopuler', nft: 'karya' };
 const mesinCari = (req) => /bot|crawl|spider|preview|monitor/i.test(req.headers.get('user-agent') || '');
 async function lihat(req, env, ctx) {
   const isi = (await req.text()).slice(0, 100);
@@ -107,11 +113,18 @@ async function jawab(req, env, ctx) {
   if (siap(env)) {
     if (p === '/api/pintu' && kirim) return new Response(await pintu(env, 15), { headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
     const [, sandi, jalan = ''] = SANDI.exec(p) || [];
-    if (sandi && await bukaPintu(env, sandi)) return redaksi(req, env, ctx, u, `/${sandi}`, jalan, asal);
+    if (sandi) {
+      const sisa = await sisaPintu(env, sandi); if (sisa > 0) return redaksi(req, env, ctx, u, `/${sandi}`, jalan, asal);
+      // alamat asli yang lewat waktu: sampai sehari kemudian, atau kapan saja di peramban yang pernah masuk, diteruskan ke alamat baru.
+      // Yang didapat hanya papan masuk, sama seperti lima ketukan pada tanggal; selain itu tetap 404.
+      if (sisa !== null && (sisa > -1440 || await peramban(env, req))) { const baru = await pintu(env, 15); return kirim ? redaksi(req, env, ctx, u, baru, jalan, asal) : pindah(baru + jalan + u.search, 303); }
+    }
   }
   if (p.startsWith('/film/')) return film(req, env, p);
   if (p.startsWith('/api/sosial/kembali/') && !kirim) return kembaliSosial(env, p.slice(20), u.searchParams);
-  if (/^\/(?:en|pinterest\/callback|tiktok\/callback)$/.test(p) && !kirim && /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '')) return kembaliSosial(env, p === '/en' ? 'en' : p === '/tiktok/callback' ? 'tiktok' : 'mb', u.searchParams);   // Pinterest
+  const pihak = /^\/(\w+)\/callback\/?$/.exec(p)?.[1] || (p === '/en' ? 'en' : ''), izin = /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '');
+  if (pihak && !kirim && izin && (pihak === 'en' || (Object.hasOwn(SAMBUNG, pihak) && !/^(?:buffer|x)$/.test(pihak)))) return kembaliSosial(env, pihak === 'pinterest' ? 'mb' : pihak, u.searchParams);
+  if (Object.hasOwn(SAMBUNG, pihak) && !kirim) return halSambungan(SAMBUNG[pihak]);
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p === '/api/kabar') return (await import('./kabar.js')).langganan(req, env);
@@ -149,6 +162,7 @@ async function jawab(req, env, ctx) {
       if (g && tayang(g)) return pindah(alBerita(bs, g.slug)); // salinan ganda yang ditarik: ke berita yang dipertahankan
       if (bs && y && tayang(y)) r = await H.belumAda(env, asal, y, bs); // belum diterjemahkan ke bahasa ini: bahasa halaman tidak pernah berganti sendiri, pembaca yang memilih
     }
+    r ||= await H.takAda(env, asal, slug || slugify(decodeURIComponent(s)), bs);
   } else if (a === 'topik') { const t = x.topik ? await dariTopik(env, bs, x.topik) : slugify(s); r = t && await H.halTopik(env, asal, u, t, bs, minta); }
   else if (a === 'penulis') r = await H.penulis(env, asal, u, slugify(s), bs);
   else if (a === 'indeks') r = s === tgl(0, 'iso') ? pindah(al(bs, '/indeks'), 302) : await H.indeks(env, asal, s, bs);
@@ -170,6 +184,7 @@ async function jawab(req, env, ctx) {
   else if (p === '/rangkuman') r = await H.rangkuman(env, asal, bs);
   else if (p === '/info-harian') r = await H.infoHarian(env, asal, bs);
   else if (p === '/offline') r = H.luring(env, asal, bs);
+  if (!r && Object.hasOwn(LAZIM, p.slice(1))) return pindah(al(bs, `/${LAZIM[p.slice(1)]}`));
   return r || H.hilang(env, asal, p, bs);
 }
 
@@ -184,8 +199,10 @@ export default {
   async fetch(req, env, ctx) {
     try { return await jawab(req, env, ctx); } catch (e) {
       console.error(req.method, new URL(req.url).pathname.slice(0, 40), e?.message);
+      // penyimpanan data sedang gagal: salinan statis dari pemasangan terakhir (potret.mjs), supaya beritanya tetap terbaca
+      const a = new URL(req.url); if (req.method === 'GET' && env.ASSETS && !SANDI.test(a.pathname) && !a.pathname.startsWith('/api/')) { const r = await env.ASSETS.fetch(new Request(a.origin + a.pathname, { headers: { accept: 'text/html' } })).catch(() => null); if (r?.status === 200) return new Response(r.body, { headers: { 'content-type': r.headers.get('content-type') || 'text/html;charset=utf-8', 'cache-control': 'public, max-age=30, stale-if-error=86400', 'x-content-type-options': 'nosniff' } }); }
       // 5xx: CDN tetap menyajikan salinan terakhir halamannya (stale-if-error)
-      const bs = bahasaDari(new URL(req.url).pathname), [h, t, k] = MAAF[bs];
+      const bs = bahasaDari(a.pathname), [h, t, k] = MAAF[bs];
       return new Response(`<!doctype html><html lang="${bs || 'id'}"${bs === 'ar' ? ' dir="rtl"' : ''}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="8"><title>Media Bahari</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${h}</h1><p>${t}</p><p><a href="${al(bs, '/')}">${k}</a></p>`, { status: 503, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'retry-after': '20', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff' } });
     }
   },

@@ -18,7 +18,8 @@ async function tempat(env, k, maks, sebar) {
 }
 
 const KENAL = /(?:^|; )__Host-mbp=([\w-]{22})\.([a-z0-9_+-]{1,240})\.([\w-]{43})(?:;|$)/;
-async function peramban(env, req) { const [, id, a, s] = KENAL.exec(req.headers.get('cookie') || '') || []; return id && sama(s, urlAman(await tandaTetap(env, `peramban|${id}|${a}`))) ? { id, a: a.split('+') } : null; }
+/** Peramban ini pernah berhasil masuk redaksi? */
+export async function peramban(env, req) { const [, id, a, s] = KENAL.exec(req.headers.get('cookie') || '') || []; return id && sama(s, urlAman(await tandaTetap(env, `peramban|${id}|${a}`))) ? { id, a: a.split('+') } : null; }
 /** Kuki peramban yang dikenal: tanda acak dan akun yang pernah dibuka di sini, bertanda tangan kunci acak situs. Berlaku 180 hari sejak terakhir masuk. */
 async function kenali(env, lama, akun) {
   const id = lama?.id || urlAman(btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))), a = [akun || '_', ...(lama?.a || []).filter((x) => x !== (akun || '_'))].slice(0, 4).join('+').slice(0, 240);
