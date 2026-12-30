@@ -71,6 +71,7 @@ export const KAMUS = {
   'Every {n} story from {h}, in order of publication.': ['{n} 在 {h} 的全部报道，按发布时间排列。', 'Todas las noticias de {n} del {h}, por orden de publicación.', 'جميع أخبار {n} ليوم {h} بحسب ترتيب النشر.', '{h} की {n} की सभी खबरें, प्रकाशन के क्रम में।'],
   'Felt by residents': ['居民有感', 'Sentido por la población', 'شعر به السكان', 'लोगों ने महसूस किया'],
   Fog: ['雾', 'Niebla', 'ضباب', 'कोहरा'],
+  'More stories like this on Facebook, and the news on video on YouTube.': ['更多同类报道请见 Facebook，新闻视频请见 YouTube。', 'Más noticias como esta en Facebook, y las noticias en video en YouTube.', 'المزيد من الأخبار المشابهة على فيسبوك، والأخبار بالفيديو على يوتيوب.', 'ऐसी और ख़बरें Facebook पर, और समाचार वीडियो YouTube पर।'],
   'Follow {n}': ['关注 {n}', 'Siga a {n}', 'تابع {n}', '{n} को फ़ॉलो करें'],
   'For decisions about sailing, follow the official information from BMKG and the local harbour master.': ['出海决定请以 BMKG 和当地港务部门的官方信息为准。', 'Para decidir si zarpar, siga la información oficial del BMKG y de la capitanía local.', 'لاتخاذ قرارات الإبحار، اتبع المعلومات الرسمية من BMKG وسلطة الميناء المحلية.', 'समुद्री यात्रा के निर्णय के लिए BMKG और स्थानीय बंदरगाह प्राधिकरण की आधिकारिक जानकारी मानें।'],
   'Forecast every three hours, local time. Updated': ['每三小时预报，当地时间。更新于', 'Pronóstico cada tres horas, hora local. Actualizado el', 'توقعات كل ثلاث ساعات بالتوقيت المحلي. آخر تحديث', 'हर तीन घंटे का पूर्वानुमान, स्थानीय समय। अद्यतन'],

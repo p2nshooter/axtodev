@@ -145,8 +145,9 @@ export async function satu(env, slug, bs = '') {
   const s = slugify(slug), o = s && await env.DATA.get(key(s)); if (!o) return null;
   const a = { ...await o.json(), slug: s, etag: o.etag }; a.ada = ['', ...(a.body_en ? ['en'] : []), ...(a.bh || []).filter((k) => LAIN.includes(k))];
   if (!bs) return a;
-  if (bs === 'en') return a.body_en ? { ...a, t: a.t_en, e: a.e_en, tn: a.tn_en, body: a.body_en } : null;
-  const b = a.ada.includes(bs) && await env.DATA.get(`b/${bs}/${s}.json`); return b ? { ...a, ...await b.json() } : null;
+  const asli = { t0: a.t, e0: a.e };   // judul dan ringkasan Indonesianya, untuk mengenali topiknya
+  if (bs === 'en') return a.body_en ? { ...a, ...asli, t: a.t_en, e: a.e_en, tn: a.tn_en, body: a.body_en } : null;
+  const b = a.ada.includes(bs) && await env.DATA.get(`b/${bs}/${s}.json`); return b ? { ...a, ...asli, ...await b.json() } : null;
 }
 /** Satu-satunya jalan menulis berita: objeknya, metadatanya, dan indeksnya selalu ikut (tunda = indeksnya dicatat pemanggil sekaligus). */
 export async function simpan(env, slug, m, isi, syarat, tunda) {
