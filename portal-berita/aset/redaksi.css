@@ -1,5 +1,5 @@
 /* Media Bahari: ruang redaksi. Nyaman di ponsel, lega di desktop. */
-@font-face{font-family:Naskah;src:url(__SERIF__) format('woff2');font-weight:200 900;font-display:swap}
+@font-face{font-family:Naskah;src:url(__JUDUL__) format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:Jakarta;src:url(__SANS__) format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:Merek;src:url(__MEREK__) format('woff2');font-weight:800;font-display:swap}
 :root{--kertas:#fff;--dasar:#f2f5fa;--tinta:#151c26;--redup:#5d6878;--garis:#dfe5ee;--aksen:color-mix(in srgb,var(--c1) 60%,var(--c2));--tua:color-mix(in srgb,var(--c1) 82%,#000);color-scheme:light}html.dark{--kertas:#131c28;--dasar:#0b121b;--tinta:#e8edf4;--redup:#9ba8b9;--garis:#253346;--aksen:color-mix(in srgb,var(--c2) 60%,#fff);color-scheme:dark}
