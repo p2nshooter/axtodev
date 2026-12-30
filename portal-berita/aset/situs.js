@@ -91,7 +91,11 @@
   const h = D.body.dataset; if (h.hitung) { let dilihat; try { dilihat = sessionStorage.getItem('l' + h.hitung); sessionStorage.setItem('l' + h.hitung, 1); } catch { /* */ } if (!dilihat && Math.random() < +h.laju) setTimeout(() => navigator.sendBeacon('/lihat', `${h.hitung} ${h.laju}`), 4000); }
 
   /* kunjungan nyata untuk statistik beranda: sekali per sesi peramban, tanpa kuki; negara ditentukan server */
-  try { if (!navigator.webdriver && !sessionStorage.getItem('kj')) setTimeout(() => { try { if (!sessionStorage.getItem('kj')) { sessionStorage.setItem('kj', 1); navigator.sendBeacon('/lihat', '~'); } } catch { /* */ } }, 3000); } catch { /* */ }
+  try { if (!navigator.webdriver && !sessionStorage.getItem('kj')) {
+    /* asal dicatat di halaman pertama sesi, sebelum pembaca pindah halaman */
+    if (sessionStorage.getItem('kjd') === null) { let r = ''; try { r = new URL(document.referrer).host; } catch { /* */ } const q = new URLSearchParams(location.search); sessionStorage.setItem('kjd', `${(q.get('dari') || q.get('utm_source') || '').replace(/[^\w-]/g, '').slice(0, 16)}|${r.slice(0, 70)}|${q.has('fbclid') ? 1 : ''}`); }
+    setTimeout(() => { try { if (!sessionStorage.getItem('kj')) { sessionStorage.setItem('kj', 1); navigator.sendBeacon('/lihat', `~ ${sessionStorage.getItem('kjd')}`); } } catch { /* */ } }, 3000);
+  } } catch { /* */ }
 
   /* ── bahan bersama: elemen, ikon, dan waktu ── */
   const bikin = (tag, sifat, ...isi) => { const e = D.createElement(tag); for (const [k, v] of Object.entries(sifat || {})) if (v != null) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...isi.filter((x) => x != null)); return e; };

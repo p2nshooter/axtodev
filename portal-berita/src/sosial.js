@@ -222,7 +222,7 @@ export async function tik(env, asal, { f = fetch, tidur = (ms) => new Promise((s
       const st = s.k[k] ||= {}, a = A[k], alat = { f, tidur, R, S, st }, hari = tgl(0, 'iso'); let x = st.w?.x;
       try {
         if (!x) x = await bahan(env, asal, k, a, st); if (!x) { hasil.push(`${k}: tidak ada bahan baru`); return; }
-        const r = await KIRIM[k](alat, x, keterangan(k, x, a.bs), st.w?.id);
+        const y = x.url ? { ...x, url: `${x.url}?dari=${k.replace(/\d+$/, '')}` } : x, r = await KIRIM[k](alat, y, keterangan(k, y, a.bs), st.w?.id); // tanda saluran untuk statistik
         if (r.wadah) { if (st.w && Date.now() - st.w.at > 45 * 6e4) throw new Galat('medianya tidak selesai diolah'); st.w = { id: r.wadah, x: { ...x, isi: (x.isi || '').slice(0, 1600) }, at: st.w?.at || Date.now() }; hasil.push(`${k}: diolah`); return; }
         selesai(st, x, hari); Object.assign(st, { gagal: 0, g: '', jeda: 0 }); catatan.push({ k, d: new Date().toISOString(), t: x.t.slice(0, 120), u: r.url, l: x.url, ...(x.j === 'v' ? { v: 1 } : {}) }); hasil.push(`${k}: terkirim`);
       } catch (e) {

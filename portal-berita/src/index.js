@@ -8,7 +8,7 @@ import { pl } from './bahasa.js';
 import { pengaturan, tayang, satu, halTambahan, bahasaSiap, dariKode, dariTopik } from './data.js';
 import { SANDI, siap, pintu, bukaPintu, tandaTetap, jaringan, kunciIndeks, jaga } from './kunci.js';
 import { mesin } from './mesin.js';
-import { catat, rangkum } from './pengunjung.js';
+import { catat, rangkum, sumberDari } from './pengunjung.js';
 import { umpan } from './umpan.js';
 import { redaksi } from './redaksi.js';
 import { TETAP } from './tetap.js';
@@ -88,7 +88,7 @@ async function pilih(req, env, bs) {
 const mesinCari = (req) => /bot|crawl|spider|preview|monitor/i.test(req.headers.get('user-agent') || '');
 async function lihat(req, env, ctx) {
   const isi = (await req.text()).slice(0, 100);
-  if (isi === '~') { if (!mesinCari(req)) ctx.waitUntil(catat(env, req.cf?.country || req.headers.get('cf-ipcountry'))); return new Response(null, { status: 204 }); }
+  if (isi === '~' || isi.startsWith('~ ')) { if (!mesinCari(req)) ctx.waitUntil(catat(env, req.cf?.country || req.headers.get('cf-ipcountry'), isi === '~' ? 'tak' : sumberDari(isi.slice(2), req.headers.get('user-agent') || '', new URL(req.url).hostname))); return new Response(null, { status: 204 }); }
   const [s, l] = isi.split(' '), slug = slugify(s), bobot = { 1: 1, 0.5: 2, 0.2: 5, 0.1: 10, 0.02: 50 }[l] || 1, ad = /^iklan:([a-z0-9]{6,12})$/.exec(s)?.[1];
   if (ad) { if (!mesinCari(req) && ((await pengaturan(env)).iklanku || []).some((x) => x.k === ad)) ctx.waitUntil(hitung(env, ad, 't', bobot)); return new Response(null, { status: 204 }); }
   if (slug && !mesinCari(req)) ctx.waitUntil((async () => { if (!await env.DATA.head(`a/${slug}.json`)) return; const o = await env.DATA.head(`v/${slug}`); await env.DATA.put(`v/${slug}`, '', { customMetadata: { n: String(bobot + (+o?.customMetadata?.n || 0)) } }).catch(() => null); })());

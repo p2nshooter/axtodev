@@ -11,8 +11,18 @@ const cap = (t) => new Date(t + 7 * JAM).toISOString().slice(0, 13).replace(/\D/
 const hariLalu = (n) => cap(Date.now() - n * 24 * JAM).slice(0, 8);
 const tambah = (l) => l.reduce((s, n) => s + n, 0);
 
-export async function catat(env, negara) {
-  const k = `vn/${cap(Date.now())}/${/^[A-Z]{2}$/.test(negara || '') ? negara : 'XX'}`;
+/* Dari mana pembaca datang: halaman asal, tanda ?dari= pada link kita, atau peramban di dalam aplikasi. Hanya untuk ruang redaksi. */
+export const SUMBER = { yt: 'YouTube', fb: 'Facebook', th: 'Threads', x: 'X (Twitter)', tg: 'Telegram', wa: 'WhatsApp', ig: 'Instagram', tt: 'TikTok', li: 'LinkedIn', pin: 'Pinterest', aplikasi: 'Aplikasi Media Bahari', cari: 'Google & mesin cari', lain: 'Situs lain', langsung: 'Langsung / tak terbaca', tak: 'Sebelum dilacak' };
+const INANG = [['yt', /(^|\.)(youtube\.com|youtu\.be)$|com\.google\.android\.youtube/], ['fb', /(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$|^com\.facebook\./], ['th', /(^|\.)threads\.(net|com)$|^com\.instagram\.barcelona/], ['ig', /(^|\.)instagram\.com$|^com\.instagram\./], ['x', /^t\.co$|(^|\.)(x|twitter)\.com$|^com\.twitter\./], ['tg', /^t\.me$|(^|\.)telegram\.(org|me)$|^org\.telegram\.|^org\.thunderdog\./], ['wa', /(^|\.)whatsapp\.(com|net)$|^com\.whatsapp/], ['tt', /(^|\.)tiktok\.com$|^com\.zhiliaoapp\.|^com\.ss\.android\.ugc/], ['li', /(^|\.)(linkedin\.com|lnkd\.in)$|^com\.linkedin\./], ['pin', /(^|\.)(pinterest\.[a-z.]+|pin\.it)$|^com\.pinterest/], ['cari', /(^|\.)(google|bing|yahoo|duckduckgo|yandex|baidu|ecosia)\.[a-z.]+$|^com\.google\.android\.(gms|googlequicksearchbox)/]];
+const DALAM = [['th', /Barcelona/], ['fb', /FBAN|FBAV|FB_IAB/], ['ig', /Instagram/], ['tg', /Telegram/], ['wa', /WhatsApp/], ['tt', /TikTok|musical_ly|trill_/], ['li', /LinkedInApp/], ['x', /Twitter/]];
+export function sumberDari(pesan, ua = '', sendiri = '') {
+  const [tanda = '', inang = '', fbclid = ''] = String(pesan || '').toLowerCase().split('|'), luar = inang && inang !== sendiri && !inang.endsWith('media-bahari.pages.dev');
+  const t = { youtube: 'yt', facebook: 'fb', threads: 'th', twitter: 'x', telegram: 'tg', whatsapp: 'wa', instagram: 'ig', tiktok: 'tt', linkedin: 'li', pinterest: 'pin' }[tanda] || tanda;
+  return (luar && INANG.find(([, r]) => r.test(inang))?.[0]) || (t !== 'tak' && Object.keys(SUMBER).includes(t) && t) || DALAM.find(([, r]) => r.test(ua))?.[0] || (fbclid ? 'fb' : luar ? 'lain' : 'langsung');
+}
+
+export async function catat(env, negara, sumber = 'tak') {
+  const k = `vn/${cap(Date.now())}/${/^[A-Z]{2}$/.test(negara || '') ? negara : 'XX'}/${sumber}`;
   for (let i = 0; i < 5; i += 1) {
     const o = await env.DATA.head(k), n = String(1 + (+o?.customMetadata?.n || 0));
     if (await env.DATA.put(k, '', { customMetadata: { n }, onlyIf: match(o?.etag) }).catch(() => null)) return;
@@ -20,23 +30,27 @@ export async function catat(env, negara) {
 }
 
 export async function rangkum(env) {
-  const kini = Date.now(), o = await env.DATA.get(RINGKAS), h = (o ? (await o.json()).h : null) || {}, mentah = [];
+  const kini = Date.now(), o = await env.DATA.get(RINGKAS), lama = o ? await o.json() : {}, h = lama.h || {}, hs = lama.hs || {}, mentah = [];
   let cursor;
   do {
     const r = await env.DATA.list({ prefix: 'vn/', cursor, include: ['customMetadata'] });
     mentah.push(...r.objects.map((x) => [x.key, +x.customMetadata?.n || 0]));
     cursor = r.truncated ? r.cursor : null;
   } while (cursor);
-  const jam = {}, per = {};
-  for (const [k, n] of mentah) { const [, w, c] = k.split('/'), d = w.slice(0, 8); jam[w] = (jam[w] || 0) + n; (per[d] ||= {})[c] = (per[d][c] || 0) + n; }
+  const jam = {}, per = {}, jamS = {}, perS = {};
+  for (const [k, n] of mentah) { const [, w, c, a = 'tak'] = k.split('/'), d = w.slice(0, 8); (jamS[w] ||= {})[a] = (jamS[w][a] || 0) + n; (perS[d] ||= {})[a] = (perS[d][a] || 0) + n; jam[w] = (jam[w] || 0) + n; (per[d] ||= {})[c] = (per[d][c] || 0) + n; }
   // angka hanya naik, jadi nilai terbesar aman walau catatan mentah hari itu sudah sebagian dibuang
-  for (const [d, m] of Object.entries(per)) if (d >= hariLalu(3)) for (const [c, n] of Object.entries(m)) (h[d] ||= {})[c] = Math.max(h[d][c] || 0, n);
+  for (const [baru, simpanan] of [[per, h], [perS, hs]]) for (const [d, m] of Object.entries(baru)) if (d >= hariLalu(3)) for (const [c, n] of Object.entries(m)) (simpanan[d] ||= {})[c] = Math.max(simpanan[d][c] || 0, n);
+  for (const d of Object.keys(hs)) if (d < hariLalu(31)) delete hs[d];
   for (const d of Object.keys(h)) if (d < hariLalu(31) && !('ZZ' in h[d])) h[d] = { ZZ: tambah(Object.values(h[d])) };
   const sejak = (n) => Object.keys(h).filter((d) => d >= hariLalu(n - 1)), total = (n) => tambah(sejak(n).map((d) => tambah(Object.values(h[d]))));
   const nilai = (i) => jam[cap(kini - i * JAM)] || 0, j = Array.from({ length: 24 }, (_, i) => nilai(23 - i)), neg = {};
   for (const d of sejak(30)) for (const [c, n] of Object.entries(h[d])) if (c !== 'ZZ') neg[c] = (neg[c] || 0) + n;
   const s = { j24: tambah(j), lalu: tambah(j.map((_, i) => nilai(24 + i))), h7: total(7), h30: total(30), t1: total(365), semua: total(36500) };
-  await env.DATA.put(RINGKAS, JSON.stringify({ at: kini, awal: Object.keys(h).sort()[0] || null, h, j, s, jn: Object.keys(neg).filter((c) => c !== 'XX').length, negara: Object.entries(neg).filter(([c]) => c !== 'XX').sort((a, b) => b[1] - a[1]).slice(0, 6) }));
+  const sb = {}, isi = (a) => (sb[a] ||= [0, 0, 0]); // per sumber: 24 jam, 7 hari, 30 hari
+  for (let i = 0; i < 24; i += 1) for (const [a, n] of Object.entries(jamS[cap(kini - i * JAM)] || {})) isi(a)[0] += n;
+  for (const [d, m] of Object.entries(hs)) if (d >= hariLalu(29)) for (const [a, n] of Object.entries(m)) { isi(a)[2] += n; if (d >= hariLalu(6)) isi(a)[1] += n; }
+  await env.DATA.put(RINGKAS, JSON.stringify({ at: kini, awal: Object.keys(h).sort()[0] || null, h, hs, sb: Object.entries(sb).map(([a, v]) => [a, ...v]), j, s, jn: Object.keys(neg).filter((c) => c !== 'XX').length, negara: Object.entries(neg).filter(([c]) => c !== 'XX').sort((a, b) => b[1] - a[1]).slice(0, 6) }));
   lupakan(RINGKAS);
   const batas = cap(kini - 73 * JAM), buang = mentah.map(([k]) => k).filter((k) => k.split('/')[1] < batas).slice(0, 1000);
   if (buang.length) await env.DATA.delete(buang);
@@ -56,7 +70,7 @@ export async function angkaStatistik(env) {
   const a = pg?.awal, awal = a ? `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)}T05:00:00Z` : '';
   // bacaan sebelum pencatatan per hari dimulai: masuk angka total, tidak masuk grafik harian
   const luar = hr.length ? Math.max(0, semua - tambah(hr.map((x) => x.v))) : 0;
-  return { st, pg, pop, s, hr, baris, negara, awal, luar };
+  return { st, pg, pop, s, hr, baris, negara, awal, luar, sumber: pg?.sb || [] };
 }
 
 export function namaNegara(lok) {
