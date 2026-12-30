@@ -43,7 +43,7 @@ async function denyut(req, env, asal) {
 }
 /** Kembali dari halaman izin Facebook, Threads, Pinterest, atau LinkedIn. Halamannya membuka portal lagi dari situs sendiri, supaya tanda masuknya ikut. */
 async function kembaliSosial(env, p, q) {
-  const r = /^(?:facebook|instagram|threads|linkedin|tiktok|mb|en)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
+  const r = /^(?:facebook|instagram|threads|linkedin|tiktok|mb|en|axto|xaa)$/.test(p) ? await (await import('./sosial.js')).terimaSambung(env, p, q) : { teks: 'Alamatnya tidak dikenal.' }, ke = r.balik || '/';
   return new Response(`<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="${r.ok ? 3 : 9};url=${esc(ke)}"><title>${r.ok ? 'Tersambung' : 'Belum tersambung'}</title><body style="font:17px/1.6 system-ui;margin:18vh auto;max-width:460px;padding:0 24px;color:#0b2a5b"><h1>${r.ok ? 'Tersambung' : 'Belum tersambung'}</h1><p>${esc(r.teks)}</p><p><a href="${esc(ke)}">Kembali ke portal</a></p></body></html>`, { status: r.ok ? 200 : 400, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" } });
 }
 /** Alamat sambungan yang terdaftar di aplikasi pihak lain. Dibuka tanpa izin yang sedang berjalan, alamat ini menjelaskan gunanya dan tidak menyimpan apa pun. */
@@ -126,6 +126,9 @@ async function jawab(req, env, ctx) {
   const pihak = /^\/(\w+)\/callback\/?$/.exec(p)?.[1] || (p === '/en' ? 'en' : ''), izin = /^mb-[0-9a-f]{40,80}$/.test(u.searchParams.get('state') || '');
   if (pihak && !kirim && izin && (pihak === 'en' || (Object.hasOwn(SAMBUNG, pihak) && !/^(?:buffer|x)$/.test(pihak)))) return kembaliSosial(env, pihak === 'pinterest' ? 'mb' : pihak, u.searchParams);
   if (Object.hasOwn(SAMBUNG, pihak) && !kirim) return halSambungan(SAMBUNG[pihak]);
+  // dua aplikasi LinkedIn pemilik, masing-masing dengan alamat kembalinya sendiri (pemilik, 30 Des 2026)
+  const linked = !kirim && /^\/linked\/(axto|xaa)\/callback\/?$/.exec(p)?.[1];
+  if (linked) return izin ? kembaliSosial(env, linked, u.searchParams) : halSambungan(SAMBUNG.linkedin);
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
   if (p === '/api/kabar') return (await import('./kabar.js')).langganan(req, env);
