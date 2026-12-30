@@ -7,7 +7,8 @@
  *   pos/minta.json     „Kirim sekarang“ dari portal                pos/log.json       240 posting terakhir
  *   Halaman Facebook lain milik pemilik menjadi kanal bernama „f“ dan nomor Halamannya, masing-masing dengan topik dan sakelarnya (topik-fb.js)
  *   kunci/sosial.json  sambungan lewat tombol atau token yang ditempel (Facebook, Instagram, Threads, Pinterest, LinkedIn), terenkripsi; kunci tetap datang dari secret SOSIAL
- *                      juga kunci API Buffer pemilik („buffer“): Pinterest dan LinkedIn lewat Buffer memakai akun mana pun yang punya kanalnya
+ *                      juga kunci API Buffer pemilik („buffer“): Pinterest, X, dan LinkedIn ketiga memakai akun mana pun yang punya kanalnya, dan kunci Buffer
+ *                      tersendiri untuk TikTok („buffertt“), karena akun Buffer gratis hanya memuat tiga kanal
  *
  * Posting yang tidak pasti gagal dianggap sudah terbit, supaya tidak pernah ganda.
  */
@@ -38,11 +39,14 @@ export const KANAL = {
   th3: { nama: 'Threads', i: 'th', akun: '@mediabahari', on: 1, bs: '', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 1, puncak: 100, tagar: 1, ptagar: 1, kunci: 'threads3' },
   x: { nama: 'X', i: 'ex', akun: '@media_bahari', on: 1, bs: 'en', maks: 16, jeda: 80, dari: 0, sampai: 24, v: 0, puncak: 30, tagar: 3, ptagar: 5 },
   pin: { nama: 'Pinterest', i: 'pin', akun: '', on: 1, bs: 'en', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 0, puncak: 50, tagar: 10, ptagar: 20, tombol: 'pinterest' },
-  li: { nama: 'LinkedIn', i: 'li', akun: '', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin' },
-  tt: { nama: 'TikTok', i: 'tt', akun: '', on: 1, bs: '', maks: 2, jeda: 360, dari: 7, sampai: 21, v: 1, puncak: 5, tagar: 5, ptagar: 5, tombol: 'tiktok' },
+  // tiga sambungan (pemilik, 30 Des 2026: „biar banyak yg ke posting“): dua lewat aplikasi LinkedIn sendiri, satu lewat Buffer. Beritanya tidak pernah sama, jadi boleh juga ketiganya memakai satu akun
+  li: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan pertama', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin' },
+  li2: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan kedua', on: 1, bs: '', maks: 3, jeda: 240, dari: 7, sampai: 21, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin2' },
+  li3: { nama: 'LinkedIn', i: 'li', akun: 'Lewat Buffer', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10 },
+  tt: { nama: 'TikTok', i: 'tt', akun: '', on: 1, bs: '', maks: 4, jeda: 180, dari: 7, sampai: 22, v: 1, puncak: 10, tagar: 5, ptagar: 5, tombol: 'tiktok' },
 };
 /** Kanal sebuah Halaman Facebook lain: „f“ dan nomor Halamannya. Mati sampai pemiliknya menyalakannya. */
-const HAL = /^f\d{6,20}$/, DASAR_HAL = { nama: 'Facebook', i: 'fb', on: 0, bs: '', jeda: 180, dari: 6, sampai: 22, v: 1, puncak: 12, tagar: 5, ptagar: 10, foto: 1 };
+const LI = /^li\d?$/, HAL = /^f\d{6,20}$/, DASAR_HAL = { nama: 'Facebook', i: 'fb', on: 0, bs: '', jeda: 180, dari: 6, sampai: 22, v: 1, puncak: 12, tagar: 5, ptagar: 10, foto: 1 };
 export const halamanTopik = (k) => HAL.test(k);
 const kanalHal = (S) => Object.fromEntries(Object.entries(S?.halaman || {}).map(([id, h]) => { const topik = TOPIK_AWAL[id] || ''; return [`f${id}`, { ...DASAR_HAL, akun: h.nama, hlm: id, topik, maks: aturanTopik(topik).maks }]; }));
 /** Satu kanal menurut namanya, tetap atau Halaman yang sudah tersambung. */
@@ -52,6 +56,7 @@ const IZIN = {
   facebook: ['https://www.facebook.com/v26.0/dialog/oauth', `${G}/oauth/access_token`, 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish', 'fbi', 'fbs'],
   threads: ['https://threads.com/oauth/authorize', `${T}/oauth/access_token`, 'threads_basic,threads_content_publish', 'thi', 'ths'],
   linkedin: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii', 'lis'],
+  linkedin2: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii2', 'lis2'],
   pinterest: ['https://www.pinterest.com/oauth/', `${PIN}/oauth/token`, 'boards:read,boards:write,pins:read,pins:write,user_accounts:read', 'pni', 'pns'],
   tiktok: ['https://www.tiktok.com/v2/auth/authorize/', 'https://open.tiktokapis.com/v2/oauth/token/', 'user.info.basic,video.upload', 'tti', 'tts'],
 };
@@ -60,7 +65,7 @@ const IZIN_KOMENTAR = 'pages_manage_engagement,pages_read_user_content';
 /** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
 const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), 
   // alamat kembali yang terdaftar di aplikasi Meta (pemilik, 29 Des 2026); yang kedua dicoba lewat „Jalur lain“ bila yang pertama ditolak. Sambungan yang diminta diketahui dari state-nya
-  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], pinterest: ['mb', 'en'], tiktok: ['tiktok'] },
+  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['linkedin'], linkedin2: ['linkedin'], pinterest: ['mb', 'en'], tiktok: ['tiktok'] },
   // aplikasi Pinterest pemilik mendaftarkan alamat di situs ini sendiri (index.js menangkapnya)
   alamatKembali = (j) => ({ mb: 'https://mediabahari.id/pinterest/callback', en: 'https://mediabahari.id/en', tiktok: 'https://mediabahari.id/tiktok/callback' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
 export const kembaliDari = (p, r = 0) => alamatKembali(JALUR[p][r] || JALUR[p][0]);
@@ -100,7 +105,7 @@ function tagarDari(x, n, bs = '', topik = '') {
   const l = LUAS[bs] || LUAS.en, m = angkaDari(x.kode || x.url || x.t), luas = l.map((_, i) => l[(i + m) % l.length]), kanal = x.c && x.c !== 'video' ? [namaKanal(slugify(x.c), x.c, bs)] : [], merek = 'MediaBahari', milik = x.tag || [];
   const dekat = topik ? [...kataTopik(topik, x), ...aturanTopik(topik).tg.map((_, i, a) => a[(i + m) % a.length])] : kanal;
   const urut = topik ? [milik[0], dekat[0], milik[1], luas[0], dekat[1], ...milik.slice(2), ...dekat.slice(2), merek, ...luas.slice(1)] : [merek, milik[0], dekat[0], luas[0], ...milik.slice(1), ...dekat.slice(1), ...luas.slice(1)];
-  const lihat = new Set(); return urut.map(tag).filter((t) => t.length > 1 && t.length < 40 && !lihat.has(t.toLowerCase()) && lihat.add(t.toLowerCase())).slice(0, n).map((t) => `#${t}`).join(' ');
+  const lihat = new Set(); return urut.map(tag).filter((t) => t.length > 1 && t.length <= 30 && !lihat.has(t.toLowerCase()) && lihat.add(t.toLowerCase())).slice(0, n).map((t) => `#${t}`).join(' ');
 }
 const potong = (t, n) => { const h = [...t]; return h.length <= n ? t : `${h.slice(0, n - 1).join('').replace(/[,;:]?\s+\S*$/u, '')}…`; };
 /** Paragraf utuh dari isi beritanya, tanpa subjudul, sampai batasnya. */
@@ -118,7 +123,7 @@ export function keterangan(k, x, bs, { n: banyak, topik = '', foto = 0, komen = 
   if (k.startsWith('ig')) return susun([`${x.t}\n\n${isi(1300)}`, ajak, tagar(x.tag, 5)], 2150);
   if (k.startsWith('th')) return susun([[...`${x.t}\n\n${x.e}`].length + [...x.url].length < 440 ? `${x.t}\n\n${x.e}` : x.t, x.url, x.tag.length ? `#${tag(x.tag[0])}` : tagarDari({ ...x, tag: [] }, 1, bs)], 495);
   if (k === 'x') { const ekor = `${x.url}\n\n${tagar(x.tag, 3)}`, sisa = 276 - bobotX(ekor); return `${bobotX(`${x.t}\n\n${x.e}`) <= sisa ? `${x.t}\n\n${x.e}` : muatX(x.t, sisa)}\n\n${ekor}`; }
-  if (k === 'li') return susun([`${x.t}\n\n${isi(900)}`, x.url, tagar(x.tag, 5)], 2900);
+  if (LI.test(k)) return susun([`${x.t}\n\n${isi(900)}`, x.url, tagar(x.tag, 5)], 2900);
   if (k === 'tt') return susun([`${x.t}\n\n${x.e}`, tagar(x.tag, 5)], 2100);
   return susun([x.e, tagar(x.tag, 10)], 790);
 }
@@ -201,9 +206,30 @@ async function facebook({ f, st, a }, h, x, teks) {
   return { id, url };
 }
 const KOMENTAR = { '': 'Berita lengkapnya di sini:', en: 'Read the full story here:', es: 'Lea la nota completa aquí:', zh: '阅读全文：', ar: 'اقرأ الخبر كاملاً هنا:', hi: 'पूरी ख़बर यहाँ पढ़ें:' }, bisaKomentar = (h, st = {}) => !!h?.komen && !(st.tk > Date.now());
+async function linkedin({ f }, t, x, teks) {
+  const h = { authorization: `Bearer ${t.token}`, 'linkedin-version': '202607', 'x-restli-protocol-version': '2.0.0', 'content-type': 'application/json' }, lolos = teks.replace(/[\\|{}@[\]()<>*_~]/g, (c) => `\\${c}`);
+  let r; try { r = await f('https://api.linkedin.com/rest/posts', { method: 'POST', headers: h, body: JSON.stringify({ author: `urn:li:person:${t.sub}`, commentary: lolos, visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, content: { article: { source: x.url, title: potong(x.t, 390), description: potong(x.e, 3900) } }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false }) }); } catch { throw new Galat('LinkedIn tidak menjawab saat memposting', { pasti: false }); }
+  if (!r.ok) await jawab('LinkedIn', r, 'memposting', false); const id = r.headers.get('x-restli-id') || ''; return { id, url: id ? `https://www.linkedin.com/feed/update/${id}/` : '' };
+}
+/** Video singkat lewat akun Buffer khusus TikTok: Buffer mengambil videonya dari situs, lalu menerbitkannya langsung. Video yang masih diambil dilanjutkan denyut berikutnya. */
+async function tiktokBuffer({ f, S, st }, x, teks, wadah) {
+  const tok = S.buffertt.token, gql = tanyaBuffer('TikTok', f, tok);
+  if (!st.tb) { const k = await kanalBuffer('TikTok', f, {}, { buffer: S.buffertt }, 'tiktok', ['r2']); if (!k) throw new Galat('Akun TikTok tidak ada di Buffer. Sambungkan akun TikTok di publish.buffer.com; sesudah itu berangkat sendiri', { tunda: 6 * JAM }); st.tb = { id: k.c.id, o: k.o }; }
+  let id = wadah;
+  if (!id) {
+    const g = await jawab('TikTok', await f('https://uploads.buffer.com/uploads/url', { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json', prefer: 'wait=25' }, body: JSON.stringify({ url: x.video, metadata: { filename: x.video.split('/').pop(), organizationId: st.tb.o } }) }), 'mengirim video');
+    if (!g.id) throw new Galat('TikTok: videonya tidak diterima Buffer'); id = g.id; if (g.status === 'processing') return { wadah: id };
+  } else {
+    const n = (await gql('query($o: OrganizationId!, $i: [AssetId!]!) { assets(input: { organizationId: $o, ids: $i }) { edges { node { id status } } } }', { o: st.tb.o, i: [id] }, 'memeriksa video')).assets?.edges?.[0]?.node;
+    if (!n || n.status === 'failed') throw new Galat('TikTok: Buffer gagal mengambil videonya'); if (n.status !== 'ready') return { wadah: id };
+  }
+  const h = (await gql('mutation($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id externalLink } } ... on MutationError { message } } }', { input: { channelId: st.tb.id, schedulingType: 'automatic', mode: 'shareNow', text: teks, assets: [{ video: { id } }], metadata: { tiktok: { isAiGenerated: true } } } }, 'memposting')).createPost || {};
+  if (!h.post?.id) { delete st.tb; throw new Galat(`TikTok menolak: ${String(h.message || 'tanpa alasan').slice(0, 180)}`, { tunda: 2 * JAM }); } st.ket = ''; return { id: String(h.post.id), url: h.post.externalLink || '' };
+}
 const KIRIM = {
-  // TikTok hanya menerima berkasnya: videonya masuk Kotak Masuk akun itu, teksnya ditempel pemilik saat menekan Posting
-  async tt({ env, f, S, st }, x, teks) {
+  // Dengan kunci Buffer khusus TikTok videonya terbit sendiri. Tanpa itu TikTok hanya menerima berkasnya: videonya masuk Kotak Masuk akun itu, teksnya ditempel pemilik saat menekan Posting
+  async tt(a, x, teks, wadah) {
+    const { env, f, S, st } = a; if (S.buffertt?.token) return tiktokBuffer(a, x, teks, wadah);
     const o = await env.DATA.get(`film/${x.kode.slice(2)}.mp4`); if (!o) throw new Galat('TikTok: berkas videonya sudah tidak ada');
     const film = await o.arrayBuffer(), n = film.byteLength, r = await f(`${TIK}/post/publish/inbox/video/init/`, { method: 'POST', headers: { authorization: `Bearer ${S.tiktok.token}`, 'content-type': 'application/json; charset=UTF-8' }, body: JSON.stringify({ source_info: { source: 'FILE_UPLOAD', video_size: n, chunk_size: n, total_chunk_count: 1 } }) }), j = await r.json().catch(() => ({}));
     if (j.error?.code !== 'ok') throw new Galat(`TikTok menolak: ${String(j.error?.message || j.error?.code || r.status).slice(0, 160)}`, { tunda: 6 * JAM });
@@ -219,14 +245,8 @@ const KIRIM = {
     }
     return pinBuffer(a, x, teks);
   },
-  async li({ f, R, S, st }, x, teks) {
-    if (S.linkedin?.token) {
-      const h = { authorization: `Bearer ${S.linkedin.token}`, 'linkedin-version': '202607', 'x-restli-protocol-version': '2.0.0', 'content-type': 'application/json' }, lolos = teks.replace(/[\\|{}@[\]()<>*_~]/g, (c) => `\\${c}`);
-      let r; try { r = await f('https://api.linkedin.com/rest/posts', { method: 'POST', headers: h, body: JSON.stringify({ author: `urn:li:person:${S.linkedin.sub}`, commentary: lolos, visibility: 'PUBLIC', distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] }, content: { article: { source: x.url, title: potong(x.t, 390), description: potong(x.e, 3900) } }, lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false }) }); } catch { throw new Galat('LinkedIn tidak menjawab saat memposting', { pasti: false }); }
-      if (!r.ok) await jawab('LinkedIn', r, 'memposting', false); const id = r.headers.get('x-restli-id') || ''; return { id, url: id ? `https://www.linkedin.com/feed/update/${id}/` : '' };
-    }
-    return lewatBuffer({ f, R, S, st }, 'LinkedIn', 'linkedin', ['gh', 'r2'], { text: teks, metadata: { linkedin: { linkAttachment: { url: x.url, title: potong(x.t, 190) } } } }, 'Tekan Sambungkan LinkedIn di kartu ini; sesudah itu berangkat sendiri');
-  },
+  li: (a, x, teks) => linkedin(a, a.S.linkedin, x, teks), li2: (a, x, teks) => linkedin(a, a.S.linkedin2, x, teks),
+  li3: (a, x, teks) => lewatBuffer(a, 'LinkedIn', 'linkedin', ['gh', 'r2'], { text: teks, metadata: { linkedin: { linkAttachment: { url: x.url, title: potong(x.t, 190) } } } }, 'Sambungkan akun LinkedIn di publish.buffer.com; sesudah itu berangkat sendiri'),
   // kartu berita di X dibuat X sendiri dari tautannya
   x: (a, x, teks) => lewatBuffer(a, 'X', 'twitter', ['r2', 'gh'], { text: teks, metadata: { twitter: { isAiGenerated: true } } }, 'Sambungkan akun X di publish.buffer.com; sesudah itu berangkat sendiri'),
 };
@@ -238,7 +258,8 @@ export async function simpanApp(env, id, rahasia) { return [id, rahasia].every((
 /* ── keadaan setiap kanal ── */
 /** Nama sambungan sebuah kanal di kunci/sosial.json; kosong bila kuncinya dari pengaturan GitHub. */
 const laci = (a) => a?.tombol || a?.kunci || '', sambungan = (a, S) => (a?.hlm ? S.halaman?.[a.hlm] : S[laci(a)]);
-export const tersambung = (k, R, S) => HAL.test(k) ? !!S.halaman?.[k.slice(1)]?.token : ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), th2: !!S.threads2?.token && !(S.threads2.habis < Date.now()), th3: !!S.threads3?.token && !(S.threads3.habis < Date.now()), pin: !!S.pinterest?.token, tt: !!S.tiktok?.token, li: !!(S.linkedin?.token || R.buf || S.buffer?.token), x: !!(R.buf || S.buffer?.token) })[k];
+const hidup = (t) => !!t?.token && !(t.habis < Date.now());
+export const tersambung = (k, R, S) => HAL.test(k) ? !!S.halaman?.[k.slice(1)]?.token : ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), th2: !!S.threads2?.token && !(S.threads2.habis < Date.now()), th3: !!S.threads3?.token && !(S.threads3.habis < Date.now()), pin: !!S.pinterest?.token, tt: !!(S.buffertt?.token || S.tiktok?.token), li: hidup(S.linkedin), li2: hidup(S.linkedin2), li3: !!(R.buf || S.buffer?.token), x: !!(R.buf || S.buffer?.token) })[k];
 /** Alasan sebuah kanal belum memposting sekarang; kosong = gilirannya tiba. minta = diminta dari portal: jarak, jam, dan jatah tidak dihitung. */
 export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta = false) {
   if (!tersambung(k, R, S)) return 'sambung'; if (st.w) return ''; if (minta) return '';
@@ -249,7 +270,7 @@ export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta
 /** Semua yang dibutuhkan halaman portal. */
 export async function ringkasan(env) {
   const S = await bacaSambungan(env), [A, s, l] = await Promise.all([aturan(env, 0, S), baca(env, KEADAAN, 0), baca(env, LOG, 0)]), R = denganTiktok(kunciTetap(env), S), hari = tgl(0, 'iso');
-  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}, sb = sambungan(a, S); return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, ket: st.ket || '', diBuffer: !!(st.lewat || st.buf), bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!sb?.token, namaAkun: sb?.nama || a.akun, segarkan: a.hlm ? 0 : sb?.data || 0, komen: a.i === 'fb' && bisaKomentar(sb, st) }; }) };
+  return { at: s?.at || 0, log: l?.a || [], kanal: Object.entries(A).map(([k, a]) => { const st = s?.k?.[k] || {}, sb = sambungan(a, S); return { k, ...a, hal: halangan(k, a, st, R, S), hariIni: st.hari === hari ? st.n : 0, jedaSampai: st.jeda || 0, galat: st.g || '', galatPada: st.gd || 0, akhir: st.at || 0, diolah: !!st.w, ket: st.ket || '', diBuffer: !!(st.lewat || st.buf), bisaTombol: !!(a.tombol && R[IZIN[a.tombol][3]] && R[IZIN[a.tombol][4]]), lewatTombol: !!sb?.token, namaAkun: sb?.nama || a.akun, segarkan: a.hlm ? 0 : sb?.data || 0, komen: a.i === 'fb' && bisaKomentar(sb, st), habis: LI.test(k) ? sb?.habis || 0 : 0, lewatKunci: k === 'tt' && !!S.buffertt?.token }; }) };
 }
 
 /* ── memilih bahan ── */
@@ -260,7 +281,8 @@ export async function ringkasan(env) {
 async function bahan(env, asal, k, a, st, semua = {}, klaim = new Set()) {
   const bs = a.bs, sudah = new Set(st.sudah || []), kini = Date.now(), umur = (d) => (kini - Date.parse(d)) / JAM, hal = HAL.test(k), fbLain = hal || k === 'fb' ? Object.entries(semua).filter(([y]) => y !== k && (y === 'fb' || HAL.test(y))) : [];
   if (hal) for (const [y, z] of fbLain) if (HAL.test(y)) for (const c of z.sudah || []) sudah.add(c);
-  const dekat = (c) => fbLain.some(([, z]) => kini - (z.lalu?.[c] || 0) < 3 * JAM), ambil = (c) => { const n = `${hal || k === 'fb' ? 'fb' : k} ${c}`; return klaim.has(n) ? false : !!klaim.add(n); }, T = aturanTopik(a.topik);
+  if (LI.test(k)) for (const [y, z] of Object.entries(semua)) if (y !== k && LI.test(y)) for (const c of z.sudah || []) sudah.add(c);   // tiga sambungan LinkedIn, beritanya selalu lain
+  const dekat = (c) => fbLain.some(([, z]) => kini - (z.lalu?.[c] || 0) < 3 * JAM), ambil = (c) => { const n = `${hal || k === 'fb' ? 'fb' : LI.test(k) ? 'li' : k} ${c}`; return klaim.has(n) ? false : !!klaim.add(n); }, T = aturanTopik(a.topik);
   if (k === 'tt' || (a.v && kini - (st.vt || 0) > (hal ? 6 : 2) * JAM)) {
     const v = ((await baca(env, 'video/daftar.json', 60))?.a || []).find((x) => x.f && umur(x.d) < 72 && !sudah.has(`v-${x.id}`) && (k === 'fb' || x.p) && (!hal || cocokTopik(a.topik, x)) && !dekat(`v-${x.id}`) && ambil(`v-${x.id}`));
     if (v) return { tegak: !!v.p, kode: `v-${v.id}`, j: 'v', c: 'video', t: (bs && v[`t_${bs}`]) || v.t, e: (bs && v[`e_${bs}`]) || v.e || v.t, isi: '', url: asal + al(bs, `/video/${v.id}`), video: `${asal}/film/${v.id}.mp4`, gambar: asal + varian(v.i, '-og.jpg'), tag: v.tg || ['Berita', 'Video'] };
@@ -344,8 +366,8 @@ export async function sakelarHalaman(env, on) {
 }
 export async function mintaKirim(env, k) { if (!await kanalDari(env, k)) return false; const o = await env.DATA.get(MINTA), v = o ? await o.json() : {}; v[k] = Date.now(); await env.DATA.put(MINTA, JSON.stringify(v)); return true; }
 /** Kanal yang diistirahatkan karena galat boleh langsung dicoba lagi sesudah pemiliknya membereskan akunnya. */
-export async function lepasJeda(env, k) { const o = await env.DATA.get(KEADAAN); if (!o) return; const s = await o.json(); if (!s.k[k]) return; Object.assign(s.k[k], { jeda: 0, gagal: 0, g: '' }); for (const n of ['papan', 'buf', 'bs', 'pb', 'uji', 'tk']) delete s.k[k][n]; await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: { etagMatches: o.etag } }); lupakan(KEADAAN); }
-export async function putuskan(env, k) { if (!HAL.test(k)) return tulisSambungan(env, laci(KANAL[k]), null); const { [k.slice(1)]: _, ...sisa } = (await bacaSambungan(env)).halaman || {}; return tulisSambungan(env, 'halaman', sisa); }
+export async function lepasJeda(env, k) { const o = await env.DATA.get(KEADAAN); if (!o) return; const s = await o.json(); if (!s.k[k]) return; Object.assign(s.k[k], { jeda: 0, gagal: 0, g: '' }); for (const n of ['papan', 'buf', 'bs', 'pb', 'uji', 'tk', 'tb']) delete s.k[k][n]; await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: { etagMatches: o.etag } }); lupakan(KEADAAN); }
+export async function putuskan(env, k) { if (k === 'tt') await tulisSambungan(env, 'buffertt', null); if (!HAL.test(k)) return tulisSambungan(env, laci(KANAL[k]), null); const { [k.slice(1)]: _, ...sisa } = (await bacaSambungan(env)).halaman || {}; return tulisSambungan(env, 'halaman', sisa); }
 /** Alamat halaman izin sebuah platform; state sekali pakai, berlaku 15 menit. */
 export async function mulaiSambung(env, k, balik, r = 0, komentar = false) {
   const p = KANAL[k]?.tombol, R = denganTiktok(kunciTetap(env), await bacaSambungan(env)); if (!p || !R[IZIN[p][3]]) return ''; const state = `mb-${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/(?<!^mb)-/g, '');
@@ -389,17 +411,18 @@ const SLOT_THREADS = ['threads', 'threads2', 'threads3'], threadsDipakai = async
 const SUDAH_DIPAKAI = (nama) => `Akun ${nama} sudah berjalan di kartu Threads lain.`;
 /** Token yang ditempel pemilik di portal; diperiksa dulu ke platformnya, lalu disimpan terenkripsi. */
 export async function tempelToken(env, k, token, f = fetch) {
-  if (k === 'buffer') return tempelBuffer(env, token, f);
+  if (k === 'buffer' || k === 'x') return tempelBuffer(env, token, f); if (k === 'tt') return tempelBuffer(env, token, f, 'buffertt');
   const p = laci(KANAL[k]), jenis = p.replace(/\d+$/, ''), t = String(token || '').trim(); if (!['facebook', 'threads', 'instagram'].includes(jenis) || !/^[\w|.-]{40,600}$/.test(t)) return { galat: 'Itu bukan token. Salin seluruh tokennya, tanpa spasi.' };
   const s = await ({ facebook: halamanDari, threads: threadsDari, instagram: instagramDari })[jenis](env, t, f); if (s.galat) return s; if (jenis === 'threads' && await threadsDipakai(env, p, s.nama)) return { galat: SUDAH_DIPAKAI(s.nama) }; const lain = jenis === 'facebook' ? await simpanHalaman(env, s) : await tulisSambungan(env, p, s) ? 0 : -1; if (lain < 0) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' }; await lepasJeda(env, k); await mintaKirim(env, k); return { nama: lain ? `${s.nama} dan ${lain} Halaman lain` : s.nama };
 }
 /** Kunci API Buffer milik pemilik (pemilik, 29 Des 2026: „ini dulu masukan ke R2“): diuji dengan membaca akunnya, lalu disimpan terenkripsi. */
-async function tempelBuffer(env, token, f) {
+async function tempelBuffer(env, token, f, laciKunci = 'buffer') {
   const t = String(token || '').trim(); if (!/^[\w.-]{20,300}$/.test(t)) return { galat: 'Itu bukan kunci Buffer. Salin seluruh kuncinya, tanpa spasi.' };
   let c; try { const gql = tanyaBuffer('Buffer', f, t), o = (await gql('query { account { organizations { id } } }', {}, 'membaca akun')).account?.organizations?.[0]?.id; c = o ? (await gql('query($o: OrganizationId!) { channels(input: { organizationId: $o }) { service isDisconnected } }', { o }, 'membaca akun')).channels || [] : null; } catch (e) { return { galat: `Buffer menolak kuncinya: ${String(e.message).slice(0, 160)}` }; }
   if (!c) return { galat: 'Kunci Buffer itu tidak punya ruang kerja.' };
-  if (!await tulisSambungan(env, 'buffer', { token: t, nama: c.filter((y) => !y.isDisconnected).map((y) => y.service).join(', ') })) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' };
-  await lepasJeda(env, 'pin'); await mintaKirim(env, 'pin'); return { nama: c.map((y) => y.service).join(', ') };
+  const hidupnya = c.filter((y) => !y.isDisconnected).map((y) => y.service); if (!await tulisSambungan(env, laciKunci, { token: t, nama: hidupnya.join(', ') })) return { galat: 'Belum tersimpan. Ulangi sekali lagi.' };
+  if (laciKunci === 'buffertt') { await lepasJeda(env, 'tt'); if (!hidupnya.includes('tiktok')) return { galat: 'Kuncinya tersimpan, tetapi belum ada akun TikTok di Buffer itu. Sambungkan TikTok di publish.buffer.com, lalu tekan Kirim sekarang di sini.' }; await mintaKirim(env, 'tt'); return { nama: 'Buffer' }; }
+  for (const k of ['pin', 'x', 'li3']) if (hidupnya.includes({ pin: 'pinterest', x: 'twitter', li3: 'linkedin' }[k])) { await lepasJeda(env, k); await mintaKirim(env, k); } return { nama: c.map((y) => y.service).join(', ') };
 }
 /** Layanan di setiap akun Buffer yang kuncinya ada (tanpa nama akun). Bila LinkedIn tersambung di salah satunya, kanalnya langsung diminta mengirim. */
 export async function cekLinkedinBuffer(env, f = fetch) {
@@ -412,7 +435,7 @@ export async function cekLinkedinBuffer(env, f = fetch) {
       ada ||= l.some((c) => c.service === 'linkedin' && !c.isDisconnected && !c.isLocked);
     } catch (e) { akun[s] = String(e.message).slice(0, 120); }
   }
-  if (ada) { await lepasJeda(env, 'li'); await mintaKirim(env, 'li'); }
+  if (ada) { await lepasJeda(env, 'li3'); await mintaKirim(env, 'li3'); }
   return { linkedin: ada, akun };
 }
 /**
@@ -442,7 +465,7 @@ async function tukarIzin(env, v, q, f) {
       const me = await f(`${PIN}/user_account`, { headers: { authorization: `Bearer ${t.access_token}` } }).then((r) => r.json()).catch(() => ({})); s = { ...tokenPin(t), nama: me.username ? `@${me.username}` : '' };
     } else if (p === 'tiktok') {
       const me = await f(`${TIK}/user/info/?fields=display_name`, { headers: { authorization: `Bearer ${t.access_token}` } }).then((r) => r.json()).catch(() => ({})); s = { ...tokenTiktok(t), nama: me.data?.user?.display_name || '' };
-    } else { const me = await f('https://api.linkedin.com/v2/userinfo', { headers: { authorization: `Bearer ${t.access_token}` } }).then((r) => r.json()).catch(() => ({})); if (!me.sub) return gagal('LinkedIn tidak memberi nama profilnya. Ulangi sekali lagi.'); s = { token: t.access_token, sub: me.sub, nama: 'Profil pribadi', habis: Date.now() + (+t.expires_in || 5184e3) * 1e3, at: Date.now() }; }
+    } else { const me = await f('https://api.linkedin.com/v2/userinfo', { headers: { authorization: `Bearer ${t.access_token}` } }).then((r) => r.json()).catch(() => ({})); if (!me.sub) return gagal('LinkedIn tidak memberi nama profilnya. Ulangi sekali lagi.'); s = { token: t.access_token, sub: me.sub, nama: String(me.name || 'Profil pribadi').slice(0, 60), habis: Date.now() + (+t.expires_in || 5184e3) * 1e3, at: Date.now() }; }
     const lain = p === 'facebook' ? await simpanHalaman(env, s) : await tulisSambungan(env, p, s) ? 0 : -1; if (lain < 0) return gagal('Belum tersimpan. Ulangi sekali lagi.'); if (lain) s.nama = `${s.nama}, bersama ${lain} Halaman lain`; await lepasJeda(env, v.k); await mintaKirim(env, v.k); return { ok: true, balik: v.balik, teks: `${KANAL[v.k].nama} tersambung${s.nama ? ` sebagai ${s.nama}` : ''}. Posting pertama berangkat dalam lima menit.` };
   } catch (e) { return gagal(String(e?.message || e).slice(0, 200)); }
 }
