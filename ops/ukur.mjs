@@ -4,7 +4,7 @@
  * yang menyentuh jatah harian Functions, dan tautan di dalam situs yang buntu. Log repositori ini umum, jadi angkanya berupa persentase.
  */
 const { CLOUDFLARE_ACCOUNT_ID: AKUN, CLOUDFLARE_EMAIL: EMAIL, CLOUDFLARE_API_KEY: KUNCI, APA = 'beban kepala rayap' } = process.env;
-const S = 'https://mediabahari.id', JAM = 36e5, kepala = { 'X-Auth-Email': EMAIL, 'X-Auth-Key': KUNCI, 'content-type': 'application/json' };
+const S = 'https://mediabahari.id', JAM = 36e5, LAMA = +(/\b(\d+)jam\b/.exec(APA)?.[1] || 24) * JAM, kepala = { 'X-Auth-Email': EMAIL, 'X-Auth-Key': KUNCI, 'content-type': 'application/json' };
 const cf = async (p) => (await fetch(`https://api.cloudflare.com/client/v4${p}`, { headers: kepala, signal: AbortSignal.timeout(30_000) })).json();
 const gql = async (query, variables) => { const j = await (await fetch('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: kepala, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(60_000) })).json(); if (j.errors?.length) throw new Error(j.errors.map((e) => e.message).join('; ').replace(/[0-9a-f]{32}/g, '…').slice(0, 300)); return j.data.viewer; };
 const persen = (a, b) => `${b ? (100 * a / b).toFixed(1) : '0'}%`, sensor = (p) => p.replace(/^\/[\w-]{64}/, '/<redaksi>').slice(0, 70);
@@ -13,7 +13,7 @@ const persen = (a, b) => `${b ? (100 * a / b).toFixed(1) : '0'}%`, sensor = (p) 
 export const jenis = (p, m = 'GET') => (p.startsWith('/aset/') || p.startsWith('/h/') || p === '/sw.js' || p === '/favicon.ico' ? 'aset (gratis)' : p.startsWith('/cdn-cgi') ? 'cdn-cgi (gratis)' : p === '/lihat' ? 'hitungan pembaca' : p.startsWith('/media/') ? 'gambar' : p.endsWith('putaran.json') ? 'putaran.json' : p.startsWith('/api/') ? 'api' : /\.(xml|json|txt|webmanifest)$/.test(p) ? 'umpan' : /^\/[\w-]{64}/.test(p) ? 'redaksi' : m !== 'GET' ? 'kiriman lain' : 'halaman');
 
 async function beban() {
-  const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, dari = new Date(Date.now() - 24 * JAM).toISOString(), sampai = new Date().toISOString();
+  const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, dari = new Date(Date.now() - LAMA).toISOString(), sampai = new Date().toISOString();
   const atur = await gql('query($z:string!){viewer{zones(filter:{zoneTag:$z}){settings{httpRequestsAdaptiveGroups{enabled maxDuration notOlderThan maxPageSize availableFields}}}}}', { z: Z }).catch((e) => ({ galat: e.message }));
   const a = atur.zones?.[0]?.settings?.httpRequestsAdaptiveGroups; console.log('analitik zona:', atur.galat || JSON.stringify({ ...a, availableFields: (a?.availableFields || []).filter((f) => /Path|Query|country|cacheStatus|datetime|userAgent|visits|sample|Method|Status|Host|Referer/i.test(f)) }));
   const v = await gql('query($z:string!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){r:httpRequestsAdaptiveGroups(limit:9000,filter:{datetime_geq:$a,datetime_leq:$b,requestSource:"eyeball",clientRequestHTTPHost:"mediabahari.id"},orderBy:[count_DESC]){count avg{sampleInterval} dimensions{clientRequestPath clientRequestHTTPMethodName cacheStatus edgeResponseStatus}}}}}', { z: Z, a: dari, b: sampai });
@@ -29,12 +29,12 @@ async function beban() {
   console.log('404 terbanyak:', rusak((s) => s === 404).slice(0, 25).map((x) => sensor(x.dimensions.clientRequestPath)).join('  '));
   console.log('5xx:', persen(rusak((s) => s >= 500).reduce((n, x) => n + x.count, 0), semua), [...new Set(rusak((s) => s >= 500).map((x) => `${x.dimensions.edgeResponseStatus} ${sensor(x.dimensions.clientRequestPath)}`))].slice(0, 12).join('  '));
   const w = await gql('query($a:string!,$d:Time!,$b:Time!){viewer{accounts(filter:{accountTag:$a}){f:pagesFunctionsInvocationsAdaptiveGroups(limit:500,filter:{datetime_geq:$d,datetime_leq:$b}){sum{requests errors} quantiles{cpuTimeP50 cpuTimeP99} dimensions{scriptName status}}}}}', { a: AKUN, d: dari, b: sampai }).catch((e) => ({ galat: e.message }));
-  const f = w.accounts?.[0]?.f || [], tot = f.reduce((n, x) => n + x.sum.requests, 0); console.log(w.galat ? `functions: ${w.galat}` : `jatah Functions 100.000 sehari terpakai: ${persen(tot, 1e5)}`);
+  const f = w.accounts?.[0]?.f || [], tot = f.reduce((n, x) => n + x.sum.requests, 0); console.log(w.galat ? `functions: ${w.galat}` : `jatah Functions 100.000 sehari terpakai: ${persen(tot * 24 * JAM / LAMA, 1e5)}${LAMA < 24 * JAM ? ' (setara sehari)' : ''}`);
   for (const x of f.sort((p, q) => q.sum.requests - p.sum.requests).filter((y) => /media-bahari/.test(y.dimensions.scriptName)).slice(0, 8)) console.log(`  media-bahari ${x.dimensions.status}: ${persen(x.sum.requests, tot)}, CPU tengah ${(x.quantiles.cpuTimeP50 / 1e3).toFixed(1)} ms, P99 ${(x.quantiles.cpuTimeP99 / 1e3).toFixed(1)} ms`);
 }
 /** Siapa yang memakai jatah Functions: menurut jam, peramban atau robot, dan jenis halamannya. Hanya persentase. */
 async function siapa() {
-  const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, sampai = new Date().toISOString(), dari = new Date(Date.now() - 24 * JAM).toISOString(), saring = 'datetime_geq:$a,datetime_leq:$b,requestSource:"eyeball",clientRequestHTTPHost:"mediabahari.id"', luput = 'cacheStatus_in:["miss","expired","dynamic","none","bypass"]';
+  const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, sampai = new Date().toISOString(), dari = new Date(Date.now() - LAMA).toISOString(), saring = 'datetime_geq:$a,datetime_leq:$b,requestSource:"eyeball",clientRequestHTTPHost:"mediabahari.id"', luput = 'cacheStatus_in:["miss","expired","dynamic","none","bypass"]';
   const tanya = async (dim, lebih = '', urut = 'count_DESC', n = 60) => (await gql(`query($z:string!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){r:httpRequestsAdaptiveGroups(limit:${n},filter:{${saring}${lebih}},orderBy:[${urut}]){count avg{sampleInterval} dimensions{${dim}}}}}}`, { z: Z, a: dari, b: sampai })).zones[0].r;
   const [jam, ua, neg, hit] = await Promise.all([tanya('datetimeHour', `,${luput}`, 'datetimeHour_ASC'), tanya('userAgent', `,${luput}`, 'count_DESC', 400), tanya('clientCountryName', `,${luput}`), tanya('datetimeHour', ',clientRequestPath:"/lihat"', 'datetimeHour_ASC')]);
   const tot = (l) => l.reduce((n, x) => n + x.count, 0), T = tot(jam);
