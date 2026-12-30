@@ -1,0 +1,26 @@
+name: Uji tampilan
+# Memasang salinan uji Media Bahari di uji.media-bahari.pages.dev untuk dilihat sebelum tayang, hanya dinyalakan dengan tangan. Salinan ini tidak
+# punya kata sandi, pintu mesin, atau autopost (secret hanya ada di pemasangan yang tayang), tidak diindeks, dan dihapus pangkas.mjs pada
+# pemasangan berikutnya. isi `hapus`: salinan ujinya dihapus sekarang.
+on:
+  workflow_dispatch: {inputs: {cabang: {description: 'cabang mb/… yang diuji, atau hapus', required: true}}}
+permissions: {contents: read}
+concurrency: {group: uji-tampilan, cancel-in-progress: true}
+jobs:
+  uji:
+    if: startsWith(inputs.cabang, 'mb/') || inputs.cabang == 'hapus'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: {run: {working-directory: portal-berita}}
+    env: {CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', CLOUDFLARE_EMAIL: '${{ secrets.CLOUDFLARE_EMAIL }}', CLOUDFLARE_API_KEY: '${{ secrets.CLOUDFLARE_API_KEY }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.cabang == 'hapus' && 'main' || inputs.cabang }}"}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - if: inputs.cabang != 'hapus'
+        name: Rakit dan pasang salinan uji
+        shell: bash
+        run: node buat.mjs && npx -y wrangler@4.152.0 pages deploy --branch uji --commit-dirty=true | sed -E 's#https://[0-9a-f]{8}\.#https://….#g'
+      - if: inputs.cabang == 'hapus'
+        run: node pangkas.mjs
