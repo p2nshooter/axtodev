@@ -69,4 +69,9 @@ async function rayap() {
   }));
   console.log(`ditelusuri ${n} alamat, ${lihat.size} dikenal; buntu ${buntu.length}, dialihkan atau galat ${aneh.length}`); for (const b of buntu.slice(0, 60)) console.log('  404', decodeURI(b)); for (const b of aneh.slice(0, 40)) console.log('  ', decodeURI(b));
 }
-if (process.argv[1]?.endsWith('/ops/ukur.mjs')) for (const [k, f] of [['beban', beban], ['siapa', siapa], ['kepala', periksaKepala], ['rayap', rayap]]) if (APA.includes(k)) { console.log(`\n== ${k}`); await f().catch((e) => console.log(`${k}: ${e.message}`)); }
+/** Contoh posting setiap Halaman topik Facebook dari berita yang sudah tayang, dan banyaknya berita yang cocok. Tidak mengirim apa pun. */
+async function contoh() {
+  const r = await fetch('https://media-bahari.pages.dev/api/mesin', { method: 'POST', headers: { authorization: `Bearer ${process.env.TANDA_PINTU || ''}`, 'content-type': 'application/json' }, body: JSON.stringify({ act: 'contoh-halaman' }), signal: AbortSignal.timeout(60_000) }), j = await r.json().catch(() => ({})); if (!j.halaman) { console.log('contoh: HTTP', r.status); return; }
+  console.log(`${j.berita} berita dalam ${j.umur} hari terakhir`); for (const x of j.halaman) console.log(`\n--- ${x.topik}: ${x.sehari} cocok dalam sehari, ${x.tigaHari} dalam tiga hari, paling banyak ${x.maks} posting sehari\n${(x.lain || []).map((t) => `  * ${t}`).join('\n')}\ngambar: ${x.gambar || '-'}\n${x.teks || 'belum ada berita yang cocok'}\n[komentar] ${x.komentar || '-'}`);
+}
+if (process.argv[1]?.endsWith('/ops/ukur.mjs')) for (const [k, f] of [['beban', beban], ['siapa', siapa], ['kepala', periksaKepala], ['rayap', rayap], ['contoh', contoh]]) if (APA.includes(k)) { console.log(`\n== ${k}`); await f().catch((e) => console.log(`${k}: ${e.message}`)); }

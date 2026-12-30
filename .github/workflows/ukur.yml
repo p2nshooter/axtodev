@@ -1,7 +1,7 @@
 name: Ukur beban situs
 # Dinyalakan dengan tangan, hanya membaca (ops/ukur.mjs): bagian permintaan yang dijawab CDN, yang menyentuh jatah Functions, dan tautan yang buntu.
 on:
-  workflow_dispatch: {inputs: {apa: {description: 'beban, siapa, kepala, rayap', default: 'beban kepala rayap'}}}
+  workflow_dispatch: {inputs: {apa: {description: 'beban, siapa, kepala, rayap, contoh', default: 'beban kepala rayap'}}}
 permissions: {contents: read}
 jobs:
   ukur:
@@ -10,5 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {sparse-checkout: ops, fetch-depth: 1}
+      - name: Tanda pintu mesin
+        if: contains(inputs.apa, 'contoh')
+        run: bash "$GITHUB_WORKSPACE/ops/pintu.sh"
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
       - run: node ops/ukur.mjs
         env: {CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', CLOUDFLARE_EMAIL: '${{ secrets.CLOUDFLARE_EMAIL }}', CLOUDFLARE_API_KEY: '${{ secrets.CLOUDFLARE_API_KEY }}', APA: '${{ inputs.apa }}'}

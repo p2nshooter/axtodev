@@ -23,7 +23,7 @@ const PRESET = [['Samudra', '#0b2a5b', '#1f8fd1'], ['Merah Putih', '#a8000d', '#
 /** Kalimat situs: Indonesia dan Inggris. Empat bahasa lain memakai padanan kalimat Inggrisnya. */
 const TEKS = [['name', 'Nama media', 80], ['tagline', 'Slogan di kepala dan kaki situs', 200], ['tagline_en', 'Slogan (Inggris)', 200], ['kaki', 'Uraian di kaki situs', 200], ['kaki_en', 'Uraian di kaki situs (Inggris)', 200], ['brand', 'Kalimat besar di pita laut', 80], ['brand_en', 'Kalimat besar di pita laut (Inggris)', 80], ['motto', 'Kalimat kecil di pita laut', 80], ['motto_en', 'Kalimat kecil di pita laut (Inggris)', 80], ['tick', 'Label berita berjalan', 40], ['tick_en', 'Label berita berjalan (Inggris)', 40], ['find', 'Teks kolom pencarian', 60], ['find_en', 'Teks kolom pencarian (Inggris)', 60]];
 const SOSIAL = [['fb', 'Facebook'], ['yt', 'YouTube'], ['ig', 'Instagram'], ['tt', 'TikTok'], ['ex', 'X'], ['th', 'Threads']];
-const BAGIAN = [['topik', 'Topik hangat'], ['laut', 'Info Bahari: cuaca pelabuhan dan gempa'], ['sorot', 'Sorotan kanal Bahari'], ['video', 'Video terbaru'], ['karya', 'Etalase Karya NFT'], ['ajak', 'Ajakan kirim berita'], ['populer', 'Terpopuler']];
+const BAGIAN = [['topik', 'Topik hangat'], ['statistik', 'Media Bahari dalam angka'], ['laut', 'Info Bahari: cuaca pelabuhan dan gempa'], ['sorot', 'Sorotan kanal Bahari'], ['video', 'Video terbaru'], ['karya', 'Etalase Karya NFT'], ['ajak', 'Ajakan kirim berita'], ['populer', 'Terpopuler']];
 
 const KUKI = '__Host-mb';
 const kuki = (v) => `${KUKI}=${v}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${v ? 43200 : 0}`;
@@ -144,7 +144,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
 
   /* ── halaman ── */
   if (jalan === '/foto') { const k = q.get('k') || '', o = bos && /^kf\/[\w-]+\.\w+$/.test(k) && await env.DATA.get(k); return o ? new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType || 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }) : tidak(); }
-  if (jalan === '/sambung' && kelola) { const l = await (await import('./sosial.js')).mulaiSambung(env, q.get('k') || '', `${P}?t=pos`, q.get('j') === '2' ? 1 : 0); return l ? ke(l) : tidak(); }
+  if (jalan === '/sambung' && kelola) { const l = await (await import('./sosial.js')).mulaiSambung(env, q.get('k') || '', `${P}?t=pos`, q.get('j') === '2' ? 1 : 0, q.get('j') === '3'); return l ? ke(l) : tidak(); }
   if (jalan) return tidak();
   if (q.get('v')) return pratinjau(q.get('v'));
   if (q.get('e')) return editor(q.get('e'));
@@ -159,7 +159,7 @@ export async function redaksi(req, env, ctx, u, P, jalan, asal) {
   if (t === 'tampilan') return tampilan();
   if (t === 'pengaturan') return halPengaturan();
   if (t === 'karya' && kelola) return lihat({ judul: 'Karya NFT', aktif: 'karya', isi: await (await import('./karya-red.js')).isiKarya(env, P, q) });
-  if (t === 'pos' && kelola) return lihat({ judul: 'Autopost', aktif: 'pos', isi: await (await import('./pos-red.js')).isiPos(env, P) });
+  if (t === 'pos' && kelola) return lihat({ judul: 'Autopost', aktif: 'pos', isi: await (await import('./pos-red.js')).isiPos(env, P, { contoh: q.get('contoh') === '1', asal }) });
   if (t === 'kunci' && kelola) return lihat({ judul: 'Kunci AI', aktif: 'kunci', isi: await (await import('./pos-red.js')).isiKunci(env, P) });
   if (t === 'akun' && kelola) return halAkun();
   if (t === 'pin' && !aku.master) return lihat({ judul: 'PIN saya', aktif: 'pin', isi: `<form class="kartu borang sempit" method="post" action="${P}/pin"><label>PIN baru, 5 angka<input name="pin" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" required></label><p class="redup">Setelah disimpan, masuk lagi dengan PIN baru.</p><button class="t">Simpan PIN</button></form>` });
