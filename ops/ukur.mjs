@@ -32,6 +32,21 @@ async function beban() {
   const f = w.accounts?.[0]?.f || [], tot = f.reduce((n, x) => n + x.sum.requests, 0); console.log(w.galat ? `functions: ${w.galat}` : `jatah Functions 100.000 sehari terpakai: ${persen(tot, 1e5)}`);
   for (const x of f.sort((p, q) => q.sum.requests - p.sum.requests).filter((y) => /media-bahari/.test(y.dimensions.scriptName)).slice(0, 8)) console.log(`  media-bahari ${x.dimensions.status}: ${persen(x.sum.requests, tot)}, CPU tengah ${(x.quantiles.cpuTimeP50 / 1e3).toFixed(1)} ms, P99 ${(x.quantiles.cpuTimeP99 / 1e3).toFixed(1)} ms`);
 }
+/** Siapa yang memakai jatah Functions: menurut jam, peramban atau robot, dan jenis halamannya. Hanya persentase. */
+async function siapa() {
+  const Z = (await cf('/zones?name=mediabahari.id')).result[0].id, sampai = new Date().toISOString(), dari = new Date(Date.now() - 24 * JAM).toISOString(), saring = 'datetime_geq:$a,datetime_leq:$b,requestSource:"eyeball",clientRequestHTTPHost:"mediabahari.id"', luput = 'cacheStatus_in:["miss","expired","dynamic","none","bypass"]';
+  const tanya = async (dim, lebih = '', urut = 'count_DESC', n = 60) => (await gql(`query($z:string!,$a:Time!,$b:Time!){viewer{zones(filter:{zoneTag:$z}){r:httpRequestsAdaptiveGroups(limit:${n},filter:{${saring}${lebih}},orderBy:[${urut}]){count avg{sampleInterval} dimensions{${dim}}}}}}`, { z: Z, a: dari, b: sampai })).zones[0].r;
+  const [jam, ua, neg, hit] = await Promise.all([tanya('datetimeHour', `,${luput}`, 'datetimeHour_ASC'), tanya('userAgent', `,${luput}`, 'count_DESC', 400), tanya('clientCountryName', `,${luput}`), tanya('datetimeHour', ',clientRequestPath:"/lihat"', 'datetimeHour_ASC')]);
+  const tot = (l) => l.reduce((n, x) => n + x.count, 0), T = tot(jam);
+  console.log('luput per jam (UTC):', jam.map((x) => `${x.dimensions.datetimeHour.slice(11, 13)}h ${persen(x.count, T)}`).join(' '));
+  const kel = {}; for (const x of ua) { const u = x.dimensions.userAgent, k = /([\w.-]*(?:bot|crawler|spider|externalagent|Bytespider|MediaBahari|mesin-berita|python|curl|node|undici|Go-http|HeadlessChrome|preview)[\w.-]*)/i.exec(u)?.[1] || (/Mozilla/.test(u) ? 'peramban' : u.slice(0, 30) || '(kosong)'); kel[k] = (kel[k] || 0) + x.count; }
+  console.log('luput menurut pengirim:', Object.entries(kel).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, n]) => `${k} ${persen(n, T)}`).join(', '));
+  console.log('peramban terbanyak:', ua.filter((x) => /Mozilla/.test(x.dimensions.userAgent) && !/bot|crawl|spider/i.test(x.dimensions.userAgent)).slice(0, 8).map((x) => `${x.dimensions.userAgent.slice(0, 110)} ${persen(x.count, T)}`).join('\n  '));
+  console.log('negara:', neg.slice(0, 12).map((x) => `${x.dimensions.clientCountryName} ${persen(x.count, T)}`).join(', ')); console.log('cuplikan hitungan pembaca per jam:', hit.map((x) => `${x.dimensions.datetimeHour.slice(11, 13)}h 1:${x.avg.sampleInterval.toFixed(1)}`).join(' '));
+  const f = (await gql('query($a:string!,$d:Time!,$b:Time!){viewer{accounts(filter:{accountTag:$a}){f:pagesFunctionsInvocationsAdaptiveGroups(limit:500,filter:{datetime_geq:$d,datetime_leq:$b}){sum{requests} quantiles{cpuTimeP50 cpuTimeP99} dimensions{scriptName status}} w:workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$d,datetime_leq:$b}){sum{requests} dimensions{scriptName status}}}}}', { a: AKUN, d: dari, b: sampai })).accounts[0], F = tot(f.f.map((x) => ({ count: x.sum.requests }))), W = tot(f.w.map((x) => ({ count: x.sum.requests })));
+  const proyek = Object.fromEntries(((await cf(`/accounts/${AKUN}/pages/projects?per_page=25`)).result || []).map((p) => [p.production_script_name, p.name]));
+  console.log(`Functions: Pages ${persen(F, 1e5)} dan Workers ${persen(W, 1e5)} dari jatah sehari`); for (const x of f.f.sort((p, q) => q.sum.requests - p.sum.requests).slice(0, 8)) console.log(`  ${proyek[x.dimensions.scriptName] === 'media-bahari' ? 'media-bahari' : 'proyek lain'} ${x.dimensions.status}: ${persen(x.sum.requests, F)}, CPU tengah ${(x.quantiles.cpuTimeP50 / 1e3).toFixed(1)} ms, P99 ${(x.quantiles.cpuTimeP99 / 1e3).toFixed(1)} ms`);
+}
 async function periksaKepala() {
   for (const p of ['/', '/', '/?fbclid=uji123', '/en', '/putaran.json', '/indeks', '/indeks', '/aset/logo.png', '/buffer/callback', '/linkedin/callback', '/threads/callback', `/${'A'.repeat(64)}`]) {
     const t = Date.now(), r = await fetch(S + p, { redirect: 'manual', headers: { 'user-agent': 'MediaBahari/1.0 (+https://mediabahari.id)' }, signal: AbortSignal.timeout(20_000) }).catch((e) => ({ status: e.name, headers: new Headers() })), n = r.text ? (await r.text()).length : 0;
@@ -54,4 +69,4 @@ async function rayap() {
   }));
   console.log(`ditelusuri ${n} alamat, ${lihat.size} dikenal; buntu ${buntu.length}, dialihkan atau galat ${aneh.length}`); for (const b of buntu.slice(0, 60)) console.log('  404', decodeURI(b)); for (const b of aneh.slice(0, 40)) console.log('  ', decodeURI(b));
 }
-if (process.argv[1]?.endsWith('/ops/ukur.mjs')) for (const [k, f] of [['beban', beban], ['kepala', periksaKepala], ['rayap', rayap]]) if (APA.includes(k)) { console.log(`\n== ${k}`); await f().catch((e) => console.log(`${k}: ${e.message}`)); }
+if (process.argv[1]?.endsWith('/ops/ukur.mjs')) for (const [k, f] of [['beban', beban], ['siapa', siapa], ['kepala', periksaKepala], ['rayap', rayap]]) if (APA.includes(k)) { console.log(`\n== ${k}`); await f().catch((e) => console.log(`${k}: ${e.message}`)); }

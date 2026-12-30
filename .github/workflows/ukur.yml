@@ -1,7 +1,7 @@
 name: Ukur beban situs
 # Dinyalakan dengan tangan, hanya membaca (ops/ukur.mjs): bagian permintaan yang dijawab CDN, yang menyentuh jatah Functions, dan tautan yang buntu.
 on:
-  workflow_dispatch: {inputs: {apa: {description: 'beban, kepala, rayap', default: 'beban kepala rayap'}}}
+  workflow_dispatch: {inputs: {apa: {description: 'beban, siapa, kepala, rayap', default: 'beban kepala rayap'}}}
 permissions: {contents: read}
 jobs:
   ukur:
