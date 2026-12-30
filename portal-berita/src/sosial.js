@@ -335,7 +335,7 @@ async function segarkan(env, S, f) {
   const p = S.pinterest; if (p?.segar && p.habis - Date.now() < 5 * HARI && Date.now() - (p.coba || 0) > HARI) {   // Pinterest: 30 hari, diperbarui sendiri lima hari sebelum habis
     const j = await f(`${PIN}/oauth/token`, { ...isian({ grant_type: 'refresh_token', refresh_token: p.segar }), headers: kepalaPin(kunciTetap(env)) }).then((r) => r.json()).catch(() => ({})), baru = j.access_token ? { ...p, ...tokenPin(j) } : { ...p, coba: Date.now() }; await tulisSambungan(env, 'pinterest', baru); S = { ...S, pinterest: baru };
   }
-  const hal = Object.values(S.halaman || {}); if (hal.length && hal.some((h) => Date.now() - (h.nl || h.at || 0) > HARI)) {   // nama Halaman bisa diganti pemiliknya di Facebook
+  const hal = Object.values(S.halaman || {}); if (hal.length && hal.some((h) => Date.now() - (h.nl || h.at || 0) > JAM)) {   // nama Halaman bisa diganti pemiliknya di Facebook
     const baru = Object.fromEntries(await Promise.all(hal.map(async (h) => { const j = await f(`${G}/${h.id}?${new URLSearchParams({ fields: 'name', access_token: h.token })}`).then((r) => r.json()).catch(() => ({})); return [h.id, { ...h, nama: String(j.name || h.nama).slice(0, 80), nl: Date.now() }]; }))); await tulisSambungan(env, 'halaman', baru); S = { ...S, halaman: baru };
   }
   for (const [k, u, jenis] of [...SLOT_THREADS.map((k) => [k, `${T}/refresh_access_token`, 'th_refresh_token']), ['instagram', 'https://graph.instagram.com/refresh_access_token', 'ig_refresh_token']]) {
