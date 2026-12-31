@@ -107,4 +107,5 @@
 {"id":"0f77daf153","j":"pg","lv":3,"bab":"My House","t":"I want to sleep. I must go to the ....","o":["bedroom","living room","dining room","prayer room"],"k":0,"b":"Tempat untuk tidur adalah kamar tidur atau bedroom."},
 {"id":"56d063890e","j":"isian","lv":3,"bab":"My House","t":"I want to plant some flowers. I must go to the ....","k":["garden"],"b":"Tempat untuk menanam bunga adalah kebun atau garden."},
 {"id":"69d9aa6cb5","j":"pg","lv":2,"bab":"Animals Around Us","t":"A fish lives in the water. It can ....","o":["swim","jump","walk","fly"],"k":0,"b":"Ikan hidup di air dan memiliki kemampuan untuk berenang."},
-{"id":"6339ef540b","j":"isian","lv":1,"bab":"My House","t":"There are two .... in the living room.","k":["sofas","sofa"],"b":"Kata 'two' menunjukkan benda jamak sehingga menggunakan 'sofas'."}]}
+{"id":"6339ef540b","j":"isian","lv":1,"bab":"My House","t":"There are two .... in the living room.","k":["sofas","sofa"],"b":"Kata 'two' menunjukkan benda jamak sehingga menggunakan 'sofas'."},
+{"id":"d55ff7b084","j":"isian","lv":1,"bab":"My House","t":"My mother cooks meals in the ....","k":["kitchen"],"b":"Kitchen adalah tempat untuk memasak di dalam rumah."}]}
