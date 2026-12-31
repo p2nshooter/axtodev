@@ -35,4 +35,5 @@
 {"id":"98e59df34a","j":"isian","lv":2,"bab":"Harakat Kasrah dan Dhammah","t":"Huruf ج jika diberi harakat kasrah maka dibaca ....","k":["ji"],"b":"Huruf jim dengan harakat kasrah dibaca ji."},
 {"id":"8c37f7616f","j":"isian","lv":3,"bab":"Harakat Kasrah dan Dhammah","t":"Kata سُئِلَ jika ditulis dalam huruf latin menjadi ....","k":["su'ila"],"b":"Huruf sin dhammah (su), hamzah kasrah ('i), dan lam fathah (la) dibaca su'ila."},
 {"id":"2d8ea26f25","j":"pg","lv":1,"bab":"Harakat Kasrah dan Dhammah","t":"Tanda baca kasrah terletak di bagian .... huruf.","o":["bawah","depan","atas","tengah"],"k":0,"b":"Kasrah adalah garis kecil yang diletakkan di bawah huruf."},
-{"id":"089b4788bd","j":"pg","lv":2,"bab":"Menulis Huruf Hijaiyah","t":"Penulisan huruf 'ب' dalam bahasa Arab disebut dengan nama huruf ....","o":["Ba","Jim","Ta","Tsa"],"k":0,"b":"Simbol ب adalah penulisan huruf Ba dalam bahasa Arab."}]}
+{"id":"089b4788bd","j":"pg","lv":2,"bab":"Menulis Huruf Hijaiyah","t":"Penulisan huruf 'ب' dalam bahasa Arab disebut dengan nama huruf ....","o":["Ba","Jim","Ta","Tsa"],"k":0,"b":"Simbol ب adalah penulisan huruf Ba dalam bahasa Arab."},
+{"id":"8bb82b86d4","j":"pg","lv":2,"bab":"Harakat Fathah","t":"Bagaimana bunyi huruf د jika diberi tanda harakat fathah?","o":["da","diya","di","du"],"k":0,"b":"Huruf dal yang diberi harakat fathah dibaca da."}]}
