@@ -104,4 +104,7 @@
 {"id":"f213b48fbc","j":"uraian","lv":3,"bab":"Animals Around Us","t":"Mention two animals from the list that have four legs!","k":"A cow and a goat. (atau kombinasi lain seperti cat/rabbit)"},
 {"id":"00248e6605","j":"uraian","lv":3,"bab":"Animals Around Us","t":"What is the difference between a bird and a fish in terms of where they move?","k":"A bird flies in the air, while a fish swims in the water."},
 {"id":"e7f246093a","j":"pg","lv":2,"bab":"My House","t":"There .... a pillow on the bed.","o":["do","are","is","am"],"k":2,"b":"Kata 'a pillow' menunjukkan benda tunggal sehingga menggunakan there is."},
-{"id":"0f77daf153","j":"pg","lv":3,"bab":"My House","t":"I want to sleep. I must go to the ....","o":["bedroom","living room","dining room","prayer room"],"k":0,"b":"Tempat untuk tidur adalah kamar tidur atau bedroom."}]}
+{"id":"0f77daf153","j":"pg","lv":3,"bab":"My House","t":"I want to sleep. I must go to the ....","o":["bedroom","living room","dining room","prayer room"],"k":0,"b":"Tempat untuk tidur adalah kamar tidur atau bedroom."},
+{"id":"56d063890e","j":"isian","lv":3,"bab":"My House","t":"I want to plant some flowers. I must go to the ....","k":["garden"],"b":"Tempat untuk menanam bunga adalah kebun atau garden."},
+{"id":"69d9aa6cb5","j":"pg","lv":2,"bab":"Animals Around Us","t":"A fish lives in the water. It can ....","o":["swim","jump","walk","fly"],"k":0,"b":"Ikan hidup di air dan memiliki kemampuan untuk berenang."},
+{"id":"6339ef540b","j":"isian","lv":1,"bab":"My House","t":"There are two .... in the living room.","k":["sofas","sofa"],"b":"Kata 'two' menunjukkan benda jamak sehingga menggunakan 'sofas'."}]}
