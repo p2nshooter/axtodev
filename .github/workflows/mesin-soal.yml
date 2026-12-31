@@ -1,0 +1,48 @@
+name: Bank soal yapida
+# Pemilik, 31 Des 2026: „Perintahin … AI apapun untuk membuat bank soal semua bidang, jgn sampe duplikate“ · „Cari yg bisa di mediabahari,
+# hubungkan lewat mediabahari“. Gemma gratis lewat pintu Media Bahari menulis soal dari buku pelajaran yapida.sch.id (repo alhuda), lalu
+# menjawabnya ulang; hanya yang cocok disimpan ke cabang bank-soal. Setiap putaran melanjutkan yang belum lengkap dan berhenti sendiri.
+on:
+  schedule: [{cron: '40 1,7,13,19 * * *'}]
+  workflow_dispatch:
+    inputs:
+      menit: {description: 'lama menulis', default: '320'}
+      hanya: {description: 'pola nama mapel, misal ^mi-4-ipas', default: ''}
+      sejajar: {description: 'permintaan bersamaan', default: '6'}
+      cabang: {description: 'cabang repo alhuda', default: 'main'}
+permissions: {contents: write}
+concurrency: {group: bank-soal, cancel-in-progress: false}
+jobs:
+  tulis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: p2nshooter/alhuda, ref: "${{ inputs.cabang || 'main' }}", path: .alhuda}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Soal yang sudah ada dan yang masih kurang
+        working-directory: .alhuda
+        run: npm ci --no-audit --no-fund --silent && npx tsx scripts/buat-soal.ts && npx tsx scripts/kebutuhan-soal.ts "$RUNNER_TEMP/kebutuhan.json"
+      - name: Bank yang sudah terkumpul
+        run: |
+          git fetch -q origin bank-soal 2>/dev/null && git worktree add -q -B bank-soal "$RUNNER_TEMP/bank" origin/bank-soal || {
+            git worktree add -q --detach "$RUNNER_TEMP/bank" && cd "$RUNNER_TEMP/bank" && git checkout -q --orphan bank-soal && git rm -rfq . ; }
+          mkdir -p "$RUNNER_TEMP/bank/bank"
+          cat > "$RUNNER_TEMP/simpan.sh" <<'S'
+          cd "$RUNNER_TEMP/bank" || exit 0
+          git add -A 'bank/*.json' && git add -f bank/.ringkas 2>/dev/null
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Bank soal: $(ls bank/*.json | wc -l) mapel"
+          git push -q origin HEAD:bank-soal && echo "tersimpan: $(cat bank/*.json | grep -o '"id":' | wc -l) soal"
+          S
+      - name: Tanda pintu mesin
+        run: bash ops/pintu.sh
+        env: {K: '${{ secrets.CLOUDFLARE_API_KEY }}'}
+      - name: Tulis dan periksa ulang
+        run: |
+          (while sleep 600; do bash "$RUNNER_TEMP/simpan.sh" || true; done) & jaga=$!
+          python3 mesin-soal/soal.py "$RUNNER_TEMP/kebutuhan.json" "$RUNNER_TEMP/bank/bank" "$MENIT" || kode=$?
+          kill $jaga; sleep 1; bash "$RUNNER_TEMP/simpan.sh"; exit ${kode:-0}
+        env: {MENIT: "${{ inputs.menit || '320' }}", HANYA: '${{ inputs.hanya }}', SEJAJAR: "${{ inputs.sejajar || '6' }}"}
