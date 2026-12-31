@@ -58,3 +58,9 @@ input,textarea,select{width:100%;font:inherit;color:inherit;background:var(--ker
 .atur[open] summary{color:inherit}
 .atur .borang{margin-top:4px}
 .contoh{border-top:1px solid var(--garis);margin-top:16px;padding-top:14px;max-width:560px}.contoh h3{font-size:17px}.contoh img{display:block;width:100%;height:auto;border-radius:10px;margin:10px 0}.contoh p{overflow-wrap:anywhere}
+/* direct link */
+.arah li{padding:12px 0;border-bottom:1px solid var(--garis)}.arah li:last-child{border:0}.arah li:target{background:color-mix(in srgb,var(--c2) 9%,transparent);box-shadow:0 0 0 8px color-mix(in srgb,var(--c2) 9%,transparent);border-radius:4px}
+.arah p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:8px}.arah p small{flex-basis:100%}.arah p a:hover{color:var(--aksen)}
+.arah form div,.arah-g div{display:flex;flex-wrap:wrap;gap:8px}.arah input[type=text],.arah-g input[type=text]{flex:1 1 220px;width:auto;min-width:0}
+.arah-g{margin:12px 0;padding:12px;border:1px solid var(--garis);border-radius:11px;background:var(--dasar)}.arah-g>b{display:block;margin-bottom:8px}
+@media(min-width:900px){.arah form{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr);gap:14px;align-items:center}.arah p{margin:0}}

@@ -131,6 +131,7 @@ async function jawab(req, env, ctx) {
   if (linked) return izin ? kembaliSosial(env, linked, u.searchParams) : halSambungan(SAMBUNG.linkedin);
   if (p.startsWith('/media/')) return await media(env, p) || new Response('Tidak ada', { status: 404, headers: { 'cache-control': 'public, max-age=60' } });
   if (p === '/lihat' && kirim) return lihat(req, env, ctx);
+  if (p === '/arah.json' && !kirim) return (await import('./arah.js')).arahJson(env); // direct link yang sedang menyala
   if (p === '/api/kabar') return (await import('./kabar.js')).langganan(req, env);
   if (p.startsWith('/api/karya/')) return (await import('./karya.js')).layanan(req, env, ctx, p, u);
   if (p.length > 1 && p.endsWith('/')) return pindah(p.replace(/\/+$/, '') + u.search || '/');
