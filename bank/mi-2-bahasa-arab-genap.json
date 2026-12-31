@@ -83,4 +83,6 @@
 {"id":"d4ba4c5b4f","j":"pg","lv":1,"bab":"Anggota Tubuh","t":"Kata أُذُنٌ dalam bahasa Indonesia memiliki arti ....","o":["mulut","hidung","telinga","mata"],"k":2,"b":"Kata أُذُنٌ dalam bahasa Arab berarti telinga."},
 {"id":"afb4c0aa61","j":"isian","lv":1,"bab":"Anggota Tubuh","t":"Bahasa Arab dari 'hidung' adalah ....","k":["أَنْفٌ"],"b":"Hidung dalam bahasa Arab disebut أَنْفٌ."},
 {"id":"b0b7454d4f","j":"isian","lv":2,"bab":"Anggota Tubuh","t":"Kata أَكْتُبُ dalam kalimat أَكْتُبُ بِالْيَدِ memiliki arti ....","k":["aku menulis","menulis"],"b":"Kata أَكْتُبُ adalah kata kerja yang berarti aku menulis."},
-{"id":"74c0226f24","j":"pg","lv":2,"bab":"Makanan dan Minuman","t":"Arti dari kata أُرِيدُ dalam kalimat أُرِيدُ أَنْ أَشْرَبَ الْمَاءَ adalah ....","o":["saya ingin","saya haus","saya makan","saya lapar"],"k":0,"b":"Kata أُرِيدُ berarti saya ingin."}]}
+{"id":"74c0226f24","j":"pg","lv":2,"bab":"Makanan dan Minuman","t":"Arti dari kata أُرِيدُ dalam kalimat أُرِيدُ أَنْ أَشْرَبَ الْمَاءَ adalah ....","o":["saya ingin","saya haus","saya makan","saya lapar"],"k":0,"b":"Kata أُرِيدُ berarti saya ingin."},
+{"id":"4f8587eab6","j":"pg","lv":2,"bab":"Makanan dan Minuman","t":"Arti dari kata عَطْشَانُ dalam kalimat أَنَا عَطْشَانُ adalah ....","o":["lelah","haus","lapar","kenyang"],"k":1,"b":"Kata عَطْشَانُ berarti haus."},
+{"id":"612c938037","j":"pg","lv":2,"bab":"Makanan dan Minuman","t":"Kata مَاءٌ dalam bahasa Indonesia berarti ....","o":["air","susu","madu","teh"],"k":0,"b":"Kata مَاءٌ dalam bahasa Indonesia berarti air."}]}

@@ -101,4 +101,10 @@
 {"id":"935b2ac77b","j":"pg","lv":3,"bab":"Shapes","t":"A slice of pizza usually has the shape of a ....","o":["rectangle","circle","triangle","square"],"k":2,"b":"Potongan pizza umumnya berbentuk segitiga."},
 {"id":"5f99ac3187","j":"uraian","lv":3,"bab":"Shapes","t":"What shape is a door usually? Answer in English!","k":"A door is usually a rectangle."},
 {"id":"66ad2edc25","j":"isian","lv":1,"bab":"My Clothes","t":"The English word for 'rok' is ....","k":["skirt"],"b":"Skirt adalah bahasa Inggris dari rok."},
-{"id":"7441681ac1","j":"isian","lv":2,"bab":"My Clothes","t":"We wear a ... on our head to go to the mosque.","k":["cap","peci"],"b":"Cap atau peci dipakai di kepala saat ke masjid."}]}
+{"id":"7441681ac1","j":"isian","lv":2,"bab":"My Clothes","t":"We wear a ... on our head to go to the mosque.","k":["cap","peci"],"b":"Cap atau peci dipakai di kepala saat ke masjid."},
+{"id":"25f04d38a7","j":"pg","lv":2,"bab":"Shapes","t":"Which shape is usually used to show love or affection?","o":["Circle","Heart","Square","Triangle"],"k":1,"b":"Bentuk hati atau heart digunakan untuk melambangkan kasih sayang."},
+{"id":"25c0384c9a","j":"jodoh","lv":1,"bab":"My Clothes","t":"Something we wear on our head to cover our hair (for girls)","k":"headscarf","b":"Headscarf adalah kerudung yang digunakan untuk menutup rambut."},
+{"id":"6489087c3c","j":"jodoh","lv":1,"bab":"My Clothes","t":"Something we wear on our legs (long pants)","k":"trousers","b":"Trousers adalah istilah bahasa Inggris untuk celana panjang."},
+{"id":"f3d46bba22","j":"isian","lv":2,"bab":"My Clothes","t":"I wear a ... to school. It is a long cloth for girls.","k":["skirt"],"b":"Skirt adalah rok yang biasanya dikenakan oleh siswi di sekolah."},
+{"id":"e84ea0d983","j":"jodoh","lv":1,"bab":"Shapes","t":"A shape with no corners","k":"circle","b":"Lingkaran adalah bentuk yang tidak memiliki sudut."},
+{"id":"82ebc75c28","j":"jodoh","lv":1,"bab":"Shapes","t":"A shape with five points","k":"star","b":"Bintang adalah bentuk yang memiliki lima sudut atau ujung."}]}
