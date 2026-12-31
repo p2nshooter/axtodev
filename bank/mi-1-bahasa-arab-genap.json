@@ -30,4 +30,9 @@
 {"id":"4e7ab12a26","j":"pg","lv":1,"bab":"Angka 1–10","t":"Kata خَمْسَةٌ dalam bahasa Indonesia artinya adalah ....","o":["empat","enam","tiga","lima"],"k":3,"b":"خَمْسَةٌ adalah kosakata bahasa Arab untuk angka lima."},
 {"id":"960a86db58","j":"pg","lv":2,"bab":"Angka 1–10","t":"Arti dari kata أَرْبَعَةٌ adalah ....","o":["dua","tiga","empat","lima"],"k":2,"b":"أَرْبَعَةٌ adalah kosakata bahasa Arab untuk angka empat."},
 {"id":"28e0c1d0be","j":"isian","lv":2,"bab":"Angka 1–10","t":"Arti dari kata تِسْعَةٌ adalah ....","k":["sembilan"],"b":"تِسْعَةٌ adalah kosakata bahasa Arab untuk angka sembilan."},
-{"id":"b73edd0f86","j":"isian","lv":2,"bab":"Angka 1–10","t":"Lengkapilah urutan berikut: وَاحِدٌ, اثْنَانِ, ....","k":["ثَلَاثَةٌ"],"b":"Setelah angka satu dan dua adalah angka tiga atau ثَلَاثَةٌ."}]}
+{"id":"b73edd0f86","j":"isian","lv":2,"bab":"Angka 1–10","t":"Lengkapilah urutan berikut: وَاحِدٌ, اثْنَانِ, ....","k":["ثَلَاثَةٌ"],"b":"Setelah angka satu dan dua adalah angka tiga atau ثَلَاثَةٌ."},
+{"id":"381c8e426c","j":"pg","lv":1,"bab":"Warna","t":"Kata أَبْيَضُ memiliki arti warna ....","o":["putih","hitam","merah","biru"],"k":0,"b":"Kata أَبْيَضُ berarti warna putih."},
+{"id":"5e6db83a2c","j":"pg","lv":2,"bab":"Angka 1–10","t":"Arti dari kata ثَلَاثَةٌ adalah ....","o":["tiga","dua","lima","empat"],"k":0,"b":"Kata thalaathah berarti angka tiga."},
+{"id":"30e588ddbb","j":"isian","lv":1,"bab":"Angka 1–10","t":"Bahasa Arab dari angka tiga adalah ....","k":["ثَلَاثَةٌ","thalaathah"],"b":"Angka tiga dalam bahasa Arab adalah thalaathah."},
+{"id":"a18c6085db","j":"pg","lv":2,"bab":"Angka 1–10","t":"Arti dari kata سِتَّةٌ adalah ....","o":["enam","delapan","tujuh","lima"],"k":0,"b":"Sittatun dalam bahasa Arab berarti enam."},
+{"id":"92ba62fa41","j":"pg","lv":2,"bab":"Warna","t":"Arti dari kata أَسْوَدُ adalah ....","o":["hijau","hitam","putih","merah"],"k":1,"b":"Kata أَسْوَدُ dalam bahasa Arab berarti warna hitam."}]}
