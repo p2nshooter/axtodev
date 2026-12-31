@@ -5,6 +5,10 @@
  *   arah.json (R2)     { at, s: { "mi.yapida.sch.id": { on, ke, at } }, x: [alamat Alhuda tambahan] }
  *   GET /arah.json     { at, a: { alamat: tujuan } }, hanya yang menyala. Dibaca Worker yapida.sch.id dan rubiy.de serta skrip kecil
  *                      di halaman website artikel; masing-masing yang mengalihkan, dan kembali biasa begitu dimatikan.
+ *
+ * Di halaman yang sama ada kunci login yapida.sch.id (pemilik: „1 tombol … untuk matiin semua username dan password“, „defoultnya
+ * matiin semua nya, sebelum sy nyalain“): arah.json { kunci: { on, at } }, dan daftar publiknya membawa kunci: true/false. Belum
+ * pernah disentuh berarti terkunci. Worker yapida yang menutup semua halaman masuk dan sesi yang sedang berjalan.
  */
 import { esc, ikon, json, waktu } from './alat.js';
 import { baca, lupakan, match } from './data.js';
@@ -27,10 +31,12 @@ const daftar = (d) => GRUP.map(([k, n, l, ket]) => [k, n, k === 'alhuda' ? [...l
 /** Berputar: mengikuti tujuannya kembali ke alamat yang sudah dilewati. */
 function berputar(s, h) { const lewat = new Set(); while (s[h]?.on) { if (lewat.has(h)) return true; lewat.add(h); h = hostDari(s[h].ke); } return false; }
 
+const tertutup = (d) => d.kunci?.on !== false;
+
 export async function arahJson(env) {
   const d = await baca(env, BERKAS, 10) || {}, a = {};
   for (const [h, x] of Object.entries(d.s || {})) if (x.on) a[h] = x.ke;
-  return json({ at: d.at || 0, a }, 200, { 'cache-control': 'public, max-age=30', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
+  return json({ at: d.at || 0, a, kunci: tertutup(d) }, 200, { 'cache-control': 'public, max-age=30', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
 }
 
 export async function isiArah(env, P) {
@@ -38,7 +44,8 @@ export async function isiArah(env, P) {
   const kolom = (v, l) => `<input name="ke" type="text" inputmode="url" list="tujuan" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(v)}" aria-label="${esc(l)}" required>`;
   const baris = ([h, n], k) => { const x = s[h] || {}, on = !!x.on; return `<li id="a-${esc(h)}"><form method="post" action="${P}/arah"><input type="hidden" name="h" value="${esc(h)}"><p><a href="https://${esc(h)}/" target="_blank" rel="noopener"><b>${esc(h)}</b></a><span class="lb ${on ? 'published' : ''}">${on ? 'Menyala' : 'Mati'}</span>${n ? `<small>${esc(n)}</small>` : ''}</p><div>${kolom(x.ke || AWAL, `Tujuan ${h}`)}${on ? '<button class="t garis" name="act" value="nyala">Ganti tujuan</button><button class="t bahaya" name="act" value="mati" formnovalidate>Matikan</button>' : '<button class="t" name="act" value="nyala">Nyalakan</button>'}${k === 'alhuda' && (d.x || []).includes(h) && !on ? '<button class="t garis" name="act" value="hapus" formnovalidate>Hapus baris</button>' : ''}</div></form></li>`; };
   const saran = [...new Set([AWAL, 'https://rubiy.de/', `https://${PUSAT}/`, ...Object.values(s).map((x) => x.ke)])].map((v) => `<option value="${esc(v)}"></option>`).join('');
-  return `<section class="kartu"><header><h2>Direct link</h2><span class="lb ${nyala ? 'published' : ''}">${nyala ? `${nyala} alamat menyala` : 'Semua mati'}</span></header><p class="redup">Nyalakan satu alamat, dan pengunjungnya langsung dibuka ke tujuan yang Anda tulis. Matikan, dan alamat itu kembali seperti biasa. Alamat lain tidak ikut berubah. Perubahan terasa paling lambat dua menit.</p>${d.at ? `<p class="redup">Terakhir diubah ${waktu(d.at, 'lengkap')}.</p>` : ''}</section><datalist id="tujuan">${saran}</datalist>
+  const t = tertutup(d), kunci = `<section class="kartu" id="kunci"><header><h2>Login yapida.sch.id</h2><span class="lb ${t ? '' : 'published'}">${t ? 'Mati' : 'Menyala'}</span></header><p class="redup">${t ? 'Semua username dan password yapida mati: pengurus, panitia, guru, siswa, dan super admin tidak bisa masuk, dan klik logo 3x tidak membuka apa pun. Link Pendaftaran siswa baru tetap terbuka.' : 'Semua akun yapida bisa masuk seperti biasa. Bila dimatikan, yang sedang masuk pun langsung berhenti.'}</p>${d.kunci?.at ? `<p class="redup">Terakhir diubah ${waktu(d.kunci.at, 'lengkap')}.</p>` : ''}<form method="post" action="${P}/arah">${t ? '<button class="t" name="act" value="buka" data-yakin="Nyalakan login untuk semua akun yapida?">Nyalakan login</button>' : '<button class="t bahaya" name="act" value="kunci" data-yakin="Matikan login semua akun yapida sekarang?">Matikan semua login</button>'}</form></section>`;
+  return `${kunci}<section class="kartu"><header><h2>Direct link</h2><span class="lb ${nyala ? 'published' : ''}">${nyala ? `${nyala} alamat menyala` : 'Semua mati'}</span></header><p class="redup">Nyalakan satu alamat, dan pengunjungnya langsung dibuka ke tujuan yang Anda tulis. Matikan, dan alamat itu kembali seperti biasa. Alamat lain tidak ikut berubah. Perubahan terasa paling lambat dua menit.</p>${d.at ? `<p class="redup">Terakhir diubah ${waktu(d.at, 'lengkap')}.</p>` : ''}</section><datalist id="tujuan">${saran}</datalist>
 ${g.map(([k, n, l, ket]) => { const on = l.filter(([h]) => s[h]?.on).length; return `<section class="kartu" id="g-${k}"><header><h2>${esc(n)}</h2><span class="lb ${on ? 'published' : ''}">${on} dari ${l.length} menyala</span></header><p class="redup">${ket}</p>${l.length > 1 ? `<form class="arah-g" method="post" action="${P}/arah"><input type="hidden" name="g" value="${k}"><b>Semua sekaligus</b><div>${kolom(AWAL, `Tujuan semua ${n}`)}<button class="t" name="act" value="nyala" data-yakin="Nyalakan direct link untuk ${l.length} alamat ${esc(n)}?">Nyalakan semua</button><button class="t garis" name="act" value="mati" formnovalidate>Matikan semua</button></div></form>` : ''}${k === 'artikel' ? `<details class="atur"${on ? ' open' : ''}><summary>Atur satu per satu</summary>` : ''}<ul class="arah">${l.map((x) => baris(x, k)).join('')}</ul>${k === 'artikel' ? '</details>' : ''}${k === 'alhuda' ? `<details class="atur"><summary>Tambah alamat Alhuda lain</summary><form class="arah-g" method="post" action="${P}/arah"><div><input name="h" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="nama.${PUSAT}" aria-label="Alamat baru" required><button class="t garis" name="act" value="tambah">${ikon('tambah')}Tambah</button></div></form></details>` : ''}</section>`; }).join('\n')}`;
 }
 
@@ -49,7 +56,9 @@ export async function aksiArah(env, f) {
     const o = await env.DATA.get(BERKAS), d = o ? await o.json() : {}, l = daftar(d), kini = new Date().toISOString(); d.s ||= {};
     const simpan = async (catat, ke) => { d.at = kini; const r = await env.DATA.put(BERKAS, JSON.stringify(d), { onlyIf: match(o?.etag) }); if (!r) return null; lupakan(BERKAS); return { catat, ke }; };
     let r;
-    if (act === 'tambah') {
+    if (act === 'kunci' || act === 'buka') {
+      d.kunci = { on: act === 'kunci', at: kini }; r = await simpan([act === 'kunci' ? 'mematikan login' : 'menyalakan login', PUSAT], '#kunci');
+    } else if (act === 'tambah') {
       if (!new RegExp(`^[a-z0-9-]{1,40}\\.${PUSAT.replace(/\./g, '\\.')}$`).test(h) || h.startsWith('pmbm.')) return { kabar: `Tulis alamat lengkapnya, misalnya nama.${PUSAT}.` };
       if (l[0][2].some(([y]) => y === h)) return { kabar: 'Alamat itu sudah ada di daftar.' };
       d.x = [...(d.x || []), h].slice(0, 40); r = await simpan(['menambah alamat direct link', h], `#a-${h}`);
