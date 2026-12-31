@@ -5,8 +5,8 @@ hubungkan lewat mediabahari“. Hanya model Gemma yang dipakai, supaya jatah har
 
   python3 soal.py <kebutuhan.json> <folder bank> <menit>
 
-Setiap soal ditulis dari bahan buku kelas yang sama, lalu dijawab ulang tanpa melihat kuncinya. Hanya yang jawabannya cocok, tidak kembar,
-dan memenuhi aturan paket yang disimpan. Hasilnya <folder>/<jenjang>-<kelas>-<mapel>-<semester>.json; putaran berikutnya melanjutkan.
+Setiap soal ditulis dari bahan buku kelas yang sama, dijawab ulang tanpa melihat kuncinya, lalu kunci dan pembahasannya diperiksa sekali lagi.
+Hanya yang jawabannya cocok, tidak kembar, dan memenuhi aturan paket yang disimpan. Hasilnya <folder>/<jenjang>-<kelas>-<mapel>-<semester>.json; putaran berikutnya melanjutkan.
 """
 import concurrent.futures as cf, hashlib, json, os, random, re, sys, threading, time, unicodedata
 from pathlib import Path
@@ -17,13 +17,16 @@ KEB, DIR, MENIT = sys.argv[1], Path(sys.argv[2]), float(sys.argv[3])
 SEJAJAR = int(os.environ.get("SEJAJAR") or 6)
 HANYA = re.compile(os.environ.get("HANYA") or ".")
 T0 = time.time(); SELESAI = T0 + MENIT * 60; pena.BATAS[0] = SELESAI - 60
-GEMMA = ("gemma-4-31b-it", "gemma-4-26b-a4b-it"); pena.KELAS["soal"] = GEMMA; pena.BANTU = ()
+GEMMA = ("gemma-4-31b-it", "gemma-4-26b-a4b-it"); pena.KELAS["soal"] = GEMMA; pena.KELAS["tinjau"] = GEMMA[::-1];   # yang meninjau sebisanya bukan model yang menulis
+pena.BANTU = ()
 DIR.mkdir(parents=True, exist_ok=True)
 gembok, hitung = threading.Lock(), {"minta": 0, "ditulis": 0, "disimpan": 0}
 tolak = {}
 
 ARAB = re.compile(r"[\u0600-\u06FF]")
 RUJUK = re.compile(r"\b(gambar|tabel|grafik|diagram|peta|bacaan|teks|paragraf|cerita|puisi)\b[^.?!]{0,40}\b(berikut|di samping|di atas|di bawah|tersebut|ini)\b|\b(bahan|materi) (di atas|tersebut)\b", re.I)
+RAGU = re.compile(r"\b(ralat|mari kita|gunakan soal|jika (opsi|pilihan)|(opsi|pilihan|jawaban) ([a-d]|yang ada)|tidak ada (di|dalam) (opsi|pilihan)|bahan (di atas|tersebut|yang diberikan))\b|\b(note|catatan|koreksi)\s*:|\?", re.I)
+ANGKA = re.compile(r"\d+(?:[.,]\d+)*")
 JEBAK = re.compile(r"\b(semua (jawaban )?(benar|salah)|(a|b|c|d) dan (a|b|c|d)( benar)?|tidak ada (jawaban )?yang benar)\b", re.I)
 
 
@@ -37,16 +40,21 @@ def mirip(a, b): return 0 if min(len(a), len(b)) < 4 else len(a & b) / len(a | b
 class Penjaga:
     """Soal kembar untuk satu mapel dan kelas, kedua semester bersama."""
     def __init__(self): self.t, self.k, self.g = set(), [], threading.Lock()
-    def catat(self, t):
-        with self.g: self.t.add(normal(t)); self.k.append(kata(t))
-    def kembar(self, t):
-        n, k = normal(t), kata(t)
-        with self.g: return n in self.t or any(mirip(k, x) >= .8 for x in self.k)
+    def catat(self, t, j=""):
+        with self.g: self.t.add(normal(t)); self.k.append((kata(t), normal(j)))
+    def kembar(self, t, j=""):   # kalimatnya sama, hampir sama, atau separuh sama dengan jawaban yang sama
+        n, k, j = normal(t), kata(t), normal(j)
+        with self.g: return n in self.t or any(mirip(k, x) >= (.5 if j and j == y else .8) for x, y in self.k)
+
+
+def jawabnya(x): return x["o"][x["k"]] if x["j"] == "pg" else x["k"][0] if x["j"] == "isian" else x["k"] if x["j"] == "jodoh" else ""
+def angka(s): return [y.replace(".", "").replace(",", ".").rstrip("0").rstrip(".") if "," in y else y.replace(".", "") for y in ANGKA.findall(s)]
 
 
 def periksa(x, bahan_arab):
     t = str(x.get("t") or "").strip(); j, k = x.get("j"), x.get("k")
-    if not 8 <= len(t) <= 420: return "panjang"
+    if not (2 if j == "jodoh" else 8) <= len(t) <= 420: return "panjang"
+    if RAGU.search(str(x.get("b") or "")): return "pembahasan ragu"
     if RUJUK.search(t): return "rujukan"
     if re.search(r"[<>{}\\]|\*\*|\ufffd", t): return "tanda"
     semua = " ".join([t, *(x.get("o") or []), *(k if isinstance(k, list) else [k] if isinstance(k, str) else []), str(x.get("b") or "")])
@@ -59,6 +67,8 @@ def periksa(x, bahan_arab):
         if not isinstance(k, int) or not 0 <= k <= 3: return "kunci"
         if any(JEBAK.search(y) for y in o): return "jebakan"
         if len(str(x.get("b") or "")) < 10: return "pembahasan"
+        hasil = re.findall(r"=\s*(?:Rp\s*)?(-?\d+(?:[.,]\d+)*)", x["b"])   # hitungan: hasil terakhir di pembahasan harus sama dengan kuncinya
+        if hasil and angka(o[k]) and angka(hasil[-1])[0] not in angka(o[k]): return "hitungan"
     elif j == "isian":
         if len(re.findall(r"\.{3,}|…", t)) != 1: return "titik"
         if not isinstance(k, list) or not k or any(not isinstance(y, str) or not y.strip() for y in k) or len(k[0].split()) > 4: return "isian"
@@ -95,7 +105,8 @@ ATURAN = """Aturan setiap soal:
 - lv: 1 mudah, 2 sedang, 3 sukar (penalaran atau penerapan). Kira-kira 3 mudah, 5 sedang, 2 sukar dari setiap 10.
 Bentuk baris:
 {"j":"pg","lv":2,"t":"Pokok soal ....","o":["pilihan","pilihan","pilihan","pilihan"],"k":0,"b":"Pembahasan satu kalimat."}
-   k = nomor pilihan yang benar, 0 sampai 3, letaknya diacak. Keempat pilihan sejenis dan panjangnya mirip, hanya satu yang benar.
+   k = nomor pilihan yang benar, 0 sampai 3, letaknya diacak. Keempat pilihan sejenis dan panjangnya mirip, hanya satu yang benar. Pada soal hitungan, hitung dulu hasilnya, baru tulis pilihannya.
+   b = penjelasan singkat mengapa kuncinya benar, tanpa ragu, tanpa menyebut huruf pilihan, tanpa catatan untuk diri sendiri.
 {"j":"isian","lv":1,"t":"Kalimat dengan satu bagian kosong ....","k":["jawaban","ejaan atau sebutan lain yang juga benar"],"b":"Pembahasan singkat."}
    Jawaban 1 sampai 3 kata, tidak muncul di kalimat soal, dan hanya ada satu kemungkinan jawaban.
 {"j":"jodoh","lv":1,"t":"Pernyataan pendek","k":"pasangannya, paling banyak 4 kata"}
@@ -106,6 +117,11 @@ Satu baris JSON untuk setiap nomor: {"n":1,"a":"jawaban","ok":true}
 - Soal isian: a = jawaban paling tepat, 1 sampai 3 kata.
 - Pasangan atau uraian yang jawabannya sudah ditulis: a = "ya" bila jawaban itu benar, "tidak" bila salah.
 - ok = false bila soalnya keliru, jawabannya lebih dari satu, tidak ada jawaban yang benar, tidak jelas, atau tidak sesuai kelasnya."""
+
+
+TINJAU = """Anda ketua tim penjamin mutu soal madrasah. Setiap soal di bawah sudah berisi kunci dan pembahasan. Cari yang SALAH.
+Sebuah soal salah bila: kuncinya keliru, ada pilihan lain yang juga benar, pembahasannya bertentangan dengan kunci atau keliru, faktanya tidak benar, hitungannya salah, istilahnya tidak lazim, bahasanya membingungkan, tidak sesuai ajaran Islam Ahlussunnah wal Jamaah, atau tidak pantas untuk anak seusianya.
+Kerjakan ulang setiap hitungan. Satu baris JSON untuk setiap nomor, tanpa kata lain: {"n":1,"benar":true}"""
 
 
 def cocok(a, k):
@@ -125,7 +141,8 @@ def tulis(d, bagian, minta, penjaga, sudah):
         with gembok: hitung["ditulis"] += 1
         if isinstance(x.get("k"), str) and x.get("j") == "isian": x["k"] = [x["k"]]
         if isinstance(x.get("k"), str) and x.get("j") == "pg" and x["k"].strip().upper()[:1] in "ABCD": x["k"] = "ABCD".index(x["k"].strip().upper()[0])
-        s = periksa(x, arab) or ("kembar" if penjaga.kembar(x["t"]) else None)
+        if isinstance(x.get("k"), list): x["k"] = list({normal(y): str(y).strip() for y in reversed(x["k"])}.values())[::-1]
+        s = periksa(x, arab) or ("kembar" if penjaga.kembar(x["t"], jawabnya(x)) else None)
         if s:
             with gembok: tolak[s] = tolak.get(s, 0) + 1
             continue
@@ -143,12 +160,21 @@ def tulis(d, bagian, minta, penjaga, sudah):
     for i, x in enumerate(baru, 1):
         y = jawab.get(i) or {}; a = str(y.get("a") or "").strip()
         benar = y.get("ok") is True and (a.upper()[:1] == "ABCD"[x["k"]] if x["j"] == "pg" else cocok(a, x["k"]) if x["j"] == "isian" else a.lower().startswith("ya"))
-        if not benar or penjaga.kembar(x["t"]):
-            with gembok: s = "jawaban ulang beda" if not benar else "kembar"; tolak[s] = tolak.get(s, 0) + 1
+        if benar: lolos.append(x)
+        else:
+            with gembok: tolak["jawaban ulang beda"] = tolak.get("jawaban ulang beda", 0) + 1
+    if not lolos: return []
+    baris = [f"{i}. {x['t']}" + ("\n" + "\n".join(f"{'ABCD'[y]}. {o}" for y, o in enumerate(x["o"])) if x["j"] == "pg" else "") + f"\nKunci: {'ABCD'[x['k']] + '. ' if x['j'] == 'pg' else ''}{jawabnya(x) or x['k']}" + (f"\nPembahasan: {x['b']}" if x.get("b") else "") for i, x in enumerate(lolos, 1)]
+    mutu = {int(y["n"]): y.get("benar") is True for y in baris_json(pena.tanya(TINJAU, f"{d['mapel']} ({d['ket']}) kelas {d['kelas']} {d['namaJenjang']}\n\n" + "\n\n".join(baris), n=len(lolos) * 25 + 200, suhu=.1, model="tinjau")) if str(y.get("n", "")).isdigit()}
+    simpan = []
+    for i, x in enumerate(lolos, 1):
+        s = "tinjauan mutu" if not mutu.get(i) else "kembar" if penjaga.kembar(x["t"], jawabnya(x)) else None
+        if s:
+            with gembok: tolak[s] = tolak.get(s, 0) + 1
             continue
-        penjaga.catat(x["t"])
-        lolos.append({"id": hashlib.sha1(normal(x["t"]).encode()).hexdigest()[:10], "j": x["j"], "lv": x["lv"] if x.get("lv") in (1, 2, 3) else 2, "bab": bagian["judul"][:80], "t": x["t"].strip(), **({"o": x["o"]} if x["j"] == "pg" else {}), "k": x["k"], **({"b": str(x["b"]).strip()[:400]} if x.get("b") else {})})
-    return lolos
+        penjaga.catat(x["t"], jawabnya(x))
+        simpan.append({"id": hashlib.sha1(normal(x["t"]).encode()).hexdigest()[:10], "j": x["j"], "lv": x["lv"] if x.get("lv") in (1, 2, 3) else 2, "bab": bagian["judul"][:80], "t": x["t"].strip(), **({"o": x["o"]} if x["j"] == "pg" else {}), "k": x["k"], **({"b": str(x["b"]).strip()[:400]} if x.get("b") else {})})
+    return simpan
 
 
 def kerjakan(d, penjaga):
@@ -186,7 +212,7 @@ def main():
         d["n"] = 0
         if f.exists():
             dipakai = {normal(t) for t in d["sudah"]}
-            for x in json.loads(f.read_text())["butir"]: p.catat(x["t"]); d["n"] += normal(x["t"]) not in dipakai
+            for x in json.loads(f.read_text())["butir"]: p.catat(x["t"], jawabnya(x)); d["n"] += normal(x["t"]) not in dipakai
     total = sum(sum(d["perlu"].values()) for d in daftar); ada = sum(d["n"] for d in daftar)
     kini = time.gmtime(time.time() + 30 * 86400).tm_mon < 7   # semester yang segera berjalan lebih dulu, lalu yang paling kosong
     daftar.sort(key=lambda d: (d["semester"] != ("genap" if kini else "ganjil"), d["n"], d["kelas"] * 7919 % 13))
