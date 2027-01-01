@@ -103,4 +103,5 @@
 {"id":"14f696d9ef","j":"isian","lv":2,"bab":"Cuaca","t":"Lawan kata dari cuaca panas (حَارٌّ) adalah ....","k":["بَارِدٌ","barid"],"b":"Lawan kata dari panas adalah dingin atau بَارِدٌ."},
 {"id":"c9749f6330","j":"jodoh","lv":1,"bab":"Olahraga","t":"أُحِبُّ","k":"aku suka"},
 {"id":"fa50318a85","j":"pg","lv":2,"bab":"Cuaca","t":"Jika seseorang bertanya 'كَيْفَ الْجَوُّ الْيَوْمَ؟', maka ia sedang menanyakan tentang ....","o":["warna langit","jenis olahraga","keadaan cuaca","suhu badan"],"k":2,"b":"Kalimat tersebut adalah ungkapan untuk menanyakan bagaimana cuaca hari ini."},
-{"id":"1ed91d41c7","j":"pg","lv":2,"bab":"Olahraga","t":"Jika seseorang sedang melakukan olahraga الْجَرْيُ, maka ia sedang melakukan kegiatan ....","o":["berenang","berlari","berkuda","memanah"],"k":1,"b":"الْجَرْيُ dalam bahasa Indonesia berarti lari."}]}
+{"id":"1ed91d41c7","j":"pg","lv":2,"bab":"Olahraga","t":"Jika seseorang sedang melakukan olahraga الْجَرْيُ, maka ia sedang melakukan kegiatan ....","o":["berenang","berlari","berkuda","memanah"],"k":1,"b":"الْجَرْيُ dalam bahasa Indonesia berarti lari."},
+{"id":"39d5067354","j":"jodoh","lv":1,"bab":"Cuaca","t":"كَيْفَ الْجَوُّ الْيَوْمَ؟","k":"bagaimana cuaca hari ini"}]}

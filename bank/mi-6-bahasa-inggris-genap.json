@@ -106,4 +106,5 @@
 {"id":"cf84fb6b5c","j":"uraian","lv":3,"bab":"My Dream","t":"Create a short conversation about a dream between two people!","k":"A: What do you want to be? B: I want to be a doctor."},
 {"id":"e1943e0f96","j":"isian","lv":2,"bab":"Celebrating Eid","t":"To ask for someone's pardon or mistake being excused, we ask for ....","k":["forgiveness"],"b":"Kata forgiveness berarti permohonan maaf."},
 {"id":"61b7ce7eaf","j":"isian","lv":2,"bab":"Celebrating Eid","t":"We ... our relatives during the Eid holiday last year.","k":["visited"],"b":"Karena ada keterangan waktu 'last year', maka menggunakan kata kerja bentuk lampau visited."},
-{"id":"d4d54290f1","j":"pg","lv":2,"bab":"My Dream","t":"A person who grows crops and plants rice in the field is a ....","o":["nurse","engineer","pilot","farmer"],"k":3,"b":"Seseorang yang menanam tanaman dan padi di sawah adalah seorang petani."}]}
+{"id":"d4d54290f1","j":"pg","lv":2,"bab":"My Dream","t":"A person who grows crops and plants rice in the field is a ....","o":["nurse","engineer","pilot","farmer"],"k":3,"b":"Seseorang yang menanam tanaman dan padi di sawah adalah seorang petani."},
+{"id":"b1ad8efd9f","j":"isian","lv":1,"bab":"Celebrating Eid","t":"The English word for 'memaafkan' is ....","k":["forgive"],"b":"Kata 'forgive' berarti memaafkan dalam bahasa Inggris."}]}

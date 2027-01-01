@@ -99,4 +99,11 @@
 {"id":"10d56a7af8","j":"uraian","lv":3,"bab":"My Family","t":"Write a simple sentence to introduce your grandmother!","k":"This is my grandmother."},
 {"id":"0a8f23793d","j":"isian","lv":2,"bab":"My Family","t":"Complete the phrase: 'This is my ...' (Ini adalah nenek saya).","k":["grandmother"],"b":"Grandmother adalah bahasa Inggris dari nenek."},
 {"id":"f76fa9b9d4","j":"uraian","lv":3,"bab":"My Family","t":"Translate the sentence 'I love my family' into Indonesian!","k":"Saya sayang keluarga saya."},
-{"id":"a31738a0c4","j":"isian","lv":2,"bab":"My Family","t":"The mother of my mother is my ....","k":["grandmother"],"b":"Ibu dari ibu adalah nenek."}]}
+{"id":"a31738a0c4","j":"isian","lv":2,"bab":"My Family","t":"The mother of my mother is my ....","k":["grandmother"],"b":"Ibu dari ibu adalah nenek."},
+{"id":"706d2a28d3","j":"jodoh","lv":1,"bab":"My Family","t":"Saudara laki-laki","k":"brother"},
+{"id":"6577eb9d60","j":"jodoh","lv":1,"bab":"My Family","t":"Saudara perempuan","k":"sister"},
+{"id":"1342709e92","j":"jodoh","lv":1,"bab":"My Family","t":"Bayi","k":"baby"},
+{"id":"88e1f92415","j":"jodoh","lv":1,"bab":"My Family","t":"Ibu","k":"mother"},
+{"id":"945fad1aed","j":"jodoh","lv":1,"bab":"My Family","t":"Ayah","k":"father"},
+{"id":"e31b98c26a","j":"jodoh","lv":1,"bab":"My Family","t":"Kakek","k":"grandfather"},
+{"id":"8d0890a1e1","j":"uraian","lv":3,"bab":"My Family","t":"Translate the sentence 'I love my mother and father' into Indonesian!","k":"Saya sayang ibu dan ayah saya."}]}
