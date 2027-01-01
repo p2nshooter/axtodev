@@ -98,4 +98,5 @@
 {"id":"fe16c77c12","j":"uraian","lv":3,"bab":"My Family","t":"How do you introduce your father in English?","k":"You can say, 'This is my father.'","b":"Ungkapan 'This is my father' adalah cara memperkenalkan ayah dalam bahasa Inggris."},
 {"id":"10d56a7af8","j":"uraian","lv":3,"bab":"My Family","t":"Write a simple sentence to introduce your grandmother!","k":"This is my grandmother."},
 {"id":"0a8f23793d","j":"isian","lv":2,"bab":"My Family","t":"Complete the phrase: 'This is my ...' (Ini adalah nenek saya).","k":["grandmother"],"b":"Grandmother adalah bahasa Inggris dari nenek."},
-{"id":"f76fa9b9d4","j":"uraian","lv":3,"bab":"My Family","t":"Translate the sentence 'I love my family' into Indonesian!","k":"Saya sayang keluarga saya."}]}
+{"id":"f76fa9b9d4","j":"uraian","lv":3,"bab":"My Family","t":"Translate the sentence 'I love my family' into Indonesian!","k":"Saya sayang keluarga saya."},
+{"id":"a31738a0c4","j":"isian","lv":2,"bab":"My Family","t":"The mother of my mother is my ....","k":["grandmother"],"b":"Ibu dari ibu adalah nenek."}]}
