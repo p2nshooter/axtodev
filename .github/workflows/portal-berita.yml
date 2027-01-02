@@ -33,7 +33,7 @@ jobs:
           printf data-v2 | openssl dgst -sha256 -hmac "$KUNCI_LAIN" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put KUNCI_DATA2 --project-name media-bahari
           printf mesin-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put MESIN --project-name media-bahari   # tanda pintu mesin, sama dengan ops/pintu.sh
           printf jam-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1 | tr -d '\n' > "$RUNNER_TEMP/jam"; npx -y wrangler@4.152.0 pages secret put JAM --project-name media-bahari < "$RUNNER_TEMP/jam"
-          jq -nc '{igt:env.IGT,ig:env.IG,ig2:env.IG2,pin:env.PIN,fbi:env.FBI,fbs:env.FBS,thi:env.THI,ths:env.THS,lii:env.LII,lis:env.LIS,lii2:env.LII2,lis2:env.LIS2,buf:env.BUF,pni:env.PNI,pns:env.PNS}|map_values((.//"")|gsub("^\\s+|\\s+$";""))' | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put SOSIAL --project-name media-bahari
+          jq -nc '{igt:env.IGT,ig:env.IG,ig2:env.IG2,pin:env.PIN,fbi:env.FBI,fbs:env.FBS,thi:env.THI,ths:env.THS,lii:env.LII,lis:env.LIS,lii2:env.LII2,lis2:env.LIS2,lii3:env.LII3,lis3:env.LIS3,buf:env.BUF,pni:env.PNI,pns:env.PNS}|map_values((.//"")|gsub("^\\s+|\\s+$";""))' | tr -d '\n' | npx -y wrangler@4.152.0 pages secret put SOSIAL --project-name media-bahari
         env:   # kunci akun sosial Media Bahari untuk autopost (src/sosial.js)
           KUNCI_LAIN: ${{ secrets.YOUTUBE_CLIENT_SECRET_MEDIABAHARI }}
           IGT: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
@@ -48,6 +48,8 @@ jobs:
           LIS: ${{ secrets.LINKEDIN_SECRET_ID_AXTO }}
           LII2: ${{ secrets.LINKEDIN_CLIENT_ID_XAA }}
           LIS2: ${{ secrets.LINKEDIN_SECRET_ID_XAA }}
+          LII3: ${{ secrets.LINKEDIN_CLIENT_ID_MSDIA }}
+          LIS3: ${{ secrets.LINKEDIN_SECRET_ID_MSDIA }}
           BUF: ${{ secrets.BUFFER_API_KEY }}
           PNI: ${{ secrets.PINTEREST_APP_ID }}
           PNS: ${{ secrets.PINTEREST_APP_SECRET }}

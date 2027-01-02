@@ -39,10 +39,11 @@ export const KANAL = {
   th3: { nama: 'Threads', i: 'th', akun: '@mediabahari', on: 1, bs: '', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 1, puncak: 100, tagar: 1, ptagar: 1, kunci: 'threads3' },
   x: { nama: 'X', i: 'ex', akun: '@media_bahari', on: 1, bs: 'en', maks: 16, jeda: 80, dari: 0, sampai: 24, v: 0, puncak: 30, tagar: 3, ptagar: 5 },
   pin: { nama: 'Pinterest', i: 'pin', akun: '', on: 1, bs: 'en', maks: 24, jeda: 40, dari: 0, sampai: 24, v: 0, puncak: 50, tagar: 10, ptagar: 20, tombol: 'pinterest' },
-  // tiga sambungan (pemilik, 30 Des 2026: „biar banyak yg ke posting“): dua lewat aplikasi LinkedIn sendiri, satu lewat Buffer. Beritanya tidak pernah sama, jadi boleh juga ketiganya memakai satu akun
+  // sambungan LinkedIn (pemilik, 30 Des 2026: „biar banyak yg ke posting“): lewat aplikasi LinkedIn sendiri (axto, xaa, dan msdia sejak 2 Jan 2027) dan satu lewat Buffer. Beritanya tidak pernah sama, jadi boleh juga semuanya memakai satu akun
   li: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan pertama', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin' },
   li2: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan kedua', on: 1, bs: '', maks: 3, jeda: 240, dari: 7, sampai: 21, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin2' },
   li3: { nama: 'LinkedIn', i: 'li', akun: 'Lewat Buffer', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10 },
+  li4: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan MSDIA', on: 1, bs: '', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin3' },
   tt: { nama: 'TikTok', i: 'tt', akun: '', on: 1, bs: '', maks: 4, jeda: 180, dari: 7, sampai: 22, v: 1, puncak: 10, tagar: 5, ptagar: 5, tombol: 'tiktok' },
 };
 /** Kanal sebuah Halaman Facebook lain: „f“ dan nomor Halamannya. Mati sampai pemiliknya menyalakannya. */
@@ -57,6 +58,7 @@ const IZIN = {
   threads: ['https://threads.com/oauth/authorize', `${T}/oauth/access_token`, 'threads_basic,threads_content_publish', 'thi', 'ths'],
   linkedin: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii', 'lis'],
   linkedin2: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii2', 'lis2'],
+  linkedin3: ['https://www.linkedin.com/oauth/v2/authorization', 'https://www.linkedin.com/oauth/v2/accessToken', 'openid profile w_member_social', 'lii3', 'lis3'],
   pinterest: ['https://www.pinterest.com/oauth/', `${PIN}/oauth/token`, 'boards:read,boards:write,pins:read,pins:write,user_accounts:read', 'pni', 'pns'],
   tiktok: ['https://www.tiktok.com/v2/auth/authorize/', 'https://open.tiktokapis.com/v2/oauth/token/', 'user.info.basic,video.upload', 'tti', 'tts'],
 };
@@ -65,9 +67,9 @@ const IZIN_KOMENTAR = 'pages_manage_engagement,pages_read_user_content';
 /** Halaman Media Bahari (facebook.com/media.bahari): nomor Halaman dan nomor profilnya; Halaman lain tidak pernah dipakai. */
 const HALAMAN_FB = ['1515930731606160', '61598275736228'], cariHalaman = (l) => l.find((x) => HALAMAN_FB.includes(String(x.id))) || l.find((x) => /^media\s*bahari$/i.test((x.name || '').trim())), 
   // alamat kembali yang terdaftar di aplikasi Meta (pemilik, 29 Des 2026); yang kedua dicoba lewat „Jalur lain“ bila yang pertama ditolak. Sambungan yang diminta diketahui dari state-nya
-  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['axto'], linkedin2: ['xaa'], pinterest: ['mb', 'en'], tiktok: ['tiktok'] },
-  // aplikasi Pinterest, TikTok, dan kedua aplikasi LinkedIn pemilik mendaftarkan alamat di situs ini sendiri (index.js menangkapnya)
-  alamatKembali = (j) => ({ mb: 'https://mediabahari.id/pinterest/callback', en: 'https://mediabahari.id/en', tiktok: 'https://mediabahari.id/tiktok/callback', axto: 'https://mediabahari.id/linked/axto/callback', xaa: 'https://mediabahari.id/linked/xaa/callback' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
+  JALUR = { facebook: ['instagram', 'facebook'], threads: ['threads', 'instagram'], linkedin: ['axto'], linkedin2: ['xaa'], linkedin3: ['msdia'], pinterest: ['mb', 'en'], tiktok: ['tiktok'] },
+  // aplikasi Pinterest, TikTok, dan ketiga aplikasi LinkedIn pemilik mendaftarkan alamat di situs ini sendiri (index.js menangkapnya)
+  alamatKembali = (j) => ({ mb: 'https://mediabahari.id/pinterest/callback', en: 'https://mediabahari.id/en', tiktok: 'https://mediabahari.id/tiktok/callback', axto: 'https://mediabahari.id/linked/axto/callback', xaa: 'https://mediabahari.id/linked/xaa/callback', msdia: 'https://mediabahari.id/linked/msdia/callback' })[j] || `https://aisign.my.id/oauth/${j}/callback`;
 export const kembaliDari = (p, r = 0) => alamatKembali(JALUR[p][r] || JALUR[p][0]);
 const LANJUT = { '': 'Baca selengkapnya di mediabahari.id', en: 'Read the full story at mediabahari.id', es: 'Lea la nota completa en mediabahari.id', zh: '阅读全文：mediabahari.id', ar: 'اقرأ الخبر كاملاً في mediabahari.id', hi: 'पूरी ख़बर पढ़ें: mediabahari.id' };
 const TONTON = { '': 'Tonton di mediabahari.id', en: 'Watch at mediabahari.id', es: 'Véalo en mediabahari.id', zh: '观看：mediabahari.id', ar: 'شاهد على mediabahari.id', hi: 'यहाँ देखें: mediabahari.id' };
@@ -246,6 +248,7 @@ const KIRIM = {
     return pinBuffer(a, x, teks);
   },
   li: (a, x, teks) => linkedin(a, a.S.linkedin, x, teks), li2: (a, x, teks) => linkedin(a, a.S.linkedin2, x, teks),
+  li4: (a, x, teks) => linkedin(a, a.S.linkedin3, x, teks),
   li3: (a, x, teks) => lewatBuffer(a, 'LinkedIn', 'linkedin', ['gh', 'r2'], { text: teks, metadata: { linkedin: { linkAttachment: { url: x.url, title: potong(x.t, 190) } } } }, 'Sambungkan akun LinkedIn di publish.buffer.com; sesudah itu berangkat sendiri'),
   // kartu berita di X dibuat X sendiri dari tautannya
   x: (a, x, teks) => lewatBuffer(a, 'X', 'twitter', ['r2', 'gh'], { text: teks, metadata: { twitter: { isAiGenerated: true } } }, 'Sambungkan akun X di publish.buffer.com; sesudah itu berangkat sendiri'),
@@ -259,7 +262,7 @@ export async function simpanApp(env, id, rahasia) { return [id, rahasia].every((
 /** Nama sambungan sebuah kanal di kunci/sosial.json; kosong bila kuncinya dari pengaturan GitHub. */
 const laci = (a) => a?.tombol || a?.kunci || '', sambungan = (a, S) => (a?.hlm ? S.halaman?.[a.hlm] : S[laci(a)]);
 const hidup = (t) => !!t?.token && !(t.habis < Date.now());
-export const tersambung = (k, R, S) => HAL.test(k) ? !!S.halaman?.[k.slice(1)]?.token : ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), th2: !!S.threads2?.token && !(S.threads2.habis < Date.now()), th3: !!S.threads3?.token && !(S.threads3.habis < Date.now()), pin: !!S.pinterest?.token, tt: !!(S.buffertt?.token || S.tiktok?.token), li: hidup(S.linkedin), li2: hidup(S.linkedin2), li3: !!(R.buf || S.buffer?.token), x: !!(R.buf || S.buffer?.token) })[k];
+export const tersambung = (k, R, S) => HAL.test(k) ? !!S.halaman?.[k.slice(1)]?.token : ({ fb: !!S.facebook?.token, ig: !!(R.igt && R.ig), ig2: !!(R.igt && R.ig2), ig3: !!S.instagram?.token && !(S.instagram.habis < Date.now()), th: !!S.threads?.token && !(S.threads.habis < Date.now()), th2: !!S.threads2?.token && !(S.threads2.habis < Date.now()), th3: !!S.threads3?.token && !(S.threads3.habis < Date.now()), pin: !!S.pinterest?.token, tt: !!(S.buffertt?.token || S.tiktok?.token), li: hidup(S.linkedin), li2: hidup(S.linkedin2), li3: !!(R.buf || S.buffer?.token), li4: hidup(S.linkedin3), x: !!(R.buf || S.buffer?.token) })[k];
 /** Alasan sebuah kanal belum memposting sekarang; kosong = gilirannya tiba. minta = diminta dari portal: jarak, jam, dan jatah tidak dihitung. */
 export function halangan(k, a, st = {}, R = {}, S = {}, kini = Date.now(), minta = false) {
   if (!tersambung(k, R, S)) return 'sambung'; if (st.w) return ''; if (minta) return '';
@@ -281,7 +284,7 @@ export async function ringkasan(env) {
 async function bahan(env, asal, k, a, st, semua = {}, klaim = new Set()) {
   const bs = a.bs, sudah = new Set(st.sudah || []), kini = Date.now(), umur = (d) => (kini - Date.parse(d)) / JAM, hal = HAL.test(k), fbLain = hal || k === 'fb' ? Object.entries(semua).filter(([y]) => y !== k && (y === 'fb' || HAL.test(y))) : [];
   if (hal) for (const [y, z] of fbLain) if (HAL.test(y)) for (const c of z.sudah || []) sudah.add(c);
-  if (LI.test(k)) for (const [y, z] of Object.entries(semua)) if (y !== k && LI.test(y)) for (const c of z.sudah || []) sudah.add(c);   // tiga sambungan LinkedIn, beritanya selalu lain
+  if (LI.test(k)) for (const [y, z] of Object.entries(semua)) if (y !== k && LI.test(y)) for (const c of z.sudah || []) sudah.add(c);   // semua sambungan LinkedIn, beritanya selalu lain
   const dekat = (c) => fbLain.some(([, z]) => kini - (z.lalu?.[c] || 0) < 3 * JAM), ambil = (c) => { const n = `${hal || k === 'fb' ? 'fb' : LI.test(k) ? 'li' : k} ${c}`; return klaim.has(n) ? false : !!klaim.add(n); }, T = aturanTopik(a.topik);
   if (k === 'tt' || (a.v && kini - (st.vt || 0) > (hal ? 6 : 2) * JAM)) {
     const v = ((await baca(env, 'video/daftar.json', 60))?.a || []).find((x) => x.f && umur(x.d) < 72 && !sudah.has(`v-${x.id}`) && (k === 'fb' || x.p) && (!hal || cocokTopik(a.topik, x)) && !dekat(`v-${x.id}`) && ambil(`v-${x.id}`));
