@@ -100,3 +100,5 @@ jobs:
           for p in / /en /tentang /info-bahari /ads.txt /feed.json /feed.xml /sitemap.xml /news-sitemap.xml /robots.txt /manifest.webmanifest /sw.js /aset/logo.png; do curl -s -o /dev/null -w "%{http_code} mediabahari.id$p\n" "https://mediabahari.id$p"; done
           curl -s -o /dev/null -w "%{http_code} alamat lama -> %{redirect_url}\n" https://media-bahari.pages.dev/nasional
           curl -s -o /dev/null -w "%{http_code} www -> %{redirect_url}\n" https://www.mediabahari.id/
+          TANDA=$(printf mesin-v1 | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_KEY" -r | cut -d' ' -f1); echo "::add-mask::$TANDA"
+          echo "portal website artikel: $(curl -s -m 30 -X POST -H "authorization: Bearer $TANDA" -H 'content-type: application/json' -d '{"act":"situs-cek"}' https://media-bahari.pages.dev/api/mesin)"

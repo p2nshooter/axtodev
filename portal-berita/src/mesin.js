@@ -13,6 +13,7 @@
  *   sambung   simpan token sebuah kanal autopost · denyut   satu denyut autopost (sosial.js), cadangan bila jam Cloudflare diam
  *   tulis     satu permintaan ke model bahasa (pena.js) · kunci-ai   simpan semua kunci dari satu teks atau berkas · kunci-cek   jumlahnya, dan uji satu penyedia
  *   meja-daftar · meja-hasil · meja-sunting · meja-cabut   koreksi dan hak jawab pembaca (meja.js) untuk mesin-berita/meja.py
+ *   situs-cek   berapa website artikel yang portalnya menjawab (situs-artikel.js)
  *   PUT /api/mesin/berkas?k=   simpan gambar atau berkas indeks langsung dari alirannya
  */
 import { buangLama } from './pengunjung.js';
@@ -137,6 +138,7 @@ export async function mesin(req, env, ctx, u, asal) {
   if (b.act === 'li-buffer') return json({ ok: true, ...await cekLinkedinBuffer(env) });
   if (b.act === 'kunci-ai') return json(b.berkas ? await simpanBerkas(env, b.nama, await new Response(new Blob([unb64(b.berkas)]).stream().pipeThrough(new DecompressionStream('gzip'))).text(), b.asal) : await simpanTeks(env, b.k, b.asal, b.bebas === true));
   if (b.act === 'model') return json({ ok: true, m: await daftarModel(env) });
+  if (b.act === 'situs-cek') return json({ ok: true, situs: await (await import('./situs-artikel.js')).cekSitus(env) });
   if (b.act === 'kunci-cek') { const d = await daftarKunci(env), uji = b.uji ? await ujiKunci(env, String(b.uji)) : undefined; return json({ ok: true, uji, kunci: Object.fromEntries(Object.entries(uji ? await daftarKunci(env) : d).map(([p, l]) => [p, { jumlah: l.length, ditolak: l.filter((x) => x.m).length, hidup: l.filter((x) => x.u && !x.m).length }])) }); }
   if (b.act === 'karya') return json(await tambah(env, b.l || []));
   if (b.act === 'karya-pasang') return json(await pasang(env, String(b.alamat || '')));
