@@ -19,6 +19,7 @@ def susun_suara(n):
         s = a.get("awal", 0.45); a["gel"] = []
         for k in a.get("kalimat", []):
             x, d = suara.ucap(k["t"], k.get("v", suara.PEREMPUAN), k.get("cepat", 1.06)); k["m"], k["d"] = s, d; a["gel"].append((s, x)); s += d + k.get("jeda", 0.26)
+            if k.get("ajak"): a["denting"] = [k["m"]]
         a["lama"] = max(a.get("paling", 0), s + a.get("akhir", 0.5)) if a.get("kalimat") else a["lama"]; a["n"] = round(a["lama"] * FPS); a["lama"] = a["n"] / FPS
     return n
 
@@ -53,6 +54,19 @@ def keras(berkas):
     t = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(berkas), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr; return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", t)[-1])
 
 
+# ── ajakan subscribe ─────────────────────────────────────────────────────────────────────────────────────────────────
+def tombol(tegak):
+    """Tombol SUBSCRIBE berlonceng di adegan penutup."""
+    u, tempat = (60, "left:0;right:0;top:1272px;text-align:center") if tegak else (46, "left:120px;top:640px")
+    lonceng = f'<svg viewBox="0 0 24 24" width="{u}" height="{u}" fill="#fff"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>'
+    return f'<div class="a" style="{tempat}"><span style="display:inline-flex;align-items:center;gap:{u // 3}px;background:#e62117;border-radius:999px;padding:{u // 2}px {u}px;font-size:{u}px;font-weight:800;letter-spacing:.04em;box-shadow:0 14px 40px rgba(3,12,30,.45)">{lonceng}SUBSCRIBE</span><div class="bayang" style="font-size:{int(u * .62)}px;font-weight:700;margin-top:{u // 2}px">@mediabahari · gratis</div></div>'
+
+
+def kartu_ajakan(atas, emas, bawah):
+    baris = lambda x, warna: f'<div class="bayang" data-muat="110" style="font-size:86px;font-weight:800;line-height:1.14;letter-spacing:-.02em;color:{warna}">{esc(x)}</div>'
+    return f'<div class="a" style="left:60px;right:60px;top:980px;text-align:center">{baris(atas, "#fff")}{baris(emas, EMAS)}<div class="bayang" style="font-size:40px;font-weight:600;margin-top:30px">{esc(bawah)}</div></div>'
+
+
 # ── lapisan tulisan ──────────────────────────────────────────────────────────────────────────────────────────────────
 def lapisan(n, meja):
     l, t = meja.l, meja.t; tegak = t > l
@@ -77,8 +91,11 @@ def lapisan(n, meja):
             baris = "".join(f'<div style="display:grid;grid-template-columns:1.55fr .5fr 1.2fr 1fr;align-items:center;gap:20px;padding:14px 40px;border-top:2px solid #e4ebf4;font-size:33px;font-weight:700"><span>{esc(x["n"])} <small style="font-weight:600;color:#5a6677;font-size:26px">{esc(x["k"])}</small></span><span style="font-size:42px;font-weight:800">{x["s"]}°</span><span style="font-weight:600">{esc(x["w"])}</span><span style="font-weight:600;color:#1673b0">{x["a"]} km/jam</span></div>' for x in a["pel"])
             P("papan", f'<div class="a" style="left:96px;top:60px">{bug(30)}</div><div class="a bayang" style="left:96px;top:142px;font-size:62px;font-weight:800;letter-spacing:-.02em">{esc(a["t"])}</div><div class="a" style="right:96px;top:158px;font-size:32px;font-weight:700">{esc(a["edisi"])}</div><div class="a kartu" style="left:96px;right:96px;top:244px"><div style="display:grid;grid-template-columns:1.55fr .5fr 1.2fr 1fr;gap:20px;padding:18px 40px;background:{BIRU};color:#fff;font-size:26px;font-weight:800;letter-spacing:.05em"><span>PELABUHAN</span><span>SUHU</span><span>CUACA</span><span>ANGIN</span></div>{baris}</div><div class="a bayang" style="left:96px;bottom:30px;font-size:22px;font-weight:600">Sumber: BMKG</div>')
         if j == "tutup":
-            if tegak: P("isi", f'<div class="a" style="left:80px;right:80px;top:1010px;text-align:center"><div style="font-size:74px;font-weight:800;line-height:1.12;letter-spacing:-.02em" class="bayang">Baca lengkapnya di</div><div style="font-size:92px;font-weight:800;color:{EMAS};margin-top:16px" class="bayang">mediabahari.id</div><div style="font-size:36px;font-weight:600;margin-top:44px;opacity:.92">Ikuti untuk kabar berikutnya</div></div><div class="a" style="left:80px;right:80px;bottom:330px;text-align:center;font-size:26px;font-weight:600;opacity:.8">Suara dan ilustrasi dibuat dengan AI</div>')
-            else: P("isi", f'<div class="a" style="left:120px;top:250px;width:1000px"><div>{bug(48)}</div><div style="font-size:74px;font-weight:800;line-height:1.12;letter-spacing:-.02em;margin-top:56px" class="bayang">Baca berita lengkapnya di <span style="color:{EMAS}">mediabahari.id</span></div><div style="font-size:36px;font-weight:600;margin-top:34px;line-height:1.45;opacity:.95">Berlangganan agar tidak ketinggalan kabar setiap hari.</div></div><div class="a" style="left:120px;bottom:44px;font-size:24px;font-weight:600;opacity:.82">Suara dan ilustrasi dalam video ini dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.</div>')
+            ajak = a.get("ajak"); ikut = "" if ajak else '<div style="font-size:36px;font-weight:600;margin-top:44px;opacity:.92">Ikuti untuk kabar berikutnya</div>'; langgan = "" if ajak else '<div style="font-size:36px;font-weight:600;margin-top:34px;line-height:1.45;opacity:.95">Berlangganan agar tidak ketinggalan kabar setiap hari.</div>'
+            if ajak: P("tombol", tombol(tegak))
+            if a.get("kartu"): P("isi", kartu_ajakan(*a["kartu"]))
+            elif tegak: P("isi", f'<div class="a" style="left:80px;right:80px;top:1010px;text-align:center"><div style="font-size:74px;font-weight:800;line-height:1.12;letter-spacing:-.02em" class="bayang">Baca lengkapnya di</div><div style="font-size:92px;font-weight:800;color:{EMAS};margin-top:16px" class="bayang">mediabahari.id</div>{ikut}</div><div class="a" style="left:80px;right:80px;bottom:330px;text-align:center;font-size:26px;font-weight:600;opacity:.8">Suara dan ilustrasi dibuat dengan AI</div>')
+            else: P("isi", f'<div class="a" style="left:120px;top:250px;width:1000px"><div>{bug(48)}</div><div style="font-size:74px;font-weight:800;line-height:1.12;letter-spacing:-.02em;margin-top:56px" class="bayang">Baca berita lengkapnya di <span style="color:{EMAS}">mediabahari.id</span></div>{langgan}</div><div class="a" style="left:120px;bottom:44px;font-size:24px;font-weight:600;opacity:.82">Suara dan ilustrasi dalam video ini dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.</div>')
         a["kap"] = []
         for q, k in enumerate(a.get("kalimat", [])):
             if k.get("tanpa_teks") or a["j"] in ("tutup", "pembuka"): continue
@@ -168,12 +185,13 @@ def g_cuaca(a, L, l, t):
 
 
 def g_tutup(a, L, l, t):
-    D = a["lama"]; tegak = t > l
+    D = a["lama"]; tegak = t > l; muncul = next((k["m"] for k in a.get("kalimat", []) if k.get("ajak")), 0.4)
     for i in a["r"]:
         s = i / FPS; f = laut(l, t, s + 5, 0.26)
         if tegak: bola(f, l // 2, int(t * 0.30), int(l * 0.31), -1.95 - 0.5 + 0.22 * s)
         else: bola(f, int(l * 0.79), int(t * 0.43), int(t * 0.27), -1.95 - 0.5 + 0.12 * s)
         p = keluar((s - 0.2) / 0.6); L("isi").ke(f, dy=30 * (1 - p), k=p)
+        if a.get("ajak"): q = keluar((s - muncul) / 0.45); L("tombol").ke(f, dy=60 * (1 - q), k=q)
         if s < 0.32 and not tegak: f = sapu(f, s / 0.32, True)
         elif s < 0.25: f = cv2.addWeighted(f, s / 0.25, np.full_like(f, 20), 1 - s / 0.25, 0)
         if s > D - 0.5: f = (f * max(0.0, (D - s) / 0.5)).astype("uint8")

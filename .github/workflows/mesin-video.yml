@@ -3,12 +3,13 @@ name: Juru video Media Bahari
 # di mediabahari.id. Naskahnya dari berita yang sudah tayang (sumber dicantumkan), dibacakan model suara terbuka, digambar di runner ini.
 #   kabar    edisi panjang 16:9, pagi dan malam      pendek   video tegak dari berita terhangat
 #   sampul   pasang gambar sampul di video lama yang belum memakainya
+#   ajakan   video pendek ajakan subscribe (YouTube saja)
 #   bersih   versi tanpa tanda air untuk pembeli karyanya (jumlah = id video)
 run-name: "Juru video: ${{ inputs.jenis || 'pendek' }}"   # dibaca ops/jam.mjs, yang juga mengatur waktunya
 on:
   workflow_dispatch:
     inputs:
-      jenis: {description: 'jenis video', type: choice, options: [pendek, kabar, bersih, sampul], default: pendek}
+      jenis: {description: 'jenis video', type: choice, options: [pendek, kabar, bersih, sampul, ajakan], default: pendek}
       jumlah: {description: 'berapa video pendek; untuk bersih: id videonya', default: '1'}
       unggah: {description: 'unggah ke YouTube', type: boolean, default: true}
 permissions: {contents: read, id-token: write}   # id-token: bukti diri untuk pintu penulis (mesin-berita/pena.py)

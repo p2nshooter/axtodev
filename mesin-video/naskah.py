@@ -114,7 +114,7 @@ def naskah_kabar(pilih, kini, cuaca=None, nama="Kabar Bahari"):
               {"j": "lambang", "lama": 3.4, "edisi": f"{tgl} · {salam(kini.hour).replace('Selamat ', 'Edisi ')}"}]
     for i, (a, n) in enumerate(N): adegan.append({"j": "berita", "no": i + 1, "dari": len(N), "slug": a["slug"], "t": a["t"], "c": a["c"], "i": a["gambar"], "fakta": n["fakta"], "sumber": sumber_singkat(a), "oleh": n["oleh"], "awal": 0.6, "akhir": 0.75, "kalimat": [{"t": k, "v": PEREMPUAN if i % 2 == 0 else LELAKI} for k in n["kalimat"]]})
     if cuaca: adegan.append(cuaca)
-    adegan.append({"j": "tutup", "awal": 0.4, "akhir": 1.6, "kalimat": [{"t": f"Demikian {nama} hari ini. Berita lengkap dan sumbernya ada di mediabahari titik i d.", "v": PEREMPUAN}, {"t": "Terima kasih sudah menonton, sampai jumpa.", "v": LELAKI}]})
+    adegan.append({"j": "tutup", "ajak": True, "awal": 0.4, "akhir": 1.6, "kalimat": [{"t": f"Demikian {nama} hari ini. Berita lengkap dan sumbernya ada di mediabahari titik i d.", "v": PEREMPUAN}, {"t": "Jangan lupa subscribe Media Bahari, supaya tidak ketinggalan kabar berikutnya.", "v": PEREMPUAN, "ajak": True}, {"t": "Terima kasih sudah menonton, sampai jumpa.", "v": LELAKI}]})
     return {"jenis": "kabar", "adegan": adegan}
 
 
@@ -122,7 +122,18 @@ def naskah_pendek(a):
     n = narasi(a, 92); k = n["kait"] or judul_pendek(a["t"]); isi = n["kalimat"]
     if mirip(k, isi[0]) > 0.85: isi = isi if len(isi) < 4 else isi[1:]
     return {"jenis": "pendek", "adegan": [{"j": "berita", "no": 1, "dari": 1, "slug": a["slug"], "t": a["t"], "kait": k, "c": a["c"], "i": a["gambar"], "fakta": [], "sumber": sumber_singkat(a, 2), "oleh": n["oleh"], "awal": 0.15, "akhir": 0.35, "kalimat": [{"t": k + ".", "v": PEREMPUAN, "cepat": 1.08, "tanpa_teks": True, "jeda": 0.3}, *({"t": x, "v": PEREMPUAN, "cepat": 1.12, "jeda": 0.2} for x in isi)]},
-                                             {"j": "tutup", "awal": 0.25, "akhir": 0.9, "kalimat": [{"t": "Baca lengkapnya di mediabahari titik i d.", "v": PEREMPUAN, "cepat": 1.08}]}]}
+                                             {"j": "tutup", "ajak": True, "awal": 0.25, "akhir": 0.9, "kalimat": [{"t": "Baca lengkapnya di mediabahari titik i d.", "v": PEREMPUAN, "cepat": 1.08}, {"t": "Jangan lupa subscribe Media Bahari, ya!", "v": PEREMPUAN, "cepat": 1.08, "ajak": True}]}]}
+
+
+def naskah_ajakan():
+    """Video pendek ajakan subscribe: empat kartu, tombolnya muncul di kartu terakhir."""
+    def kartu(teks, isi, v=PEREMPUAN, ajak=False):
+        return {"j": "tutup", "kartu": isi, "ajak": ajak, "awal": 0.2, "akhir": 1.4 if ajak else 0.25, "kalimat": [{"t": teks, "v": v, "cepat": 1.08, "ajak": ajak}]}
+    return {"jenis": "pendek", "adegan": [
+        kartu("Mau kabar laut, Indonesia, dan dunia setiap hari?", ["Mau kabar baru", "setiap hari?", "Laut · Indonesia · Dunia"]),
+        kartu("Di Media Bahari ada video pendek, serta kabar pagi dan malam.", ["Video pendek", "kabar pagi & malam", "Ringkas dan jelas sumbernya"], LELAKI),
+        kartu("Lengkap dengan cuaca pelabuhan dari BMKG.", ["Cuaca pelabuhan", "dari BMKG", "Sebelum berlayar"]),
+        kartu("Yuk, subscribe Media Bahari, dan nyalakan loncengnya!", ["Yuk gabung", "Media Bahari", "Nyalakan lonceng notifikasinya"], ajak=True)]}
 
 
 def adegan_cuaca(laut, kini):
