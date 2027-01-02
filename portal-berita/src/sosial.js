@@ -1,6 +1,6 @@
 /**
  * Autopost Media Bahari sendiri (pemilik, 29 Des 2026: „bikin control autopost sendiri aja yg bisa d lihat super admin & owner … ga usah
- * numpang di aisign“). Setiap lima menit jam situs (jam/) memanggil tik(): paling banyak dua kanal yang gilirannya tiba memposting satu
+ * numpang di aisign“). Setiap lima menit jam situs (jam/) memanggil tik(): paling banyak dua kanal yang gilirannya tiba (ditambah kanal semua-berita) memposting satu
  * berita atau satu video. Berita dan videonya sama dengan yang tayang di situs, selalu dengan tautan dan tagar.
  *
  *   pos/atur.json      pengaturan setiap kanal dari portal        pos/keadaan.json   yang sudah diposting, jeda, dan galat terakhir
@@ -43,7 +43,8 @@ export const KANAL = {
   li: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan pertama', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin' },
   li2: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan kedua', on: 1, bs: '', maks: 3, jeda: 240, dari: 7, sampai: 21, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin2' },
   li3: { nama: 'LinkedIn', i: 'li', akun: 'Lewat Buffer', on: 1, bs: 'en', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10 },
-  li4: { nama: 'LinkedIn', i: 'li', akun: 'Sambungan MSDIA', on: 1, bs: '', maks: 3, jeda: 240, dari: 8, sampai: 22, v: 0, puncak: 10, tagar: 5, ptagar: 10, tombol: 'linkedin3' },
+  // MSDIA khusus berita (pemilik, 2 Jan 2027): semua berita yang terbit dikirim ke sini („penuh“), sepanjang hari. Batas resmi LinkedIn 150 posting per akun per hari
+  li4: { nama: 'LinkedIn', i: 'li', akun: 'MSDIA, semua berita', on: 1, bs: '', maks: 140, jeda: 5, dari: 0, sampai: 24, v: 0, puncak: 145, tagar: 5, ptagar: 10, tombol: 'linkedin3', penuh: 1 },
   tt: { nama: 'TikTok', i: 'tt', akun: '', on: 1, bs: '', maks: 4, jeda: 180, dari: 7, sampai: 22, v: 1, puncak: 10, tagar: 5, ptagar: 5, tombol: 'tiktok' },
 };
 /** Kanal sebuah Halaman Facebook lain: „f“ dan nomor Halamannya. Mati sampai pemiliknya menyalakannya. */
@@ -281,11 +282,13 @@ export async function ringkasan(env) {
  * Satu bahan untuk satu kanal. Halaman topik hanya menerima berita yang cocok, dan satu berita tidak pernah terbit di dua Halaman topik; di
  * Halaman Media Bahari berita yang sama terbit dengan teks lain dan berjarak sedikitnya tiga jam. ambil() menjaga dua kanal dalam satu denyut.
  */
-async function bahan(env, asal, k, a, st, semua = {}, klaim = new Set()) {
+async function bahan(env, asal, k, a, st, semua = {}, klaim = new Set(), S = {}) {
   const bs = a.bs, sudah = new Set(st.sudah || []), kini = Date.now(), umur = (d) => (kini - Date.parse(d)) / JAM, hal = HAL.test(k), fbLain = hal || k === 'fb' ? Object.entries(semua).filter(([y]) => y !== k && (y === 'fb' || HAL.test(y))) : [];
   if (hal) for (const [y, z] of fbLain) if (HAL.test(y)) for (const c of z.sudah || []) sudah.add(c);
-  if (LI.test(k)) for (const [y, z] of Object.entries(semua)) if (y !== k && LI.test(y)) for (const c of z.sudah || []) sudah.add(c);   // semua sambungan LinkedIn, beritanya selalu lain
-  const dekat = (c) => fbLain.some(([, z]) => kini - (z.lalu?.[c] || 0) < 3 * JAM), ambil = (c) => { const n = `${hal || k === 'fb' ? 'fb' : LI.test(k) ? 'li' : k} ${c}`; return klaim.has(n) ? false : !!klaim.add(n); }, T = aturanTopik(a.topik);
+  // Sambungan LinkedIn tidak mengulang berita sambungan lain. Kanal „penuh“ tidak ikut berbagi dan tidak mengurangi bahan yang lain, kecuali akunnya sama: satu profil tidak memuat berita yang sama dua kali
+  const akunLi = (y) => S[KANAL[y]?.tombol]?.sub, samaAkun = (y) => y !== k && LI.test(y) && !!akunLi(k) && akunLi(y) === akunLi(k), gugus = hal || k === 'fb' ? 'fb' : LI.test(k) && (!a.penuh || Object.keys(KANAL).some(samaAkun)) ? 'li' : k;
+  if (LI.test(k)) for (const [y, z] of Object.entries(semua)) if (y !== k && LI.test(y) && (samaAkun(y) || (!a.penuh && !KANAL[y]?.penuh))) for (const c of z.sudah || []) sudah.add(c);
+  const dekat = (c) => fbLain.some(([, z]) => kini - (z.lalu?.[c] || 0) < 3 * JAM), ambil = (c) => { const n = `${gugus} ${c}`; return klaim.has(n) ? false : !!klaim.add(n); }, T = aturanTopik(a.topik);
   if (k === 'tt' || (a.v && kini - (st.vt || 0) > (hal ? 6 : 2) * JAM)) {
     const v = ((await baca(env, 'video/daftar.json', 60))?.a || []).find((x) => x.f && umur(x.d) < 72 && !sudah.has(`v-${x.id}`) && (k === 'fb' || x.p) && (!hal || cocokTopik(a.topik, x)) && !dekat(`v-${x.id}`) && ambil(`v-${x.id}`));
     if (v) return { tegak: !!v.p, kode: `v-${v.id}`, j: 'v', c: 'video', t: (bs && v[`t_${bs}`]) || v.t, e: (bs && v[`e_${bs}`]) || v.e || v.t, isi: '', url: asal + al(bs, `/video/${v.id}`), video: `${asal}/film/${v.id}.mp4`, gambar: asal + varian(v.i, '-og.jpg'), tag: v.tg || ['Berita', 'Video'] };
@@ -301,19 +304,20 @@ async function bahan(env, asal, k, a, st, semua = {}, klaim = new Set()) {
   return null;
 }
 
-/** Satu denyut: paling banyak dua kanal. Hasilnya hanya angka dan kalimat, tidak pernah kunci. */
+/** Satu denyut: paling banyak dua kanal, ditambah kanal semua-berita. Hasilnya hanya angka dan kalimat, tidak pernah kunci. */
 export async function tik(env, asal, { f = fetch, tidur = (ms) => new Promise((s) => setTimeout(s, ms)), maks = 2 } = {}) {
   const o = await env.DATA.get(KEADAAN), s = o ? await o.json() : { k: {} }; if (s.sibuk > Date.now()) return { ket: 'sedang bekerja' };
   s.sibuk = Date.now() + 24e4; if (!await env.DATA.put(KEADAAN, JSON.stringify(s), { onlyIf: match(o?.etag) })) return { ket: 'didahului denyut lain' };
   const hasil = [], catatan = [];
   try {
     const [S0, m] = await Promise.all([bacaSambungan(env), env.DATA.get(MINTA)]), R = kunciTetap(env), minta = m ? await m.json() : {}, S = await segarkan(env, S0, f), A = await aturan(env, 0, S), klaim = new Set();
-    const giliran = Object.keys(A).filter((k) => !halangan(k, A[k], s.k[k], R, S, Date.now(), !!minta[k])).sort((x, y) => (minta[y] ? 1 : 0) - (minta[x] ? 1 : 0) || (s.k[x]?.at || 0) - (s.k[y]?.at || 0)).slice(0, maks);
+    const siap = Object.keys(A).filter((k) => !halangan(k, A[k], s.k[k], R, S, Date.now(), !!minta[k])).sort((x, y) => (minta[y] ? 1 : 0) - (minta[x] ? 1 : 0) || (s.k[x]?.at || 0) - (s.k[y]?.at || 0));
+    const giliran = [...siap.filter((k) => A[k].penuh), ...siap.filter((k) => !A[k].penuh).slice(0, maks)];   // kanal semua-berita punya jatah sendiri, tidak mendesak kanal lain
     if (Object.keys(minta).length) await env.DATA.delete(MINTA);
     await Promise.all(giliran.map(async (k) => {
       const st = s.k[k] ||= {}, a = A[k], alat = { env, f, tidur, R, S, st, a }, hari = tgl(0, 'iso'); let x = st.w?.x;
       try {
-        if (!x) x = await bahan(env, asal, k, a, st, s.k, klaim); if (!x) { hasil.push(`${k}: tidak ada bahan baru`); return; }
+        if (!x) x = await bahan(env, asal, k, a, st, s.k, klaim, S); if (!x) { hasil.push(`${k}: tidak ada bahan baru`); return; }
         const y = x.url ? { ...x, url: `${x.url}?dari=${a.hlm ? 'fb' : k.replace(/\d+$/, '')}` } : x, h = sambungan(a, S), teks = keterangan(k, y, a.bs, { n: a.tagar, topik: a.topik, foto: a.foto, komen: a.i === 'fb' && !!a.foto && bisaKomentar(h, st) }), r = a.hlm ? await facebook(alat, h, y, teks) : await KIRIM[k](alat, y, teks, st.w?.id); // tanda saluran untuk statistik
         if (r.wadah) { if (st.w && Date.now() - st.w.at > 45 * 6e4) throw new Galat('medianya tidak selesai diolah'); st.w = { id: r.wadah, x: { ...x, isi: (x.isi || '').slice(0, 1600) }, at: st.w?.at || Date.now() }; hasil.push(`${k}: diolah`); return; }
         selesai(st, x, hari); Object.assign(st, { gagal: 0, g: '', jeda: 0 }); catatan.push({ k, d: new Date().toISOString(), t: x.t.slice(0, 120), u: r.url, l: x.url, ...(x.j === 'v' ? { v: 1 } : {}) }); hasil.push(`${k}: terkirim`);
