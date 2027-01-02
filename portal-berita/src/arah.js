@@ -22,7 +22,7 @@ import { baca, lupakan, match } from './data.js';
 
 const BERKAS = 'arah.json', AWAL = 'https://mediabahari.id/', PUSAT = 'yapida.sch.id';
 const ALHUDA = [[PUSAT, 'Pusat yayasan'], ...Object.entries({ ra: 'RA Al-Huda', mi: 'MI Al-Huda', mts: 'MTs Al-Huda', ponpes: 'Pondok Pesantren', tpq: 'TPQ', majlis: 'Majelis Taklim', masjid: 'Masjid Jami Al-Huda', musholla: 'Musholla', blkk: 'BLKK', lksa: 'LKSA', santunan: 'Santunan', upz: 'UPZ', bmt: 'BMT', koperasi: 'Koperasi', mart: 'Al-Huda Mart' }).map(([k, n]) => [`${k}.${PUSAT}`, n])];
-const ARTIKEL = 'byodd.de byoxy.de byoy.de nexvilo.de qarf.de qulen.de qurm.de velnixo.de zavik.de zevok.de zoevian.de zolun.de zufiq.de zuvik.de dai.lat dawo.es pab.lat qkb.es rough.es rough.lat xko.es crone.skin odaily.xyz saved.lat xdaily.xyz auctions.my.id v-deo.my.id 1th.my.id 2th.my.id 3th.my.id 4th.my.id 5th.my.id 6th.my.id 7th.my.id 8th.my.id 9th.my.id'.split(' ').map((h) => [h, '']);
+export const ARTIKEL = 'byodd.de byoxy.de byoy.de nexvilo.de qarf.de qulen.de qurm.de velnixo.de zavik.de zevok.de zoevian.de zolun.de zufiq.de zuvik.de dai.lat dawo.es pab.lat qkb.es rough.es rough.lat xko.es crone.skin odaily.xyz saved.lat xdaily.xyz auctions.my.id v-deo.my.id 1th.my.id 2th.my.id 3th.my.id 4th.my.id 5th.my.id 6th.my.id 7th.my.id 8th.my.id 9th.my.id'.split(' ').map((h) => [h, '']);
 const KELAS = [...[1, 2, 3, 4, 5, 6].map((n) => [`${n}mi`, `Kelas ${n} MI`]), ...[7, 8, 9].map((n) => [`${n}mts`, `Kelas ${n} MTs`])];
 /** Sakelar login link kelas (pemilik, 31 Des 2026): terpisah dari direct link dan kunci umum; belum disentuh = hanya 4mi. */
 /** Sampai 2 Jan 2027 tombol „Matikan semua login“ ikut mematikan semua kelas; catatan itu (jamnya sama dengan kunci) bukan pilihan per kelas. */

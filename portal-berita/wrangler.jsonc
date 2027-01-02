@@ -1,5 +1,6 @@
 {"name":"media-bahari","pages_build_output_dir":"dist","compatibility_date":"2026-10-01",
-"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"}],
+// PORTAL: akun pembaca, komentar, dan pengaturan admin 36 website artikel (repo ulyah.com, sites/_portal). Dibuat oleh deploy-portal.yml di sana.
+"r2_buckets":[{"binding":"DATA","bucket_name":"portal-berita-axtodev"},{"binding":"PORTAL","bucket_name":"artikel-portal"}],
 // ADSENSE: kode pemilik (28 Des 2026), berlaku selama portal belum menyimpan kode lain; tidak pernah kosong.
 // ALIHKAN dinyalakan oleh portal-berita.yml setelah pasang.mjs memastikan domainnya hidup.
 "vars":{"SITE_NAME":"Media Bahari","SITUS":"https://mediabahari.id","ADSENSE":"pub-6560360898389273","ALIHKAN":"0"}}
