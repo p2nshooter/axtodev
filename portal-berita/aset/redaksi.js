@@ -41,6 +41,26 @@
     });
   }
 
+  /* ── direct link: lampu tiap website, dari hasil membuka websitenya saat ini ── */
+  const periksa = $('[data-periksa]'); if (periksa) {
+    const semua = $$('[data-lampu]'), ringkas = $('[data-lampu-ringkas]'), lagi = $('[data-periksa-lagi]'); let giliran = 0;
+    const pasang = (l, w, t) => { l.className = `lampu ${w}`; $('span', l).textContent = t; };
+    const hitung = () => {
+      const n = (w) => semua.filter((l) => l.classList.contains(w)).length, h = n('hijau'), m = n('merah'), k = n('kuning'), sisa = semua.length - h - m - k;
+      ringkas.parentElement.className = `lampu ${sisa ? '' : k ? 'kuning' : m ? 'merah' : 'hijau'}`;
+      ringkas.textContent = sisa ? `Memeriksa, ${semua.length - sisa} dari ${semua.length} selesai` : !k && !m ? 'Semua website normal' : [h && `${h} normal`, m && `${m} mati sesuai arahan`, k && `${k} belum menjawab normal`].filter(Boolean).join(', ');
+    };
+    const jalan = async (daftar, ke = 0) => {
+      const ini = ke ? giliran : giliran += 1; if (!ke) daftar.forEach((l) => pasang(l, '', 'Memeriksa')); hitung(); lagi.disabled = true;
+      const antre = []; for (let i = 0; i < daftar.length; i += 8) antre.push(daftar.slice(i, i + 8));
+      const pekerja = async () => { for (let b; (b = antre.shift());) { let j = {}; try { const r = await fetch(`${periksa.dataset.periksa}?h=${b.map((l) => l.dataset.lampu).join(',')}`, { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch { /* ditandai kuning di bawah */ } if (ini !== giliran) return; b.forEach((l) => { const x = j[l.dataset.lampu]; pasang(l, x?.w || 'kuning', x?.t || 'Belum bisa diperiksa'); }); hitung(); } };
+      await Promise.all([pekerja(), pekerja(), pekerja()]); if (ini !== giliran) return; lagi.disabled = false;
+      // Perubahan yang baru ditekan perlu beberapa detik sampai di semua server: yang kuning diperiksa ulang sendiri.
+      const kuning = semua.filter((l) => l.classList.contains('kuning')); if (kuning.length && ke < 3) setTimeout(() => { if (ini === giliran) jalan(kuning, ke + 1); }, 5000);
+    };
+    lagi.addEventListener('click', () => jalan(semua)); jalan(semua);
+  }
+
   /* ── tampilan ── */
   const contoh = $('.contoh'); if (contoh) D.addEventListener('input', (e) => { const f = e.target.form, n = e.target.name; if (n === 'preset') { const [a, b] = e.target.value.split(','); f.elements.c1.value = a; f.elements.c2.value = b; } if (/^(preset|c1|c2)$/.test(n)) { contoh.style.setProperty('--a', f.elements.c1.value); contoh.style.setProperty('--b', f.elements.c2.value); } });
 
