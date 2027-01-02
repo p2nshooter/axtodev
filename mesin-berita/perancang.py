@@ -124,7 +124,7 @@ def boleh(url):
 
 
 def bersih(s): return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(s or "")))).strip()
-def kata(s): return {w for w in re.findall(r"[a-z]{4,}", (s or "").lower()) if w not in STOP}
+def kata(s): return {w for w in re.findall(r"[a-z]{4,}", str(s or "").lower()) if w not in STOP}
 def mirip(a, b): return len(a & b) >= 3 and len(a & b) / len(a | b) >= 0.25
 def nama_diri(t): return {w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{2,}\b", t or "")} - UMUM
 def sama(x, y): return len(x & y) >= 4 and len(x & y) / max(1, min(len(x), len(y))) >= 0.4
@@ -310,7 +310,8 @@ def serupa(a, b):
 
 def ringkas(h):
     """Bentuk ringkas satu naskah untuk serupa()."""
-    return {"t": h.get("t") or "", "e": h.get("e") or "", "t_en": h.get("t_en") or ((h.get("kepala") or {}).get("en") or {}).get("t") or "", "u": [r.get("u") for r in h.get("refs") or [] if "wikipedia.org" not in str(r.get("u"))] or [h.get("u")]}
+    teks = lambda x: x if isinstance(x, str) else ""   # judul yang bukan teks (angka dari model) pernah menggagalkan seluruh giliran
+    return {"t": teks(h.get("t")), "e": teks(h.get("e")), "t_en": teks(h.get("t_en")) or teks(((h.get("kepala") or {}).get("en") or {}).get("t")), "u": [r.get("u") for r in h.get("refs") or [] if "wikipedia.org" not in str(r.get("u"))] or [h.get("u")]}
 
 
 def kembar_antrean(antrean, sudah):
