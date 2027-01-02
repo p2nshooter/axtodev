@@ -42,6 +42,8 @@ export async function baca(env, k, umur = 30) {
 export const lupakan = (k) => ingatan.delete(k);
 
 /* ── pengaturan dan halaman tetap ── */
+/** Email redaksi resmi (pemilik, 2 Jan 2027): tampil di halaman Kontak selama kolom emailnya di portal belum diisi dengan alamat lain. */
+const SUREL = 'redaksi@mediabahari.id';
 /** Isian awal. Semua kolom ini bisa diganti dari portal; yang tersimpan di cfg.json selalu menang. */
 export const AWAL = (env) => ({
   name: env.SITE_NAME, tagline: 'Informasi Aktual, Terpercaya dan Inspiratif', brand: 'Semangat Bahari', motto: 'Berani berlayar, jujur mengabarkan', tick: 'Terkini', find: 'Cari berita',
@@ -53,7 +55,7 @@ export const AWAL = (env) => ({
 export async function pengaturan(env, segar) {
   if (segar) lupakan('cfg.json');
   const c = { ...AWAL(env), ...await baca(env, 'cfg.json') };
-  c.name = String(c.name).replace(/media bahri/i, 'Media Bahari'); c.adsense = /^pub-\d{16}$/.test(c.adsense) ? c.adsense : '';
+  c.email ||= SUREL; c.name = String(c.name).replace(/media bahri/i, 'Media Bahari'); c.adsense = /^pub-\d{16}$/.test(c.adsense) ? c.adsense : '';
   aturKanal(c.kanal_info); aturAlamat(c);
   return c;
 }
