@@ -4,6 +4,7 @@
   python3 video.py kabar          edisi panjang (16:9): tujuh berita, cuaca pelabuhan
   python3 video.py pendek 2       dua video tegak (9:16) dari berita terhangat yang belum punya video
   python3 video.py sampul         pasang gambar sampul di video lama yang belum memakainya (juga disusulkan di akhir setiap giliran)
+  python3 video.py ajakan         video pendek ajakan subscribe (YouTube saja, tidak masuk daftar video situs)
   python3 video.py bersih <id>    versi tanpa tanda air dari video yang sudah tayang, untuk pembeli karyanya
 UNGGAH=0 merakit tanpa mengunggah."""
 import concurrent.futures as cf, datetime as dt, json, os, pathlib, re, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request
@@ -13,12 +14,16 @@ from naskah import BULAN, HARI, WIB, tanggal
 
 ASAL = "https://mediabahari.id"; KERJA = pathlib.Path(os.environ.get("KERJA") or "kerja-video").resolve(); KIRIM = os.environ.get("UNGGAH", "1") != "0"
 DUNIA = {"Internasional", "Teknologi", "Olahraga", "Ekonomi", "Politik"}
-B = {  # kalimat baku uraian video per bahasa: nama acara, bulan, pengantar edisi, pengantar video pendek, baca lengkap, catatan AI, tagar, ajakan Facebook
-    "en": ("Kabar Bahari News", "January February March April May June July August September October November December".split(), "{n} stories of the day from Indonesia and around the world, with the port weather from BMKG. Narrated in Indonesian.", "News from Media Bahari, narrated in Indonesian.", "Read the full stories", "Voice and illustrations are made with AI from stories already published on mediabahari.id.", "#News #Indonesia #WorldNews", "Follow us on Facebook"),
-    "zh": ("海讯 Kabar Bahari", list(range(1, 13)), "来自印尼和世界各地的{n}条当日要闻，附印尼气象局（BMKG）港口天气。印尼语播报。", "Media Bahari 新闻，印尼语播报。", "阅读全文", "配音和插图由人工智能根据 mediabahari.id 已发布的新闻制作。", "#新闻 #印尼 #国际新闻", "在 Facebook 上关注我们"),
-    "es": ("Kabar Bahari Noticias", "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(), "{n} noticias del día de Indonesia y del mundo, con el tiempo en los puertos según BMKG. Narrado en indonesio.", "Noticias de Media Bahari, narradas en indonesio.", "Lea las noticias completas", "La voz y las ilustraciones se han creado con IA a partir de noticias ya publicadas en mediabahari.id.", "#Noticias #Indonesia #Mundo", "Síganos en Facebook"),
-    "ar": ("أخبار Kabar Bahari", "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split(), "{n} من أهم أخبار اليوم من إندونيسيا والعالم، مع طقس الموانئ من هيئة BMKG. التعليق باللغة الإندونيسية.", "أخبار من Media Bahari، والتعليق باللغة الإندونيسية.", "اقرأ الأخبار كاملة", "الصوت والرسوم من إنتاج الذكاء الاصطناعي استنادا إلى أخبار منشورة في mediabahari.id.", "#أخبار #إندونيسيا #العالم", "تابعونا على فيسبوك"),
-    "hi": ("Kabar Bahari समाचार", "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(), "इंडोनेशिया और दुनिया की दिन की {n} प्रमुख खबरें, साथ में BMKG से बंदरगाहों का मौसम। वाचन इंडोनेशियाई भाषा में।", "Media Bahari की खबर, वाचन इंडोनेशियाई भाषा में।", "पूरी खबरें पढ़ें", "आवाज़ और चित्र mediabahari.id पर प्रकाशित खबरों से AI द्वारा बनाए गए हैं।", "#समाचार #इंडोनेशिया #विश्व", "Facebook पर हमें फ़ॉलो करें"),
+LANGGAN = f"https://www.youtube.com/channel/{unggah.KANAL}?sub_confirmation=1"
+TAGAR_KANAL = {"Bahari": ("#Maritim", "#Kelautan"), "Nasional": ("#BeritaNasional",), "Internasional": ("#BeritaDunia", "#BeritaInternasional"), "Ekonomi": ("#Ekonomi", "#BeritaEkonomi"), "Olahraga": ("#Olahraga", "#BeritaOlahraga"), "Teknologi": ("#Teknologi", "#BeritaTeknologi"),
+               "Politik": ("#Politik", "#BeritaPolitik"), "Daerah": ("#BeritaDaerah",), "Gaya Hidup": ("#GayaHidup",), "Layanan Publik": ("#LayananPublik",), "Suara Warga": ("#SuaraWarga",)}
+TAGAR_UMUM = ("#BeritaHariIni", "#BeritaTerkini", "#BeritaTerbaru", "#Berita")
+B = {  # kalimat baku uraian video per bahasa: nama acara, bulan, pengantar edisi, pengantar video pendek, baca lengkap, catatan AI, tagar, ajakan Facebook, ajakan subscribe
+    "en": ("Kabar Bahari News", "January February March April May June July August September October November December".split(), "{n} stories of the day from Indonesia and around the world, with the port weather from BMKG. Narrated in Indonesian.", "News from Media Bahari, narrated in Indonesian.", "Read the full stories", "Voice and illustrations are made with AI from stories already published on mediabahari.id.", "#News #Indonesia #WorldNews", "Follow us on Facebook", "Subscribe to Media Bahari"),
+    "zh": ("海讯 Kabar Bahari", list(range(1, 13)), "来自印尼和世界各地的{n}条当日要闻，附印尼气象局（BMKG）港口天气。印尼语播报。", "Media Bahari 新闻，印尼语播报。", "阅读全文", "配音和插图由人工智能根据 mediabahari.id 已发布的新闻制作。", "#新闻 #印尼 #国际新闻", "在 Facebook 上关注我们", "订阅 Media Bahari"),
+    "es": ("Kabar Bahari Noticias", "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(), "{n} noticias del día de Indonesia y del mundo, con el tiempo en los puertos según BMKG. Narrado en indonesio.", "Noticias de Media Bahari, narradas en indonesio.", "Lea las noticias completas", "La voz y las ilustraciones se han creado con IA a partir de noticias ya publicadas en mediabahari.id.", "#Noticias #Indonesia #Mundo", "Síganos en Facebook", "Suscríbete a Media Bahari"),
+    "ar": ("أخبار Kabar Bahari", "يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر".split(), "{n} من أهم أخبار اليوم من إندونيسيا والعالم، مع طقس الموانئ من هيئة BMKG. التعليق باللغة الإندونيسية.", "أخبار من Media Bahari، والتعليق باللغة الإندونيسية.", "اقرأ الأخبار كاملة", "الصوت والرسوم من إنتاج الذكاء الاصطناعي استنادا إلى أخبار منشورة في mediabahari.id.", "#أخبار #إندونيسيا #العالم", "تابعونا على فيسبوك", "اشترك في Media Bahari"),
+    "hi": ("Kabar Bahari समाचार", "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split(), "इंडोनेशिया और दुनिया की दिन की {n} प्रमुख खबरें, साथ में BMKG से बंदरगाहों का मौसम। वाचन इंडोनेशियाई भाषा में।", "Media Bahari की खबर, वाचन इंडोनेशियाई भाषा में।", "पूरी खबरें पढ़ें", "आवाज़ और चित्र mediabahari.id पर प्रकाशित खबरों से AI द्वारा बनाए गए हैं।", "#समाचार #इंडोनेशिया #विश्व", "Facebook पर हमें फ़ॉलो करें", "Media Bahari को सब्सक्राइब करें"),
 }
 YT = {"en": "en", "zh": "zh-CN", "es": "es", "ar": "ar", "hi": "hi"}
 tgl_bahasa = lambda d, bs: {"en": f"{d.day} {B['en'][1][d.month - 1]} {d.year}", "zh": f"{d.year}年{d.month}月{d.day}日", "es": f"{d.day} de {B['es'][1][d.month - 1]} de {d.year}", "ar": f"{d.day} {B['ar'][1][d.month - 1]} {d.year}", "hi": f"{d.day} {B['hi'][1][d.month - 1]} {d.year}"}[bs]
@@ -88,7 +93,15 @@ def halaman(berita):
 
 
 def tagar_berita(berita, n):
-    l = [t for a in berita for t in (a.get("tg") or [])[:2]]; return list(dict.fromkeys(x for x in (tagar(t) for t in l) if 3 < len(x) <= 28))[:n]
+    l = [t for a in berita for t in (a.get("tg") or [])[:4]]; return list(dict.fromkeys(x for x in (tagar(t) for t in l) if 3 < len(x) <= 28))[:n]
+
+
+def tagar_uraian(awal, berita, maks=15):
+    """Merek, topik beritanya, kanalnya, lalu tagar berita umum. Dibatasi supaya tetap relevan (di atas 60, YouTube mengabaikan semuanya)."""
+    l = [*awal, *tagar_berita(berita, 9), *(x for a in berita for x in TAGAR_KANAL.get(a["c"], ())), *TAGAR_UMUM]
+    unik = {}
+    for x in l: unik.setdefault(x.lower(), x)
+    return list(unik.values())[:maks]
 
 
 def keterangan(jenis, berita, kini, lama, mulai, kait):
@@ -101,18 +114,18 @@ def keterangan(jenis, berita, kini, lama, mulai, kait):
     fb = [f"{n}: {u}" for n, u in halaman(berita)]; kait = kait and naskah.besar(kait); url = [f"{ASAL}/berita/{a['slug']}" for a in berita]; smb = ", ".join(dict.fromkeys(str(r.get("n") or "") for a in berita for r in a["refs"] if isinstance(r, dict) and r.get("n"))); tg = tagar_berita(berita, 9 if jenis == "kabar" else 6); d = tanggal(kini)
     if jenis == "kabar":
         nama = "Kabar Dunia" if kini.hour >= 14 else "Kabar Bahari"; judul = f"{naskah.judul_pendek(kait or utama['t'], 100 - len(nama) - len(d) - 4)} | {nama} {d}"; bab = [f"{waktu(0)} Cuplikan"] + [f"{waktu(s)} {naskah.judul_pendek(a['t'], 86)}" for a, s in zip(berita, mulai)]
-        uraian = "\n".join([f"{naskah.salam(kini.hour)}. {nama} edisi {HARI[kini.weekday()]}, {d}: {len(berita)} berita terhangat dari Indonesia dan dunia dalam {round(lama / 60)} menit.", "", *bab, *([f"{waktu(mulai[len(berita)])} Cuaca pelabuhan"] if len(mulai) > len(berita) + 1 else []), "", "Baca berita lengkapnya:", *[f"{i + 1}. {a['t']}\n{u}" for i, (a, u) in enumerate(zip(berita, url))], "", "Ikuti kami di Facebook:", *fb, "", f"In English: {B['en'][2].format(n=len(berita))} {B['en'][4]}: {ASAL}/en", "", *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join(["#MediaBahari", tagar(nama), "#BeritaHariIni", *tg])])
-        L = {bs: {"judul": f"{t[0][:100 - len(B[bs][0]) - len(tgl_bahasa(kini, bs)) - 4]} | {B[bs][0]} {tgl_bahasa(kini, bs)}", "uraian": "\n".join([B[bs][2].format(n=len(berita)), "", B[bs][4] + ":", *[f"{i + 1}. {x}\n{u or url[i]}" for i, (x, u) in enumerate(zip(t, U[bs]))], "", B[bs][7] + ":", *fb, "", B[bs][5], "", f"#MediaBahari {B[bs][6]}"])} for bs, t in T.items()}
+        uraian = "\n".join([f"{naskah.salam(kini.hour)}. {nama} edisi {HARI[kini.weekday()]}, {d}: {len(berita)} berita terhangat dari Indonesia dan dunia dalam {round(lama / 60)} menit.", "", f"🔔 Subscribe Media Bahari: {LANGGAN}", "", *bab, *([f"{waktu(mulai[len(berita)])} Cuaca pelabuhan"] if len(mulai) > len(berita) + 1 else []), "", "Baca berita lengkapnya:", *[f"{i + 1}. {a['t']}\n{u}" for i, (a, u) in enumerate(zip(berita, url))], "", "Ikuti kami di Facebook:", *fb, "", f"In English: {B['en'][2].format(n=len(berita))} {B['en'][4]}: {ASAL}/en", "", *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join(tagar_uraian(["#MediaBahari", tagar(nama)], berita))])
+        L = {bs: {"judul": f"{t[0][:100 - len(B[bs][0]) - len(tgl_bahasa(kini, bs)) - 4]} | {B[bs][0]} {tgl_bahasa(kini, bs)}", "uraian": "\n".join([B[bs][2].format(n=len(berita)), "", f"🔔 {B[bs][8]}: {LANGGAN}", "", B[bs][4] + ":", *[f"{i + 1}. {x}\n{u or url[i]}" for i, (x, u) in enumerate(zip(t, U[bs]))], "", B[bs][7] + ":", *fb, "", B[bs][5], "", f"#MediaBahari {B[bs][6]}"])} for bs, t in T.items()}
     else:
         ekor = " #Shorts"; judul = naskah.judul_pendek(kait or utama["t"], 100 - len(ekor)); judul += next((f" {x}" for x in tg if len(judul) + len(x) + 1 + len(ekor) <= 100), "") + ekor
         inggris = [f"In English: {T['en'][0]}. {utama.get('e_en') or ''}".strip(), f"Read the full story: {U['en'][0] or url[0]}", ""] if "en" in T else []
-        uraian = "\n".join([utama["e"], "", f"Baca lengkap: {url[0]}", "", "Ikuti kami di Facebook:", *fb, "", *inggris, *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join(["#MediaBahari", "#Berita", *tg, "#Shorts"])])
+        uraian = "\n".join([utama["e"], "", f"Baca lengkap: {url[0]}", f"🔔 Subscribe Media Bahari: {LANGGAN}", "", "Ikuti kami di Facebook:", *fb, "", *inggris, *([f"Sumber: {smb}"] if smb else []), "Suara dan ilustrasi dibuat dengan AI dari berita yang sudah tayang di mediabahari.id.", "", " ".join([*tagar_uraian(["#MediaBahari"], berita, 14), "#Shorts"])])
         e = {bs: (utama.get("e_en") if bs == "en" else (bhs[bs].get(utama["slug"]) or [None, ""])[1]) or "" for bs in T}
-        L = {bs: {"judul": f"{t[0][:91]} #Shorts", "uraian": "\n".join([e[bs], "", f"{B[bs][4]}: {U[bs][0] or url[0]}", "", B[bs][7] + ":", *fb, "", B[bs][3], B[bs][5], "", f"#MediaBahari {B[bs][6]} #Shorts"])} for bs, t in T.items()}
+        L = {bs: {"judul": f"{t[0][:91]} #Shorts", "uraian": "\n".join([e[bs], "", f"{B[bs][4]}: {U[bs][0] or url[0]}", f"🔔 {B[bs][8]}: {LANGGAN}", "", B[bs][7] + ":", *fb, "", B[bs][3], B[bs][5], "", f"#MediaBahari {B[bs][6]} #Shorts"])} for bs, t in T.items()}
     tag, p = [], 0
-    for x in ["Media Bahari", "mediabahari", "berita hari ini", "berita terbaru", "berita Indonesia", *(["kabar bahari", "berita dunia"] if jenis == "kabar" else ["shorts berita"]), *dict.fromkeys(t for a in berita for t in (a.get("tg") or [])[:3]), *dict.fromkeys(a["c"] for a in berita)]:
+    for x in ["Media Bahari", "mediabahari", "berita hari ini", "berita terbaru", "berita Indonesia", "berita terkini", *(["kabar bahari", "berita dunia"] if jenis == "kabar" else ["shorts berita"]), *dict.fromkeys(t for a in berita for t in (a.get("tg") or [])[:6]), *dict.fromkeys(a["c"] for a in berita)]:
         x = re.sub(r'[<>",]', "", x)[:60]
-        if x and x.lower() not in [y.lower() for y in tag] and p + len(x) + 3 < 460: tag.append(x); p += len(x) + 3
+        if x and x.lower() not in [y.lower() for y in tag] and p + len(x) + 3 < 490: tag.append(x); p += len(x) + 3
     kartu = {"t": re.sub(r"\s#\w+", "", judul).strip(), "e": naskah.judul_pendek(utama["e"], 230) if jenis == "pendek" else f"{len(berita)} berita terhangat {d}: " + "; ".join(naskah.judul_pendek(a["t"], 70) for a in berita[:4]) + "."}
     for bs in L: kartu[f"t_{bs}"] = re.sub(r"\s#\w+", "", L[bs]["judul"]).strip(); kartu[f"e_{bs}"] = (L[bs]["uraian"].split("\n")[0])[:260]
     return {"judul": judul, "uraian": uraian, "tag": tag, "bahasa": {YT[bs]: v for bs, v in L.items()}}, kartu
@@ -170,9 +183,27 @@ def terbitkan(n, berita, jenis, kini, daftar, riwayat, no=0):
     riwayat.insert(0, {"at": int(time.time() * 1000), "id": id, "t": kartu["t"], "jenis": jenis, "s": round(lama), "st": r["privasi"] or "?", "n": len(berita)}); return r["privasi"] == "public"
 
 
+def ajakan():
+    """Satu video pendek ajakan subscribe. Hanya ke YouTube: tidak dicatat di daftar video situs, jadi tidak ikut autopost."""
+    import cv2
+    from adegan import bola, laut
+    n = naskah.naskah_ajakan(); k = KERJA / "ajakan"; mp4 = KERJA / "ajakan.mp4"; film.rakit(n, mp4, k)
+    latar = laut(1920, 1080, 4.0, 0.22); bola(latar, 960, 470, 330, -1.2); cv2.imwrite(str(KERJA / "ajakan-latar.jpg"), latar)
+    jpg = sampul.buat(KERJA / "ajakan-latar.jpg", "Subscribe Media Bahari, ada kabar baru tiap hari", "Bahari", KERJA / "ajakan.jpg", "tegak")
+    fb = (portal.cfg() or {}).get("fb") or "https://www.facebook.com/media.bahari"
+    uraian = "\n".join(["Kabar laut, Indonesia, dan dunia setiap hari dari Media Bahari: video pendek, kabar pagi dan malam, serta cuaca pelabuhan dari BMKG.", "", f"🔔 Subscribe: {LANGGAN}", f"Baca beritanya: {ASAL}", f"Facebook: {fb}", "",
+                        "Suara dan ilustrasi dibuat dengan AI.", "", " ".join(["#MediaBahari", "#KabarBahari", "#Maritim", *TAGAR_UMUM, "#BeritaIndonesia", "#BeritaDunia", "#CuacaPelabuhan", "#Shorts"])])
+    m = {"judul": "Subscribe Media Bahari: kabar laut, Indonesia & dunia tiap hari #Shorts", "uraian": uraian, "tag": ["Media Bahari", "mediabahari", "subscribe Media Bahari", "berita hari ini", "berita terkini", "berita Indonesia", "berita dunia", "kabar bahari", "maritim", "cuaca pelabuhan"]}
+    (KERJA / "ajakan.json").write_text(json.dumps({"meta": m, "naskah": film.resep(n)}, ensure_ascii=False, indent=1))
+    if not KIRIM: print("UNGGAH=0: tidak diunggah"); return 0
+    unggah.periksa_kanal(); id = unggah.unggah(mp4, m); print(f"terunggah: https://youtu.be/{id}", flush=True)
+    r = unggah.keadaan(id); print(f"YouTube: {r['privasi']}, {r['unggahan']} {r['alasan'] or ''}", flush=True); unggah.sampul(id, jpg); return 0 if r["privasi"] == "public" else 1
+
+
 def jalan(perintah):
     kini = dt.datetime.now(WIB); jenis = perintah[0]; KERJA.mkdir(parents=True, exist_ok=True); map_g = KERJA / "gambar"; map_g.mkdir(exist_ok=True)
     if jenis == "bersih": return bersih(perintah[1])
+    if jenis == "ajakan": return ajakan()
     if jenis == "sampul": unggah.periksa_kanal(); susulkan(); return 0
     d = portal.baca("idx/depan.json") or {"a": []}; daftar = portal.baca("video/daftar.json") or {"a": []}; riwayat = (portal.baca("mesin/video.json") or {}).get("riwayat", []); jadi = 0
     if KIRIM: unggah.periksa_kanal()

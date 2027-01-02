@@ -60,7 +60,7 @@ def lisan(s):
     s = re.sub(rf"(?<![\w]){ANGKA}(?![\w])", lambda m: angka(m[0]), s)
     s = re.sub(r"\b([A-Z]{1,5})-?(\d{1,4})\b", lambda m: f"{eja(m[1])} {bilang(m[2])}", s); s = re.sub(r"\d+", lambda m: " " + bilang(m[0]) + " ", s)
     s = re.sub(r"\b[A-Z]{2,}(?:-\d+)?\b", lambda m: eja(m[0]), s)
-    for a, b in ((r"\bdll\.?", "dan lain-lain"), (r"\bdkk\.?", "dan kawan-kawan"), (r"\btsb\b", "tersebut"), (r"\byg\b", "yang"), (r"\bNo\.", "nomor"), (r"\bdr\.", "dokter"), (r"\bDr\.", "doktor"), (r"\bProf\.", "profesor"), (r"\bIr\.", "insinyur"), (r"\bJl\.", "jalan"), (r"\bKm\b", "kilometer"), (r"&", " dan "), (r"\s/\s?|/", " atau "), (r"\+", " plus ")): s = re.sub(a, b, s)
+    for a, b in ((r"(?i)\bsubscribe\b", "sabskraib"), (r"\bdll\.?", "dan lain-lain"), (r"\bdkk\.?", "dan kawan-kawan"), (r"\btsb\b", "tersebut"), (r"\byg\b", "yang"), (r"\bNo\.", "nomor"), (r"\bdr\.", "dokter"), (r"\bDr\.", "doktor"), (r"\bProf\.", "profesor"), (r"\bIr\.", "insinyur"), (r"\bJl\.", "jalan"), (r"\bKm\b", "kilometer"), (r"&", " dan "), (r"\s/\s?|/", " atau "), (r"\+", " plus ")): s = re.sub(a, b, s)
     return re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r",\s*,", ",", re.sub(r"\s+", " ", s))).strip()
 
 
@@ -69,7 +69,7 @@ if __name__ == "__main__":
            "Nilai ekspor Rp2,5 triliun atau US$150 juta, naik 7,2%.": "Nilai ekspor dua koma lima triliun rupiah atau seratus lima puluh juta dolar Amerika Serikat, naik tujuh koma dua persen.",
            "Persib menang 3-1 atas PSM di pekan ke-14.": "Persib menang tiga satu atas pe es em di pekan keempat belas.", "Kecepatan angin 30 km/jam di 1.250 titik, suhu 31°C.": "Kecepatan angin tiga puluh kilometer per jam di seribu dua ratus lima puluh titik, suhu tiga puluh satu derajat Celsius.",
            "Badan Meteorologi, Klimatologi, dan Geofisika (BMKG) menyebut": "Badan Meteorologi, Klimatologi, dan Geofisika menyebut", "Kapal KM Dorolonda berkapasitas 2.130 penumpang": "Kapal ka em Dorolonda berkapasitas dua ribu seratus tiga puluh penumpang", "Kesepakatan ASEAN dan NATO di AS": "Kesepakatan Asean dan Nato di Amerika Serikat",
-           "PSG kalah 1-3 dari Real Madrid": "pe es ge kalah satu tiga dari Real Madrid", "Harga emas $4.512 per troy ons": "Harga emas empat ribu lima ratus dua belas dolar Amerika Serikat per troy ons", "era 1990-an": "era seribu sembilan ratus sembilan puluhan", "Kejuaraan digelar Selasa (29/12) malam": "Kejuaraan digelar Selasa, dua puluh sembilan Desember, malam"}
+           "PSG kalah 1-3 dari Real Madrid": "pe es ge kalah satu tiga dari Real Madrid", "Harga emas $4.512 per troy ons": "Harga emas empat ribu lima ratus dua belas dolar Amerika Serikat per troy ons", "era 1990-an": "era seribu sembilan ratus sembilan puluhan", "Jangan lupa subscribe Media Bahari.": "Jangan lupa sabskraib Media Bahari.", "Kejuaraan digelar Selasa (29/12) malam": "Kejuaraan digelar Selasa, dua puluh sembilan Desember, malam"}
     salah = [(a, lisan(a), b) for a, b in UJI.items() if lisan(a) != b]
     for x in salah: print("\n".join(x), "\n")
     print(f"lisan: {len(UJI) - len(salah)} dari {len(UJI)} benar"); raise SystemExit(bool(salah))
