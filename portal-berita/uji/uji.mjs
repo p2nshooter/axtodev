@@ -138,6 +138,20 @@ r = await atur({ name: 'Kabar Laut', email: 'redaksi@contoh.id', ig: 'https://ww
 t = await (await g('/kontak')).text(); ok('nama, email, dan akun ikut berubah', t.includes('Kabar Laut') && t.includes('redaksi@contoh.id') && t.includes('instagram.com/contoh') && !t.includes('Media Bahari</b>')); t = await (await g('/ads.txt')).text(); ok('AdSense tidak terhapus, baris tambahan ikut', t.includes('pub-1234567890123456') && t.includes('contoh.com, 123, DIRECT'));
 ok('target sehari dibagi ke semua menu', /dari 50 berita/.test(await (await g(R)).text()));
 
+// ── email: info dan bisnis untuk umum, daftar khusus hanya di portal Owner ──
+{
+  const kontak = async () => (await g('/kontak')).text(), setelan = async () => (await g(`${R}?t=pengaturan`)).text(), simpanan = async () => JSON.stringify(await (await DATA.get('pemilik/surel.json')).json());
+  ok('email info dan bisnis di Kontak', (await kontak()).includes('mailto:info@mediabahari.id') && (await kontak()).includes('mailto:bisnis@mediabahari.id'));
+  await atur({ surel_owner: 'satu@contoh.id\ndua@contoh.id' }); ok('Owner melihat daftar khusus', (await setelan()).includes('dua@contoh.id'));
+  ok('daftar khusus tidak tampil di situs', !(await kontak()).includes('dua@contoh.id'));
+  const akunAsli = await (await DATA.get('users.json')).text();
+  await g(`${R}/akun`, F({ act: 'baru', name: 'Admin Uji', role: 'admin', pin: '11223' }));
+  const pemilik = [kuki, R]; kuki = ''; R = (await g(`${P}/masuk`, F({ peran: 'admin', nama_admin: 'admin-uji', sandi: '11223' }))).headers.get('location');
+  const h = await setelan(); ok('Admin tidak melihat daftar khusus', h.includes('name="email_info"') && !h.includes('surel_owner') && !h.includes('dua@contoh.id'));
+  await atur({ surel_owner: '' }); ok('Admin tidak bisa mengubah daftar khusus', (await simpanan()).includes('dua@contoh.id'));
+  [kuki, R] = pemilik; await DATA.put('users.json', akunAsli);
+}
+
 // ── Dunia per kawasan, daftar isi, koreksi, notifikasi, iklan langsung, dan pemeriksaan mutu ──
 {
   const KODE = ['en', 'zh', 'es', 'ar', 'hi'], bab = Array.from({ length: 5 }, (_, i) => `## Bagian ${i + 1} tentang Tokyo\n\n${isi}`).join('\n\n'), LAIN = Object.fromEntries(KODE.map((k) => [k, { t: { en: 'Tokyo opens a new harbour rail link for commuters', zh: '东京开通新的港口铁路线方便通勤者出行', es: 'Tokio abre un nuevo enlace ferroviario con el puerto', ar: 'طوكيو تفتتح خط سكة حديد جديدا إلى الميناء للركاب', hi: 'टोक्यो ने यात्रियों के लिए बंदरगाह तक नई रेल लाइन खोली' }[k], e: 'x'.repeat(120), body: bab, tn: ['Tokyo', 'Japan'] }]));

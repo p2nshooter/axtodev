@@ -299,6 +299,7 @@ export const KAMUS = {
   'Reading history': ['阅读历史', 'Historial de lectura', 'سجل القراءة', 'पढ़ने का इतिहास'],
   'AI Newsroom': ['AI 编辑部', 'Redacción IA', 'هيئة التحرير بالذكاء الاصطناعي', 'एआई संपादकीय'],
   'Newsroom': ['编辑部', 'Redacción', 'هيئة التحرير', 'संपादकीय'],
+  'Business': ['商务', 'Negocios', 'الأعمال', 'व्यापार'],
   'Rupiah exchange rates': ['印尼盾汇率', 'Tipos de cambio de la rupia', 'أسعار صرف الروبية', 'रुपिया की विनिमय दरें'],
   'Reference rates of the European Central Bank, {d}. Not the rates banks buy and sell at.': ['欧洲中央银行参考汇率，{d}。并非银行买卖价。', 'Tipos de referencia del Banco Central Europeo, {d}. No son los tipos de compra y venta de los bancos.', 'الأسعار المرجعية للبنك المركزي الأوروبي، {d}. وليست أسعار البيع والشراء في البنوك.', 'यूरोपीय केंद्रीय बैंक की संदर्भ दरें, {d}। ये बैंकों की खरीद-बिक्री दरें नहीं हैं।'],
   'This story is not available in this language yet': ['本篇报道暂无此语言版本', 'Esta noticia aún no está disponible en este idioma', 'هذا الخبر غير متاح بهذه اللغة بعد', 'यह खबर अभी इस भाषा में उपलब्ध नहीं है'],
