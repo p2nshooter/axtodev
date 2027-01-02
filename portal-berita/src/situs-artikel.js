@@ -34,6 +34,9 @@ async function panggil(env, isi) {
   return r?.ok ? r.json().catch(() => null) : null;
 }
 
+/** Sambungannya bekerja? Jumlah website yang menjawab, tanpa isinya; dipakai pemeriksaan sesudah pemasangan. */
+export const cekSitus = async (env) => Object.keys((await panggil(env, { a: 'angka' }).catch(() => null))?.situs || {}).length;
+
 export async function isiSitus(env, P) {
   const j = await panggil(env, { a: 'angka' }).catch(() => null);
   if (!j) return `<section class="kartu kosong">${ikon('awas')}<p>Portal website artikel sedang tidak menjawab. Muat ulang halaman ini sebentar lagi.</p></section>`;

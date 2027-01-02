@@ -2,8 +2,9 @@ name: Bank soal yapida
 # Pemilik, 31 Des 2026: „Perintahin … AI apapun untuk membuat bank soal semua bidang, jgn sampe duplikate“ · „Cari yg bisa di mediabahari,
 # hubungkan lewat mediabahari“. Gemma gratis lewat pintu Media Bahari menulis soal dari buku pelajaran yapida.sch.id (repo alhuda), lalu
 # menjawabnya ulang; hanya yang cocok disimpan ke cabang bank-soal. Setiap putaran melanjutkan yang belum lengkap dan berhenti sendiri.
+# Pemilik, 2 Jan 2027: „ai yg sudah di pake buat bikin bank soal di al-huda kembalikan fungsinya buat membantu di mediabahari.id“. Jadwalnya
+# dilepas, jadi jatah gratisnya kembali ke mesin berita dan mesin video. Bank soal yang sudah ada tetap dipakai; mesinnya hanya jalan bila dinyalakan.
 on:
-  schedule: [{cron: '40 1,7,13,19 * * *'}]
   workflow_dispatch:
     inputs:
       menit: {description: 'lama menulis', default: '320'}
