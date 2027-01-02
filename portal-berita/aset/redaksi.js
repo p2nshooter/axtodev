@@ -61,6 +61,18 @@
     lagi.addEventListener('click', () => jalan(semua)); jalan(semua);
   }
 
+  /* ── website artikel: satu kata sandi, diregangkan di sini untuk tiap website; server hanya menerima hasilnya ── */
+  const sandiSitus = $('[data-sandi-situs]'); if (sandiSitus) sandiSitus.addEventListener('submit', async (e) => {
+    e.preventDefault(); const a = $('[data-a]', sandiSitus), b = $('[data-b]', sandiSitus), kabar = $('[data-kabar]', sandiSitus), tombol = $('button', sandiSitus), E = new TextEncoder();
+    if (a.value !== b.value) { kabar.textContent = 'Kedua kata sandinya belum sama.'; b.focus(); return; }
+    const situs = sandiSitus.dataset.sandiSitus.split(' '), hasil = Array(situs.length); let i = 0, jadi = 0; tombol.disabled = true;
+    try {
+      const k = await crypto.subtle.importKey('raw', E.encode(a.value), 'PBKDF2', false, ['deriveBits']);
+      const pekerja = async () => { while (i < situs.length) { const n = i++, s = situs[n], x = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 310000, salt: E.encode(`${s}|${s}`) }, k, 256)); hasil[n] = btoa(String.fromCharCode(...x)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); jadi += 1; kabar.textContent = `Menyiapkan ${jadi} dari ${situs.length} website`; } };
+      await Promise.all([pekerja(), pekerja(), pekerja(), pekerja()]); sandiSitus.elements.k.value = hasil.join(' '); a.value = b.value = ''; a.required = b.required = false; sandiSitus.submit();
+    } catch { kabar.textContent = 'Belum berhasil. Ulangi sebentar lagi.'; tombol.disabled = false; }
+  });
+
   /* ── tampilan ── */
   const contoh = $('.contoh'); if (contoh) D.addEventListener('input', (e) => { const f = e.target.form, n = e.target.name; if (n === 'preset') { const [a, b] = e.target.value.split(','); f.elements.c1.value = a; f.elements.c2.value = b; } if (/^(preset|c1|c2)$/.test(n)) { contoh.style.setProperty('--a', f.elements.c1.value); contoh.style.setProperty('--b', f.elements.c2.value); } });
 
